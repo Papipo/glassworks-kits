@@ -1,0 +1,65 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+displayName: Erlang/OTP and rebar3
+description: >-
+  Erlang/OTP and rebar3, copied from a digest-pinned official erlang image into
+  /usr/local, and the OTP design principles as skills.
+sourceUrl: https://github.com/erlang/otp
+kind: mixin
+version: "0.1.0"
+
+args:
+  otpVersion:
+    default: "29"
+    pattern: '^[0-9]+$'
+    description: OTP major version; must match the release inside otpDigest's image
+    buildArg: OTP_VERSION
+  otpDigest:
+    default: "sha256:2110a9edc88a9788c07069e78fab3662fc91477b7902433a8b8bad9c852b0d1b"
+    pattern: '^sha256:[0-9a-f]{64}$'
+    description: Digest of the erlang:<otpVersion>-slim image; set together with otpVersion
+    buildArg: OTP_DIGEST
+
+provides:
+  - "erlang@${{ kit.args.otpVersion }}"
+  - rebar3
+
+capabilities:
+  # The OTP documentation, for the agent to read.
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - erlang.org
+          - www.erlang.org
+
+  # The destination the agent-skill@1 entries need.
+  - type: com.docker.sandbox/agent-skills@1
+    optional: true
+    config:
+      path: /home/agent/.claude/skills
+
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    config:
+      path: /opt/erlang/skills/otp-supervision-tree
+
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    config:
+      path: /opt/erlang/skills/otp-workers
+
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    config:
+      path: /opt/erlang/skills/otp-applications-and-releases
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config:
+      content: |
+        ## Erlang
+
+        This sandbox has Erlang/OTP and `rebar3` under `/usr/local/bin`: `erl`, `erlc`, `escript`, `epmd` and `rebar3`.
+
+        A program on this runtime is a supervision tree: every process that outlives the function that started it is a child of a supervisor, started through a behaviour or `proc_lib`, never by a bare or unlinked spawn. Three skills hold the OTP design principles: `otp-supervision-tree`, `otp-workers` and `otp-applications-and-releases`. Load the one that fits before writing anything that starts a process, in Erlang or in a language that runs on it.

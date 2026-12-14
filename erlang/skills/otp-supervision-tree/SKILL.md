@@ -1,0 +1,28 @@
+---
+name: otp-supervision-tree
+description: Use before writing or changing code that starts a process or a supervisor on the Erlang runtime (Erlang, Gleam, Elixir): where a process belongs, how it is started, restart strategy, restart intensity, how children are stopped, children added at run time, a supervisor that ends when its work is done.
+---
+
+# OTP: the supervision tree
+
+Source: <https://www.erlang.org/doc/system/design_principles.html> and the chapters it leads to, read on 2026-11-19. The Erlang names are the source's; where `gleam_otp` has its own name it follows in brackets. Rules keep one numbering across the three OTP skills (`otp-supervision-tree` 1 to 12, `otp-workers` 13 to 21, `otp-applications-and-releases` 22 to 31), so a rule can be cited by its number.
+
+Every rule here is a requirement.
+
+## The tree
+
+1. A program is a supervision tree: workers do the work, supervisors start, stop and watch workers and other supervisors. Every process that outlives the function that started it has a place in that tree. A process with no supervisor above it is a defect: nothing restarts it, nothing stops it, and it is not taken down when its application stops.
+2. An application's start function starts the top supervisor and returns its pid; that is all it does (`application` behaviour, `start/2`; in Gleam the entry point, or the module named by `application_start_module`). Stopping the application stops the top supervisor, which stops everything below it in reverse start order. Whatever was started outside the tree is left behind.
+3. Start every process through a behaviour (`gen_server`, `gen_statem`, `gen_event`, `supervisor`; in Gleam `actor`, `static_supervisor`, `factory_supervisor`) or through `proc_lib` (`process.spawn` in Gleam is `proc_lib:spawn_link`). Never a bare `spawn` or `spawn_link` of the language, and never an unlinked spawn for anything that lives on: such a process carries no ancestors, writes no crash report and answers no system message.
+4. A child's start function creates the process and links it to the caller, and returns only when the child is ready: it has registered its name and built its state, or it has failed (`start_link`; `proc_lib:start_link` with `init_ack` for a process of one's own; `actor.start` in Gleam). A supervisor starts its children one after another, in the order given, and its own start returns when all of them are up; so initialisation is short, and long work is done after it, by a message the process sends itself.
+5. A supervisor does nothing but supervise. It holds no domain state and runs no domain code: while it starts, restarts or stops a child it answers nobody, so every child keeps its start and its shutdown short.
+
+## Supervisors
+
+6. Choose the restart strategy from what the children need of each other: `one_for_one` when they are independent (only the one that ended is restarted); `one_for_all` when none is of use without the others (all are stopped and started again); `rest_for_one` when the later ones depend on the earlier ones (the one that ended and those started after it are restarted). Order the children so that what is depended on starts first.
+7. Processes started while the program runs, all of one kind (one for each connection, request, session, job), are children of a supervisor made for it (`simple_one_for_one`; `factory_supervisor` in Gleam), added with its `start_child`. They are never spawned by the process that happened to need them. Children added at run time to an ordinary supervisor are lost when that supervisor is restarted: what must come back is in the child list.
+8. Say for every child when it is restarted: `permanent`, always (the default: a server others expect to be there); `transient`, only when it ended abnormally (work that may finish); `temporary`, never (work nobody repeats). Normal ends are `normal`, `shutdown` and `{shutdown, Term}`; any other reason is a crash.
+9. Say for every child how it is stopped: a time in milliseconds (it is asked to shut down, and killed if it has not ended in time; 5000 by default for a worker), `brutal_kill` when it has nothing to clean up, and `infinity` for a child that is itself a supervisor, always, so that its own tree has time to end. A worker with `infinity` must be certain to end.
+10. Set the restart intensity on purpose (`intensity` restarts within `period` seconds, 1 in 5 by default; `restart_tolerance` in Gleam). Past it the supervisor stops its children and itself, and the level above decides. Allow the burst the fault deserves (5 to 10 is common), with a period long enough that the sustained rate is one that can be lived with (5 in 30 is at most one restart every 6 seconds for ever); not a period of an hour, which gives up on two unrelated faults. Do not repeat the same numbers at every level: the restarts multiply down the tree, so the upper levels allow fewer.
+11. A supervisor that is one unit of work made of cooperating children ends itself when that work is done: mark the children whose end means so as `significant` and set `auto_shutdown` to `any_significant` or `all_significant`. Such a supervisor is not a `permanent` child of its parent (it would be restarted at once), and the top supervisor of an application never shuts down by itself. A child does not stop its own supervisor by asking the supervisor's parent: the call waits for the child that makes it.
+12. A process that must clean up when it is stopped traps exits and does the cleaning in its terminate callback, and its child specification gives it a time, not `brutal_kill`. A process in a tree needs no stop function: its supervisor stops it.
