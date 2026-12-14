@@ -1,0 +1,11 @@
+#!/bin/sh
+# Refuses a commit that adds a secret. CI checks it again: this one can be skipped.
+set -eu
+if ! command -v gitleaks >/dev/null; then
+  echo "pre-commit: gitleaks isn't installed. See \"Secrets\" in README.md." >&2
+  exit 1
+fi
+if ! gitleaks git --staged --redact --no-banner --log-level warn --verbose; then
+  echo "pre-commit: remove the secret. If it's a false alarm, end its line with a gitleaks:allow comment." >&2
+  exit 1
+fi
