@@ -80,7 +80,6 @@ check "gleam-cover, the code doesn't compile" covers_nothing
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
-check "the check test is test/workflow.yml" cmp "$root/test/workflow.yml" "$root/.github/workflows/test.yml"
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"

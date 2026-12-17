@@ -23,7 +23,7 @@ sbx rm --force kits-test
 rm -rf "$copy"
 ```
 
-In CI it is the check `test`, which is [`test/workflow.yml`](test/workflow.yml) copied by hand to `.github/workflows/test.yml`: the tests fail while the two differ. It needs a Docker access token that can only read public repositories as the secret `DOCKER_PAT`, and your Docker username as the variable `DOCKER_USERNAME`.
+In CI it is the check `test`, in `.github/workflows/test.yml`. It needs a Docker access token that can only read public repositories as the secret `DOCKER_PAT`, and your Docker username as the variable `DOCKER_USERNAME`.
 
 ## Secrets
 
