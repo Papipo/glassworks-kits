@@ -27,6 +27,18 @@ jobs:
           curl -fsSL https://get.docker.com | sudo REPO_ONLY=1 sh
           sudo apt-get install -y docker-sbx
           sudo setfacl -m "u:$(id -u):rw" /dev/kvm
+      # With a docker command on PATH, sbx builds the kits with the runner's Docker,
+      # which can't write the kind of image sbx asks for. Without one, it builds
+      # them in a sandbox of its own, as on the machine glassworks runs on.
+      - name: Hide docker from sbx
+        run: |
+          mkdir "$RUNNER_TEMP/without-docker" "$RUNNER_TEMP/bin"
+          for program in /usr/bin/*; do
+            case "${program##*/}" in docker*) ;; *) ln -s "$program" "$RUNNER_TEMP/without-docker/" ;; esac
+          done
+          printf '#!/bin/sh\nexec env PATH="%s:/usr/sbin" /usr/bin/sbx "$@"\n' "$RUNNER_TEMP/without-docker" > "$RUNNER_TEMP/bin/sbx"
+          chmod 755 "$RUNNER_TEMP/bin/sbx"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Sign in to Docker
         env:
           DOCKER_USERNAME: ${{ vars.DOCKER_USERNAME }}
