@@ -51,9 +51,19 @@ rule_is_the_standards() {
   } | diff - "$HOME/.claude/rules/gleam.md"
 }
 
-# A sandbox made from a kit reaches every host that the kit allows. No kit
-# needs a star for anything else, nor an escape that could spell one.
-no_kit_allows_every_host() { ! grep -nE '[*]|\\[xuU]' "$root"/*/*.yaml; }
+# A kit allows hosts by name, and asks sbx for these four kinds of thing. This
+# catches a slip: a pull request can change this script too, so a kit's YAML is
+# still read in review.
+kits_ask_for_no_more() {
+  ! awk '
+    function no() { print FILENAME ": " $0 }
+    /[*!]|\\[xuU]/ { no() }
+    /type:/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@1|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
+    /allow/ { hosts = 1; if ($0 !~ /^ *allow:$/) no(); next }
+    hosts && /^ *-/ { if ($0 !~ /^ *- [a-z0-9.-]+$/) no(); next }
+    { hosts = 0 }
+  ' "$root"/*/*.yaml | grep .
+}
 
 fresh_project
 check "gleam test passes" gleam test
@@ -69,7 +79,8 @@ echo 'broken(' >>src/project.gleam
 check "gleam-cover, the code doesn't compile" covers_nothing
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
-check "no kit allows every host" no_kit_allows_every_host
+check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
+check "the check test is test/workflow.yml" cmp "$root/test/workflow.yml" "$root/.github/workflows/test.yml"
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"

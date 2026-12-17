@@ -1,7 +1,7 @@
 %% Which lines of a Gleam package's own source its tests ran: Erlang's `cover`
 %% over the package's beams, written as one JSON document when unitest ends
 %% the VM. gleam 1.19.2 writes each expression's `.gleam` line into the
-%% abstract code, so cover's lines are the source's (spike S68).
+%% abstract code, so cover's lines are the source's.
 %%
 %% `gleam-cover` starts it in `gleam test`'s BEAM, before the test entry, with
 %% `ERL_AFLAGS="-pa DIR -s gleam_cover start"`. DIR holds this module and
@@ -12,8 +12,7 @@
 -export([start/0, halt/1]).
 
 %% ERL_AFLAGS reaches every BEAM `gleam test` starts, its compiler's too,
-%% which has no unitest on its path and would end at boot here (S68,
-%% `q1_hook_without_its_guard`): the hook does nothing in it.
+%% which has no unitest on its path and would end at boot here: the hook does nothing in it.
 start() ->
     case code:which(unitest) of
         non_existing -> ok;

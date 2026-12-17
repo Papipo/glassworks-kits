@@ -4,11 +4,12 @@
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS build
 
 ARG TARGETARCH
-ARG GLEAM_VERSION=1.19.2
-# Of that release's archives. The release's own .sha256 files come from where
-# the archives do, so they prove nothing about who put them there.
-ARG GLEAM_SHA256_AMD64=2ba2afb66ca9f6dcc01a4a6e9169b6942963bad6483bec9571ddc078cfe6f41f
-ARG GLEAM_SHA256_ARM64=d1d1a9d53f6b317c0563a4806873c8ccace54291ead023373728af379402d4f1
+# The release and the sha256 of its two archives: gleam.yaml has the values.
+# The release's own .sha256 files come from where the archives do, so they
+# prove nothing about who put them there.
+ARG GLEAM_VERSION
+ARG GLEAM_SHA256_AMD64
+ARG GLEAM_SHA256_ARM64
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl ca-certificates \

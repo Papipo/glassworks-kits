@@ -19,7 +19,10 @@ jobs:
       # The sandbox can write the folder it is given, and git runs what a .git
       # folder names: it gets a copy, which no step works in afterwards.
       - name: Copy the kits
-        run: git checkout-index --all --prefix="$RUNNER_TEMP/kits/"
+        run: |
+          git checkout-index --all --prefix="$RUNNER_TEMP/kits/"
+          # Nor does a folder of tracked files that looks like a git folder count as one.
+          git config --global safe.bareRepository explicit
       - name: Install sbx
         run: |
           curl -fsSL https://get.docker.com | sudo REPO_ONLY=1 sh
@@ -30,7 +33,7 @@ jobs:
           DOCKER_USERNAME: ${{ vars.DOCKER_USERNAME }}
           DOCKER_PAT: ${{ secrets.DOCKER_PAT }}
         run: printf '%s' "$DOCKER_PAT" | sbx login --username "$DOCKER_USERNAME" --password-stdin
-      # Nothing but what the kits allow, so a host missing from them shows.
+      # In the sandbox, no host but those the kits allow, so one missing from them shows.
       - run: sbx policy init deny-all
       - run: sbx create --no-progress --name kits-test --kit "$RUNNER_TEMP/kits/erlang" --kit "$RUNNER_TEMP/kits/gleam" claude "$RUNNER_TEMP/kits"
       - run: sbx exec kits-test "$RUNNER_TEMP/kits/test/run.sh"

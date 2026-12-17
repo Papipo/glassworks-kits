@@ -69,6 +69,6 @@ capabilities:
       content: |
         ## Gleam
 
-        This sandbox has the `gleam` compiler under `/usr/local/bin`. Erlang-target projects also need the `erlang` kit.
+        This sandbox has the `gleam` compiler under `/usr/local/bin`, and `gleam-cover FILE`, which writes which lines a package's tests ran. Erlang-target projects also need the `erlang` kit.
 
         Gleam's conventions are in `/opt/gleam/CODING_STANDARDS.md`: its "Always" rules are requirements, and its "When useful" rules are advice. On the Erlang target, read its rules 28 to 33 and 35 before writing anything that starts a process, and load the skill `gleam-otp`: every process that outlives the function that started it is a child of a supervisor, nothing is spawned unlinked, every wait has a limit, and a process's initialisation returns at once.
