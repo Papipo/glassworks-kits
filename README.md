@@ -8,6 +8,12 @@ Use one by its address, pinned to a commit:
 sbx create claude --kit "git+https://github.com/Papipo/glassworks-kits.git#ref=COMMIT&dir=KIT" .
 ```
 
+Take the commit from `main`. GitHub also serves the commits of pull requests by their id, reviewed or not, so check that a new one is on `main` before you pin it. In a clone of this repository:
+
+```sh
+git fetch origin main && git merge-base --is-ancestor COMMIT origin/main && echo "on main"
+```
+
 ## Tests
 
 [`test/run.sh`](test/run.sh) runs inside a sandbox made from both kits. It tries the tools on a small project, and checks that the standards and skills are where Claude looks for them.
