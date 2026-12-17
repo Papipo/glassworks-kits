@@ -2,11 +2,19 @@
 
 [sbx](https://docs.docker.com/ai/sandboxes/) kits: what a coding agent's sandbox needs to work in a language. `erlang/` and `gleam/` are one kit each.
 
-Use one by its address, pinned to a commit:
+Use one by its address, pinned to the full id of a commit on `main`:
 
 ```sh
 sbx create claude --kit "git+https://github.com/Papipo/glassworks-kits.git#ref=COMMIT&dir=KIT" .
 ```
+
+Only `main` is reviewed. GitHub also serves by id commits that nobody reviewed, such as a pull request's, and a short id or a name can come to mean another commit. Check the full 40-character id before you pin it, in a git repository of your own:
+
+```sh
+git fetch https://github.com/Papipo/glassworks-kits.git main && git merge-base --is-ancestor COMMIT FETCH_HEAD && echo "on main"
+```
+
+Anything but `on main` means it isn't: don't use it. A short id or a name can print it too, and proves nothing.
 
 ## Tests
 
