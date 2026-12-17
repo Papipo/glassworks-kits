@@ -1,0 +1,41 @@
+name: test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # No condition: GitHub counts a skipped job as passed.
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The sandbox can write the folder it is given, and git runs what a .git
+      # folder names: it gets a copy, which no step works in afterwards.
+      - name: Copy the kits
+        run: |
+          git checkout-index --all --prefix="$RUNNER_TEMP/kits/"
+          # Nor does a folder of tracked files that looks like a git folder count as one.
+          git config --global safe.bareRepository explicit
+      - name: Install sbx
+        run: |
+          curl -fsSL https://get.docker.com | sudo REPO_ONLY=1 sh
+          sudo apt-get install -y docker-sbx
+          sudo setfacl -m "u:$(id -u):rw" /dev/kvm
+      - name: Sign in to Docker
+        env:
+          DOCKER_USERNAME: ${{ vars.DOCKER_USERNAME }}
+          DOCKER_PAT: ${{ secrets.DOCKER_PAT }}
+        run: printf '%s' "$DOCKER_PAT" | sbx login --username "$DOCKER_USERNAME" --password-stdin
+      # In the sandbox, no host but those the kits allow, so one missing from them shows.
+      - run: sbx policy init deny-all
+      - run: sbx create --no-progress --name kits-test --kit "$RUNNER_TEMP/kits/erlang" --kit "$RUNNER_TEMP/kits/gleam" claude "$RUNNER_TEMP/kits"
+      - run: sbx exec kits-test "$RUNNER_TEMP/kits/test/run.sh"
+      - name: Sign out of Docker
+        if: always()
+        run: sbx logout --yes
