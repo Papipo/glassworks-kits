@@ -56,7 +56,7 @@ capabilities:
   - type: com.docker.sandbox/agent-skill@1
     optional: true
     config:
-      path: /opt/gleam/skills/lustre-purity
+      path: /opt/gleam/skills/lustre
 
   - type: com.docker.sandbox/agent-skill@1
     optional: true

@@ -1,9 +1,9 @@
 ---
-name: lustre-purity
+name: lustre
 description: Use when writing or changing Lustre code (client or server components) in a Gleam project, in particular its init, update and view functions.
 ---
 
-# Lustre purity
+# Lustre
 
 `init`, `update` and `view`, in client and server components alike, never perform side effects directly. They take values in and return values out. This is rule 38 of the kit's standards (a pure core, its effects at the edge) as Lustre keeps it.
 

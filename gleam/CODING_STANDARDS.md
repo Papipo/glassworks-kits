@@ -75,7 +75,7 @@ The skill `gleam-otp` shows each with the packages' functions.
 
 ### A pure core
 
-38. A pure core, its effects at the edge (sans-io). Decisions are made by functions that take data and return data. What to do next is itself a value (a command to run, a file to write, a message to send), which the code at the edge carries out, feeding the result back in as data. The core reads no file, runs no command, reads no clock and sends nothing, and it is tested with values alone, without stand-in programs or folders. A request builder and a response parser for an API client are one case of it: do not take a send function as an argument. In a small project the pure functions may sit beside the ones that do the effects, each decision still a pure function tested alone: cutting the two apart whole may not be worth it there, though the code is more maintainable for it.
+38. A pure core, its effects at the edge (sans-io). Decisions are made by functions that take data and return data. What to do next is itself a value (a command to run, a file to write, a message to send), which the code at the edge carries out, feeding the result back in as data. The core reads no file, runs no command, reads no clock and sends nothing, and it is tested with values alone, without stand-in programs or folders. A request builder and a response parser for an API client are one case of it: do not take a send function as an argument. In a small project the pure functions may sit beside the ones that do the effects, each decision still a pure function tested alone: cutting the two apart whole may not be worth it there, though the code is more maintainable for it. In Lustre, `init`, `update` and `view` are that core, and its effects are the edge: the skill `lustre`.
 
 ### Tests
 

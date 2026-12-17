@@ -6,7 +6,7 @@ The Gleam compiler from its official release, checked against a checksum kept in
 
 - `gleam` and `gleam-cover` in `/usr/local/bin`.
 - `CODING_STANDARDS.md` as a rule that Claude loads when it works on Gleam files. It's also in `/opt/gleam/`.
-- Three skills, loaded when the work calls for them: `gleam-otp` (processes), `lustre-purity` and `sql-squirrel-parrot`.
+- Three skills, loaded when the work calls for them: `gleam-otp` (processes), `lustre` and `sql-squirrel-parrot`.
 - Network: `gleam.run`, `hex.pm`, `repo.hex.pm` and `hexdocs.pm`.
 
 ## Which lines the tests ran
