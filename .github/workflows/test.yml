@@ -1,0 +1,59 @@
+name: test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # No condition: GitHub counts a skipped job as passed.
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The sandbox can write the folder it is given, and git runs what a .git
+      # folder names: it gets a copy, which no step works in afterwards.
+      - name: Copy the kits
+        run: |
+          git checkout-index --all --prefix="$RUNNER_TEMP/kits/"
+          # Nor does a folder of tracked files that looks like a git folder count as one.
+          git config --global safe.bareRepository explicit
+      - name: Install sbx
+        run: |
+          curl -fsSL https://get.docker.com | sudo REPO_ONLY=1 sh
+          sudo apt-get install -y docker-sbx
+          # A rule, not a change to the device as it is now: the device's
+          # permissions are set again whenever udev handles it.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+          ls -l /dev/kvm
+      # With a docker command on PATH, sbx builds the kits with the runner's Docker,
+      # which can't write the kind of image sbx asks for. Without one, it builds
+      # them in a sandbox of its own, as on the machine glassworks runs on.
+      - name: Hide docker from sbx
+        run: |
+          mkdir "$RUNNER_TEMP/without-docker" "$RUNNER_TEMP/bin"
+          for program in /usr/bin/*; do
+            case "${program##*/}" in docker*) ;; *) ln -s "$program" "$RUNNER_TEMP/without-docker/" ;; esac
+          done
+          printf '#!/bin/sh\nexec env PATH="%s:/usr/sbin" /usr/bin/sbx "$@"\n' "$RUNNER_TEMP/without-docker" > "$RUNNER_TEMP/bin/sbx"
+          chmod 755 "$RUNNER_TEMP/bin/sbx"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Sign in to Docker
+        env:
+          DOCKER_USERNAME: ${{ vars.DOCKER_USERNAME }}
+          DOCKER_PAT: ${{ secrets.DOCKER_PAT }}
+        run: printf '%s' "$DOCKER_PAT" | sbx login --username "$DOCKER_USERNAME" --password-stdin
+      # In the sandbox, no host but those the kits allow, so one missing from them shows.
+      - run: sbx policy init deny-all
+      - run: sbx create --no-progress --name kits-test --kit "$RUNNER_TEMP/kits/erlang" --kit "$RUNNER_TEMP/kits/gleam" claude "$RUNNER_TEMP/kits"
+      - run: sbx exec kits-test "$RUNNER_TEMP/kits/test/run.sh"
+      - name: Sign out of Docker
+        if: always()
+        run: sbx logout --yes
