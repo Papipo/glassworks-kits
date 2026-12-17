@@ -79,14 +79,14 @@ The skill `gleam-otp` shows each with the packages' functions.
 
 ### Tests
 
-27. Run tests under [unitest](https://github.com/jtdowney/unitest), 2.0.0 or later from Hex: parallel workers and a random order. The kit runs a named test through unitest's `--test`. A test that fails only in some order or only beside another is fixed, never pinned to an order, a seed or one worker.
+27. Run tests under [unitest](https://github.com/jtdowney/unitest), 2.0.0 or later from Hex: parallel workers and a random order. A named test runs through unitest's `--test`. A test that fails only in some order or only beside another is fixed, never pinned to an order, a seed or one worker.
 
 39. A test is written at the lowest seam that shows its behaviour. A behaviour a lower seam shows is not tested through a browser, and a test found above its seam is moved down when its code is next changed.
     - **A decision** (a rule, a sum, what comes next): its pure function, with values (rule 38).
     - **A query**: the function that runs it, against the database (the kit's skill `sql-squirrel-parrot`).
     - **Data in or out**: its decoder and its encoder, with the JSON (rules 34 and 36).
     - **What a Lustre screen does** (what a message makes of the model, what the view shows for a model, which message a click, an input or a form sends): a simulation, `lustre/dev/simulate` with `lustre/dev/query`, which needs no browser. `simulate.start` takes the application the program itself builds (`lustre.simple`, `lustre.application`); `simulate.click`, `input`, `submit` and `event` act on the element a query finds (`query.element(query.test_id("…"))`), `simulate.message` sends a message, and `simulate.model`, `simulate.view` and `simulate.history` are what the test asserts on. A simulation runs no effect ("effects produced by a simulated application are never run"): the answer an effect would bring is given with `simulate.message`, and the effect's own work is not shown. An event reaches the first element the query matches, with no capture and no bubbling, and an element that is not there is a `Problem` in the history, never a crash: assert the model, the view or the history after it.
-    - **The browser** (the `playwright` kit's `e2e`): every screen reached once, and each use case from its first screen to its last, through the real server. Nothing else: a rule, an empty state, a wording, a validation or an error's text is one of the seams above.
+    - **The browser** (end-to-end tests, with Playwright): every screen reached once, and each use case from its first screen to its last, through the real server. Nothing else: a rule, an empty state, a wording, a validation or an error's text is one of the seams above.
 
     `lustre/dev/simulate` needs `lustre` 5.1.0 or later. Before 5.8.0, build the application with `simulate.simple` or `simulate.application`.
 

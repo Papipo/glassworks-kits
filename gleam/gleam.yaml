@@ -2,7 +2,7 @@
 schemaVersion: "3"
 displayName: Gleam
 description: >-
-  The Gleam compiler from the official release, verified against its checksum,
+  The Gleam compiler from the official release, verified against a checksum kept here,
   in /usr/local/bin; Gleam's conventions as a rule and as skills. Erlang-target
   projects also need the erlang kit.
 sourceUrl: https://github.com/gleam-lang/gleam
@@ -13,8 +13,18 @@ args:
   version:
     default: "1.19.2"
     pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
-    description: Gleam release to install
+    description: Gleam release to install; set together with the two checksums
     buildArg: GLEAM_VERSION
+  sha256Amd64:
+    default: "2ba2afb66ca9f6dcc01a4a6e9169b6942963bad6483bec9571ddc078cfe6f41f"
+    pattern: '^[0-9a-f]{64}$'
+    description: sha256 of that release's x86_64-unknown-linux-musl archive
+    buildArg: GLEAM_SHA256_AMD64
+  sha256Arm64:
+    default: "d1d1a9d53f6b317c0563a4806873c8ccace54291ead023373728af379402d4f1"
+    pattern: '^[0-9a-f]{64}$'
+    description: sha256 of that release's aarch64-unknown-linux-musl archive
+    buildArg: GLEAM_SHA256_ARM64
 
 provides:
   - "gleam@${{ kit.args.version }}"

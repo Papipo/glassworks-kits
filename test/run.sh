@@ -51,6 +51,9 @@ rule_is_the_standards() {
   } | diff - "$HOME/.claude/rules/gleam.md"
 }
 
+# A sandbox made from a kit reaches every host that the kit allows.
+no_kit_allows_every_host() { ! grep -n '^ *- .*\*' "$root"/*/*.yaml; }
+
 fresh_project
 check "gleam test passes" gleam test
 check "rebar3 runs" rebar3 --version
@@ -65,6 +68,7 @@ echo 'broken(' >>src/project.gleam
 check "gleam-cover, the code doesn't compile" covers_nothing
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
+check "no kit allows every host" no_kit_allows_every_host
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"

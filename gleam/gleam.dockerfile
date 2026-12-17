@@ -1,36 +1,32 @@
 # syntax=docker/dockerfile:1
-# The Gleam compiler from its official release, checked against the release's
-# checksum, and Gleam's conventions, in an image that is only these files.
-FROM debian:trixie-slim AS build
+# The Gleam compiler from its official release, checked against the checksums
+# kept here, and Gleam's conventions, in an image that is only these files.
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS build
 
 ARG TARGETARCH
 ARG GLEAM_VERSION=1.19.2
-# Base64 PEM CA for TLS-inspecting proxies. Build stage only; never reaches the final image.
-ARG BUILD_CA_B64=""
+# Of that release's archives. The release's own .sha256 files come from where
+# the archives do, so they prove nothing about who put them there.
+ARG GLEAM_SHA256_AMD64=2ba2afb66ca9f6dcc01a4a6e9169b6942963bad6483bec9571ddc078cfe6f41f
+ARG GLEAM_SHA256_ARM64=d1d1a9d53f6b317c0563a4806873c8ccace54291ead023373728af379402d4f1
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
-RUN if [ -n "$BUILD_CA_B64" ]; then \
-      echo "$BUILD_CA_B64" | base64 -d > /usr/local/share/ca-certificates/build-ca.crt \
-      && update-ca-certificates; \
-    fi
-
 RUN mkdir -p /out/usr/local/bin /out/opt/gleam /tmp/dl
 
 RUN set -eu; \
     case "$TARGETARCH" in \
-      amd64) triple=x86_64-unknown-linux-musl ;; \
-      arm64) triple=aarch64-unknown-linux-musl ;; \
+      amd64) triple=x86_64-unknown-linux-musl; sum="$GLEAM_SHA256_AMD64" ;; \
+      arm64) triple=aarch64-unknown-linux-musl; sum="$GLEAM_SHA256_ARM64" ;; \
       *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
     esac; \
     asset="gleam-v${GLEAM_VERSION}-${triple}.tar.gz"; \
     base="https://github.com/gleam-lang/gleam/releases/download/v${GLEAM_VERSION}"; \
     cd /tmp/dl; \
     curl -fsSL -o "$asset" "$base/$asset"; \
-    curl -fsSL -o "$asset.sha256" "$base/$asset.sha256"; \
-    sha256sum -c "$asset.sha256"; \
+    echo "$sum  $asset" | sha256sum -c -; \
     tar -xzf "$asset" gleam; \
     install -m 0755 -o 0 -g 0 gleam /out/usr/local/bin/gleam; \
     cd /; rm -rf /tmp/dl; \

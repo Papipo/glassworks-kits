@@ -1,6 +1,6 @@
 # gleam kit
 
-The Gleam compiler from its official release, checked against the release's checksum. Projects on the Erlang target also need the `erlang` kit.
+The Gleam compiler from its official release, checked against a checksum kept in the kit. Projects on the Erlang target also need the `erlang` kit.
 
 ## What the agent gets
 
@@ -11,11 +11,11 @@ The Gleam compiler from its official release, checked against the release's chec
 
 ## Which lines the tests ran
 
-`gleam-cover FILE`, run in a package's folder, runs `gleam test` under Erlang's `cover` and writes one JSON document to `FILE`: the tests' exit status and, for each module of the package's own source, its file, its lines that carry code and its lines the tests ran. It exits as `gleam test` did. There is no document when the tests don't compile. It needs the erlang kit, and a package that tests with unitest.
+`gleam-cover FILE`, run in a package's folder, runs `gleam test` under Erlang's `cover` and writes one JSON document to `FILE`: the tests' exit status and, for each module of the package's own source, its file, its lines that carry code and its lines the tests ran. It exits as `gleam test` did. There is no document when the tests don't compile. The document is written inside the run it measures, so the code under test can write anything there: trust it as far as you trust that code. It needs the erlang kit, and a package that tests with unitest.
 
 ## Args
 
-`version` is the Gleam release. A version with no release, or a checksum that doesn't match, fails the image's build.
+`version` is the Gleam release, and `sha256Amd64` and `sha256Arm64` are the checksums of its two Linux archives: set the three together. A version with no release, or a checksum that doesn't match, fails the image's build.
 
 ## Hex's rate limit
 
