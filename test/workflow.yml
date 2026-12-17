@@ -3,14 +3,13 @@ name: test
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
 
 jobs:
+  # No condition: GitHub counts a skipped job as passed.
   test:
-    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -18,9 +17,9 @@ jobs:
         with:
           persist-credentials: false
       # The sandbox can write the folder it is given, and git runs what a .git
-      # folder names: it gets a copy, which nothing on the runner uses afterwards.
+      # folder names: it gets a copy, which no step works in afterwards.
       - name: Copy the kits
-        run: mkdir "$RUNNER_TEMP/kits" && git archive HEAD | tar -x -C "$RUNNER_TEMP/kits"
+        run: git checkout-index --all --prefix="$RUNNER_TEMP/kits/"
       - name: Install sbx
         run: |
           curl -fsSL https://get.docker.com | sudo REPO_ONLY=1 sh
@@ -33,8 +32,7 @@ jobs:
         run: printf '%s' "$DOCKER_PAT" | sbx login --username "$DOCKER_USERNAME" --password-stdin
       # Nothing but what the kits allow, so a host missing from them shows.
       - run: sbx policy init deny-all
-      - run: sbx create --no-progress --name kits-test --kit ./erlang --kit ./gleam claude .
-        working-directory: ${{ runner.temp }}/kits
+      - run: sbx create --no-progress --name kits-test --kit "$RUNNER_TEMP/kits/erlang" --kit "$RUNNER_TEMP/kits/gleam" claude "$RUNNER_TEMP/kits"
       - run: sbx exec kits-test "$RUNNER_TEMP/kits/test/run.sh"
       - name: Sign out of Docker
         if: always()

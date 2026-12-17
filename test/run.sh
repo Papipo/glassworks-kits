@@ -51,8 +51,9 @@ rule_is_the_standards() {
   } | diff - "$HOME/.claude/rules/gleam.md"
 }
 
-# A sandbox made from a kit reaches every host that the kit allows.
-no_kit_allows_every_host() { ! grep -n '^ *- .*\*' "$root"/*/*.yaml; }
+# A sandbox made from a kit reaches every host that the kit allows. No kit
+# needs a star for anything else, nor an escape that could spell one.
+no_kit_allows_every_host() { ! grep -nE '[*]|\\[xuU]' "$root"/*/*.yaml; }
 
 fresh_project
 check "gleam test passes" gleam test

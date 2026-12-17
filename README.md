@@ -12,15 +12,15 @@ sbx create claude --kit "git+https://github.com/Papipo/glassworks-kits.git#ref=C
 
 [`test/run.sh`](test/run.sh) runs inside a sandbox made from both kits. It tries the tools on a small project, and checks that the standards and skills are where Claude looks for them.
 
-The sandbox can write the folder it is given, and git runs what a `.git` folder names. So give it a copy, from your clone:
+The sandbox can write the folder it is given, and git runs what a `.git` folder names. So give it a copy, and stay out of that copy yourself. In your clone:
 
 ```sh
 copy="$(mktemp -d)"
-git archive HEAD | tar -x -C "$copy"
-cd "$copy"
-sbx create --name kits-test --kit ./erlang --kit ./gleam claude .
-sbx exec kits-test "$PWD/test/run.sh"
+git checkout-index --all --prefix="$copy/"
+sbx create --name kits-test --kit "$copy/erlang" --kit "$copy/gleam" claude "$copy"
+sbx exec kits-test "$copy/test/run.sh"
 sbx rm --force kits-test
+rm -rf "$copy"
 ```
 
 In CI it is the check `test`. The agents' app can't push workflows: copy [`test/workflow.yml`](test/workflow.yml) to `.github/workflows/test.yml` yourself, and again when it changes. It needs a Docker access token that can only read public repositories as the secret `DOCKER_PAT`, and your Docker username as the variable `DOCKER_USERNAME`.
