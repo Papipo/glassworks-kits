@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1
+# gcc and the C library's headers, from the packages of the distribution the
+# sandbox is made of, copied into an image that is only their files. A compiler
+# from another distribution would bring headers for another C library than the
+# one programs run on here.
+ARG UBUNTU_DIGEST
+FROM ubuntu:26.04@${UBUNTU_DIGEST} AS build
+
+# Ubuntu's archive as it was at this time: c.yaml has the value. apt checks
+# every package against the archive's signature.
+ARG SNAPSHOT
+
+# The snapshots are served over https, and this image has no certificates. They
+# stay in this stage.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+# The files of the packages that the two bring and the image didn't have,
+# without their documentation. The packages the image had, such as the C library
+# itself, stay as the sandbox has them.
+RUN set -eu; \
+    dpkg-query -W -f '${binary:Package}\n' | sort > /tmp/before; \
+    apt-get -o APT::Snapshot="$SNAPSHOT" update; \
+    apt-get -o APT::Snapshot="$SNAPSHOT" install -y --no-install-recommends gcc libc6-dev; \
+    dpkg-query -W -f '${binary:Package}\n' | sort > /tmp/after; \
+    comm -13 /tmp/before /tmp/after > /tmp/added; \
+    mkdir -p /out/opt/c /out/usr/local/bin; \
+    xargs dpkg -L < /tmp/added | grep '^/' | sort -u | while read -r file; do \
+      case "$file" in \
+        /usr/share/doc/*|/usr/share/man/*|/usr/share/info/*|/usr/share/lintian/*|/usr/share/bug/*|/usr/share/locale/*) continue ;; \
+      esac; \
+      if [ -L "$file" ] || [ -f "$file" ]; then \
+        # /lib and its like are links into /usr in the sandbox: a folder of that
+        # name here would take a link's place.
+        case "$file" in /usr/*) ;; *) echo "outside /usr: $file" >&2; exit 1 ;; esac; \
+        cp -a --parents "$file" /out; \
+      fi; \
+    done; \
+    [ -x /out/usr/bin/gcc ]; \
+    ln -s /usr/bin/gcc /out/usr/local/bin/cc; \
+    xargs dpkg-query -W -f '${binary:Package} ${Version}\n' < /tmp/added > /out/opt/c/packages; \
+    du -sm /out | cut -f1 > /out/opt/c/megabytes; \
+    chmod 755 /out/opt /out/opt/c; \
+    chmod 644 /out/opt/c/packages /out/opt/c/megabytes
+
+FROM scratch
+COPY --from=build /out/ /
