@@ -8,8 +8,9 @@
 # It exits as `gleam test` did. No document is written when the tests don't
 # compile, nor when the code under test ends the VM, which can be with 0: a
 # missing document is a failure, whatever the exit status. FILE is removed
-# first, so that none is left from the run before. Where it cannot be removed (a descriptor's path, /dev/fd/3: "Operation not
-# permitted"), it is emptied instead.
+# first, so that none is left from the run before. Where it cannot be removed
+# (a descriptor's path, /dev/fd/3: "Operation not permitted"), it is emptied
+# instead.
 # The hook is /opt/gleam/cover/gleam_cover.erl, compiled here with the
 # sandbox's own Erlang (the erlang kit's).
 set -eu
