@@ -58,6 +58,13 @@ generates_queries() {
     [ "$(without_network gleam run)" = "Dune has 412 pages" ]
 }
 
+# The c kit's README gives the size the kit's image says it adds.
+readme_gives_the_size() {
+  size=$(cat /opt/c/megabytes) || return 1
+  echo "the c kit adds $size MB"
+  grep -q "^It adds $size MB to the image\.$" "$root/c/README.md"
+}
+
 sqlc_is() {
   [ "$(sqlc version)" = "v$1" ]
 }
@@ -189,6 +196,7 @@ fresh_project project
 check "gleam test passes" gleam test
 check "rebar3 runs" rebar3 --version
 check "cc compiles a C program, which runs" compiles_c
+check "the c kit's README gives the size it adds" readme_gives_the_size
 check "gleam-cover, tests pass" covers 0
 
 fresh_project project
