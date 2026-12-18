@@ -1,6 +1,6 @@
 #!/bin/sh
 # Tests what the erlang and gleam kits do with no c kit beside them. Run it
-# inside a sandbox made from those two: see README.md.
+# inside the sandbox that without-c.sbxenv.yaml declares: see README.md.
 . "$(dirname "$0")/lib.sh"
 
 # The build gets as far as compiling the driver's C, and says what is missing.

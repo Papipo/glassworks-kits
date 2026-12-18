@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tests the kits. Run it inside a sandbox made from them: see README.md.
+# Tests the kits. Run it inside the sandbox that sbxenv.yaml declares: see README.md.
 . "$(dirname "$0")/lib.sh"
 
 # covers STATUS ARGUMENT...: gleam-cover, given the arguments, exits with STATUS

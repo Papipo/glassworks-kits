@@ -1,0 +1,12 @@
+# The sandbox test/run.sh runs in: the five kits, and this copy of them as the
+# workspace. See README.md.
+schemaVersion: "1"
+name: kits-test
+agent: claude
+workspace: ..
+kits:
+  - source: ../erlang
+  - source: ../gleam
+  - source: ../glassworks
+  - source: ../c
+  - source: ../sql
