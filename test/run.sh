@@ -45,6 +45,27 @@ queries_sqlite() {
     [ "$(without_network gleam run)" = "sqlite says 42" ]
 }
 
+# parrot looks for sqlc in the project's build folder and nowhere else: a link
+# there to the kit's saves it the download, which this sandbox doesn't allow.
+# The generated module then runs its queries on sqlight.
+generates_queries() {
+  gleam deps download &&
+    sqlite3 catalogue.db <schema.sql &&
+    mkdir -p build/.parrot &&
+    ln -s "$(command -v sqlc)" build/.parrot/sqlc &&
+    without_network gleam run -m parrot -- --sqlite catalogue.db &&
+    cp run/catalogue.gleam src/ &&
+    [ "$(without_network gleam run)" = "Dune has 412 pages" ]
+}
+
+sqlc_is() {
+  [ "$(sqlc version)" = "v$1" ]
+}
+
+sql_skill_is_the_sql_kits() {
+  [ -d /opt/sql/skills/sql-squirrel-parrot ] && [ ! -e /opt/gleam/skills/sql-squirrel-parrot ]
+}
+
 rule_is_the_standards() {
   {
     printf '%s\n' '---' 'paths: ["**/*.gleam", "**/gleam.toml"]' '---'
@@ -185,6 +206,12 @@ check "gleam-cover, the code doesn't compile" covers_nothing
 
 fresh_project queries
 check "a project that depends on sqlight builds and queries, fetching only its packages" queries_sqlite
+
+check "sqlc is the release parrot looks for" sqlc_is 1.31.1
+check "sqlite3 runs" sqlite3 --version
+fresh_project catalogue
+check "parrot generates a module from a .sql file and a SQLite database, with no download" generates_queries
+check "the sql skill comes with the sql kit, not the gleam kit" sql_skill_is_the_sql_kits
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
