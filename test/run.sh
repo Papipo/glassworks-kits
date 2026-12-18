@@ -41,12 +41,13 @@ covers() {
   echo "$(cat "$tmp/cover.json")" | diff "$tmp/expected" -
 }
 
-# Of two tests only the chosen one runs, and unitest's own report of the same
-# run is written too.
-covers_the_chosen_test() {
-  covers 0 --test project_test.positive_test --json-report "$tmp/report.json" &&
-    grep -q positive_test "$tmp/report.json" &&
-    ! grep -q negative_test "$tmp/report.json"
+# Of three tests only the two chosen run, and unitest's own report of the same
+# run is written too, at a path with a space.
+covers_the_chosen_tests() {
+  covers 0 --test project_test.positive_test --test project_test.zero_test --json-report "$tmp/the report.json" &&
+    grep -q positive_test "$tmp/the report.json" &&
+    grep -q zero_test "$tmp/the report.json" &&
+    ! grep -q negative_test "$tmp/the report.json"
 }
 
 # gleam-cover fails, and leaves no document from an earlier run.
@@ -87,7 +88,8 @@ check "gleam-cover, a test fails" covers 1
 
 fresh_project
 printf '\npub fn negative_test() {\n  assert project.sign(-1) == "negative"\n}\n' >>test/project_test.gleam
-check "gleam-cover, one test chosen" covers_the_chosen_test
+printf '\npub fn zero_test() {\n  assert project.sign(0) == "positive"\n}\n' >>test/project_test.gleam
+check "gleam-cover, two tests chosen" covers_the_chosen_tests
 
 fresh_project
 echo 'broken(' >>src/project.gleam
