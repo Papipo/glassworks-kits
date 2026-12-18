@@ -5,7 +5,7 @@ What a project needs to write SQL that a generator turns into code, whatever its
 ## What the agent gets
 
 - `sqlc` in `/usr/local/bin`, from its official release, checked against a checksum kept in the kit.
-- The `sqlite3` shell, from Ubuntu's packages. `/opt/sql/packages` lists the packages it is made of. Their files are laid over the sandbox's: a library the sandbox already had, such as SQLite's or readline's, is replaced by the kit's, and dpkg there knows nothing of it.
+- The `sqlite3` shell, from Ubuntu's packages. `/opt/sql/packages` lists the packages it is made of. Their files are laid over the sandbox's: a library the sandbox already had, such as SQLite's or readline's, is replaced by the kit's, possibly an older one, and dpkg there knows nothing of it. The packages are as old as the pins: nothing refreshes them but setting `ubuntuDigest` and `snapshot` again.
 - The skill `sql-squirrel-parrot`, loaded when the work calls for it: SQL in a Gleam project that uses squirrel or parrot.
 
 The kit allows no host.

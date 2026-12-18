@@ -50,11 +50,12 @@ generates_queries() {
     [ "$(without_network gleam run)" = "Dune has 412 pages" ]
 }
 
-# The c kit's README gives the size the kit's image says it adds.
+# The c kit's README gives the size the kit's image says it adds. The figure
+# is amd64's: on another architecture there is nothing to compare.
 readme_gives_the_size() {
   size=$(cat /opt/c/megabytes) || return 1
   echo "the c kit adds $size MB"
-  grep -q "^It adds $size MB to the image\.$" "$root/c/README.md"
+  [ "$(uname -m)" != x86_64 ] || grep -q "^It adds $size MB to the image on amd64\.$" "$root/c/README.md"
 }
 
 # The c and sql kits take Ubuntu's packages for one sandbox: from the same
