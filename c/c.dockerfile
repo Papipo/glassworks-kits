@@ -31,9 +31,10 @@ RUN set -eu; \
         /usr/share/doc/*|/usr/share/man/*|/usr/share/info/*|/usr/share/lintian/*|/usr/share/bug/*|/usr/share/locale/*) continue ;; \
       esac; \
       if [ -L "$file" ] || [ -f "$file" ]; then \
-        # /lib and its like are links into /usr in the sandbox: a folder of that
-        # name here would take a link's place.
-        case "$file" in /usr/*) ;; *) echo "outside /usr: $file" >&2; exit 1 ;; esac; \
+        # /lib and its like are links into /usr, here and in the sandbox: a
+        # folder of that name in the kit would take a link's place.
+        top="/$(echo "$file" | cut -d/ -f2)"; \
+        if [ -L "$top" ]; then echo "under a link: $file" >&2; exit 1; fi; \
         cp -a --parents "$file" /out; \
       fi; \
     done; \
