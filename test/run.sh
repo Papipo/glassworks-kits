@@ -1,33 +1,6 @@
 #!/bin/sh
-# Tests both kits. Run it inside a sandbox made from them: see README.md.
-set -u
-
-root=$(cd "$(dirname "$0")/.." && pwd)
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-failed=0
-
-# check NAME COMMAND...: the command must succeed. Its output shows if it doesn't.
-check() {
-  name=$1
-  shift
-  if "$@" >"$tmp/output" 2>&1; then
-    echo "ok    $name"
-  else
-    echo "FAIL  $name"
-    cat "$tmp/output"
-    failed=1
-  fi
-}
-
-# A fresh copy of the small project, as the current folder.
-fresh_project() {
-  rm -rf "$tmp/project"
-  mkdir "$tmp/project"
-  cd "$root/test/project" || exit 1
-  cp -R gleam.toml manifest.toml src test "$tmp/project"
-  cd "$tmp/project" || exit 1
-}
+# Tests the kits. Run it inside a sandbox made from them: see README.md.
+. "$(dirname "$0")/lib.sh"
 
 # covers STATUS: gleam-cover exits with it, and writes it with the right lines.
 covers() {
@@ -52,6 +25,14 @@ compiles_c() {
     [ "$("$tmp/c/hello")" = "made by cc" ]
 }
 
+# A package in C, sqlight's driver, is compiled with what the kits bring: the
+# project's packages come from hex, and then nothing else is fetched.
+queries_sqlite() {
+  gleam deps download &&
+    without_network gleam build &&
+    [ "$(without_network gleam run)" = "sqlite says 42" ]
+}
+
 rule_is_the_standards() {
   {
     printf '%s\n' '---' 'paths: ["**/*.gleam", "**/gleam.toml"]' '---'
@@ -73,19 +54,22 @@ kits_ask_for_no_more() {
   ' "$root"/*/*.yaml | grep .
 }
 
-fresh_project
+fresh_project project
 check "gleam test passes" gleam test
 check "rebar3 runs" rebar3 --version
 check "cc compiles a C program, which runs" compiles_c
 check "gleam-cover, tests pass" covers 0
 
-fresh_project
+fresh_project project
 sed -i 's/== "positive"/== "negative"/' test/project_test.gleam
 check "gleam-cover, a test fails" covers 1
 
-fresh_project
+fresh_project project
 echo 'broken(' >>src/project.gleam
 check "gleam-cover, the code doesn't compile" covers_nothing
+
+fresh_project queries
+check "a project that depends on sqlight builds and queries, fetching only its packages" queries_sqlite
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
