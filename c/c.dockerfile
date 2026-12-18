@@ -22,6 +22,7 @@ RUN apt-get update \
 RUN set -eu; \
     dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/before; \
     apt-get -o APT::Snapshot="$SNAPSHOT" update; \
+    ls /var/lib/apt/lists | grep -q "^snapshot\.ubuntu\.com_ubuntu_${SNAPSHOT}_"; \
     apt-get -o APT::Snapshot="$SNAPSHOT" install -y --no-install-recommends gcc libc6-dev; \
     dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/after; \
     # A package the image had must stay at its version: one that changed means

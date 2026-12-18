@@ -20,16 +20,17 @@ Anything but `on main` means it isn't: don't use it. A short id or a name can pr
 
 [`test/run.sh`](test/run.sh) runs inside a sandbox made from the five kits. It tries the tools on small projects, and checks that the standards, skills and agents are where Claude looks for them. [`test/without-c.sh`](test/without-c.sh) runs inside one made from `erlang` and `gleam` alone, where a package that holds C must fail to build for lack of a compiler.
 
-The sandbox can write the folder it is given, and git runs what a `.git` folder names. So give it a copy of what is staged, and stay out of that copy yourself. At the root of your clone:
+A sandbox can write the folder it is given, and git runs what a `.git` folder names. So give each sandbox a copy of what is staged, made before either runs, and stay out of the copies yourself: the second sandbox's kits are then not built from a folder the first could write. At the root of your clone:
 
 ```sh
 copy="$(mktemp -d)"
-git checkout-index --all --prefix="$copy/"
-sbx create --name kits-test --kit "$copy/erlang" --kit "$copy/gleam" --kit "$copy/glassworks" --kit "$copy/c" --kit "$copy/sql" claude "$copy"
-sbx exec kits-test "$copy/test/run.sh"
+git checkout-index --all --prefix="$copy/kits/"
+git checkout-index --all --prefix="$copy/without-c/"
+sbx create --name kits-test --kit "$copy/kits/erlang" --kit "$copy/kits/gleam" --kit "$copy/kits/glassworks" --kit "$copy/kits/c" --kit "$copy/kits/sql" claude "$copy/kits"
+sbx exec kits-test "$copy/kits/test/run.sh"
 sbx rm --force kits-test
-sbx create --name kits-test --kit "$copy/erlang" --kit "$copy/gleam" claude "$copy"
-sbx exec kits-test "$copy/test/without-c.sh"
+sbx create --name kits-test --kit "$copy/without-c/erlang" --kit "$copy/without-c/gleam" claude "$copy/without-c"
+sbx exec kits-test "$copy/without-c/test/without-c.sh"
 sbx rm --force kits-test
 rm -rf "$copy"
 ```
