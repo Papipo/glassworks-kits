@@ -40,35 +40,45 @@ For SQLite, parrot reads the schema from a database file with `sqlite3`. A schem
 
 ### Run a query on sqlight
 
-A generated function returns the query's text and its parameters, and a decoder too unless it is `:exec`. sqlight takes its own values, so the project holds this one function, and maps the parameters with it:
+A generated function returns the query's text and its parameters, and a decoder too unless it is `:exec`. sqlight takes its own values, so the project holds this one module, under a name of its own such as `src/PROJECT/parameter.gleam`:
 
 ```gleam
 import gleam/list
+import gleam/option.{None, Some}
 import parrot/dev
 import sqlight
 
-fn parrot_to_sqlight(parameter: dev.Param) -> sqlight.Value {
-  case parameter {
-    dev.ParamInt(value) -> sqlight.int(value)
-    dev.ParamFloat(value) -> sqlight.float(value)
-    dev.ParamString(value) -> sqlight.text(value)
-    dev.ParamBitArray(value) -> sqlight.blob(value)
-    dev.ParamNullable(value) -> sqlight.nullable(parrot_to_sqlight, value)
-    dev.ParamBool(_) -> panic as "SQLite has no booleans"
-    dev.ParamDate(_) -> panic as "SQLite has no dates"
-    dev.ParamTimestamp(_) -> panic as "SQLite has no timestamps"
-    dev.ParamList(_) -> panic as "SQLite has no lists"
-    dev.ParamDynamic(_) -> panic as "no SQLite value for a dynamic parameter"
-  }
+/// The parameters of a parrot query as the values sqlight takes. The error is
+/// the first parameter of a kind SQLite has no value for.
+pub fn to_sqlight(
+  parameters: List(dev.Param),
+) -> Result(List(sqlight.Value), dev.Param) {
+  list.try_map(parameters, value)
 }
 
-let #(statement, parameters, decoder) = sql.book_by_title(title: "Dune")
-sqlight.query(
-  statement,
-  on: connection,
-  with: list.map(parameters, parrot_to_sqlight),
-  expecting: decoder,
-)
+fn value(parameter: dev.Param) -> Result(sqlight.Value, dev.Param) {
+  case parameter {
+    dev.ParamInt(int) -> Ok(sqlight.int(int))
+    dev.ParamFloat(float) -> Ok(sqlight.float(float))
+    dev.ParamString(text) -> Ok(sqlight.text(text))
+    dev.ParamBitArray(blob) -> Ok(sqlight.blob(blob))
+    dev.ParamNullable(None) -> Ok(sqlight.null())
+    dev.ParamNullable(Some(inner)) -> value(inner)
+    dev.ParamBool(_)
+    | dev.ParamDate(_)
+    | dev.ParamTimestamp(_)
+    | dev.ParamList(_)
+    | dev.ParamDynamic(_) -> Error(parameter)
+  }
+}
 ```
 
-An `:exec` query has no decoder: give sqlight `decode.success(Nil)`.
+Each query then runs through it, where `connection` is sqlight's:
+
+```
+let #(statement, parameters, decoder) = sql.book_by_title(title: "Dune")
+use values <- result.try(parameter.to_sqlight(parameters))
+sqlight.query(statement, on: connection, with: values, expecting: decoder)
+```
+
+An `:exec` query has no decoder: give sqlight `decode.success(Nil)`. The two errors differ, a parameter and sqlight's, so map each to the project's own before `result.try`.
