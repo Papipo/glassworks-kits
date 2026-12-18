@@ -20,11 +20,17 @@ RUN apt-get update \
 # without their documentation. The packages the image had, such as the C library
 # itself, stay as the sandbox has them.
 RUN set -eu; \
-    dpkg-query -W -f '${binary:Package}\n' | sort > /tmp/before; \
+    dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/before; \
     apt-get -o APT::Snapshot="$SNAPSHOT" update; \
     apt-get -o APT::Snapshot="$SNAPSHOT" install -y --no-install-recommends gcc libc6-dev; \
-    dpkg-query -W -f '${binary:Package}\n' | sort > /tmp/after; \
-    comm -13 /tmp/before /tmp/after > /tmp/added; \
+    dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/after; \
+    # A package the image had must stay at its version: one that changed means
+    # the snapshot is not of the image's time, and what is copied out would be
+    # built for another version of it than the sandbox has.
+    cut -d' ' -f1 /tmp/before | sort > /tmp/had; \
+    cut -d' ' -f1 /tmp/after | sort > /tmp/has; \
+    if comm -23 /tmp/before /tmp/after | grep .; then echo "the snapshot changes packages of the image" >&2; exit 1; fi; \
+    comm -13 /tmp/had /tmp/has > /tmp/added; \
     mkdir -p /out/opt/c /out/usr/local/bin; \
     xargs dpkg -L < /tmp/added | grep '^/' | sort -u | while read -r file; do \
       case "$file" in \

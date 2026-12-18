@@ -26,4 +26,4 @@ For SQLite, parrot reads the schema from a database file with `sqlite3`.
 
 `sqlcVersion` is the sqlc release, and `sqlcSha256Amd64` and `sqlcSha256Arm64` are the checksums of its `sqlc` program for the two Linux architectures: set the three together. They are the checksums of the program, not of the archive it is downloaded in, because those are the ones parrot's source holds, in `src/parrot/internal/sqlc.gleam`. A checksum that doesn't match fails the image's build.
 
-`ubuntuDigest` is the digest of the `ubuntu:26.04` image, the distribution the sandbox is made of, and `snapshot` is the time of the [snapshot](https://snapshot.ubuntu.com) of Ubuntu's archive that `sqlite3` comes from.
+`ubuntuDigest` is the digest of the `ubuntu:26.04` image, the distribution the sandbox is made of, and `snapshot` is the time of the [snapshot](https://snapshot.ubuntu.com) of Ubuntu's archive that `sqlite3` comes from. They are set together: the image's build fails if installing from the snapshot changes the version of a package the image already had.
