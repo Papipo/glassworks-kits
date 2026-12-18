@@ -36,7 +36,6 @@ RUN set -eu; \
 COPY --chmod=0644 CODING_STANDARDS.md /out/opt/gleam/CODING_STANDARDS.md
 COPY --chmod=0644 skills/gleam-otp/SKILL.md /out/opt/gleam/skills/gleam-otp/SKILL.md
 COPY --chmod=0644 skills/lustre/SKILL.md /out/opt/gleam/skills/lustre/SKILL.md
-COPY --chmod=0644 skills/sql-squirrel-parrot/SKILL.md /out/opt/gleam/skills/sql-squirrel-parrot/SKILL.md
 # `gleam-cover` and its hook, which it compiles when run: this image has no Erlang.
 COPY --chmod=0644 cover/gleam_cover.erl /out/opt/gleam/cover/gleam_cover.erl
 COPY --chmod=0755 cover/gleam-cover /out/usr/local/bin/gleam-cover

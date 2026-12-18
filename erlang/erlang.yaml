@@ -3,7 +3,8 @@ schemaVersion: "3"
 displayName: Erlang/OTP and rebar3
 description: >-
   Erlang/OTP and rebar3, copied from a digest-pinned official erlang image into
-  /usr/local, and the OTP design principles as skills.
+  /usr/local; rebar3's plugin for packages that hold C, verified against a
+  checksum kept here; and the OTP design principles as skills.
 sourceUrl: https://github.com/erlang/otp
 kind: mixin
 version: "0.1.0"
@@ -19,6 +20,16 @@ args:
     pattern: '^sha256:[0-9a-f]{64}$'
     description: Digest of the erlang:<otpVersion>-slim image; set together with otpVersion
     buildArg: OTP_DIGEST
+  pcVersion:
+    default: "1.15.0"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: Version of pc, rebar3's plugin that compiles C; set together with pcSha256
+    buildArg: PC_VERSION
+  pcSha256:
+    default: "4c0fad4f6437cae353d517da218fe78347b8ffa44b9817887494caaae54595b3"
+    pattern: '^[0-9a-f]{64}$'
+    description: sha256 of that version's tarball on hex
+    buildArg: PC_SHA256
 
 provides:
   - "erlang@${{ kit.args.otpVersion }}"
@@ -61,5 +72,7 @@ capabilities:
         ## Erlang
 
         This sandbox has Erlang/OTP and `rebar3` under `/usr/local/bin`: `erl`, `erlc`, `escript`, `epmd` and `rebar3`.
+
+        rebar3 takes its plugin `pc`, which compiles the C of a package such as a database driver, from `/opt/erlang/rebar3/checkouts`, named in `~/.config/rebar3/rebar.config`, and so reads a project's own `_checkouts` folder only if its `rebar.config` names it with `checkouts_dir`. Compiling C needs the `c` kit.
 
         A program on this runtime is a supervision tree: every process that outlives the function that started it is a child of a supervisor, started through a behaviour or `proc_lib`, never by a bare or unlinked spawn. Three skills hold the OTP design principles: `otp-supervision-tree`, `otp-workers` and `otp-applications-and-releases`. Load the one that fits before writing anything that starts a process, in Erlang or in a language that runs on it.

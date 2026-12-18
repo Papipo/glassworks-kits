@@ -1,0 +1,34 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+displayName: C compiler
+description: >-
+  gcc and the C library's headers, from Ubuntu's packages as its archive had
+  them at a pinned time, for packages that hold C compiled when a project is
+  built. No make.
+sourceUrl: https://gcc.gnu.org
+kind: mixin
+version: "0.1.0"
+
+args:
+  ubuntuDigest:
+    default: "sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
+    pattern: '^sha256:[0-9a-f]{64}$'
+    description: Digest of the ubuntu:26.04 image, the distribution the sandbox is made of
+    buildArg: UBUNTU_DIGEST
+  snapshot:
+    default: "20261123T150000Z"
+    pattern: '^[0-9]{8}T[0-9]{6}Z$'
+    description: The time of the snapshot of Ubuntu's archive the packages come from; that of ubuntuDigest's image, set together with it
+    buildArg: SNAPSHOT
+
+provides:
+  - cc
+
+capabilities:
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config:
+      content: |
+        ## C
+
+        This sandbox has a C compiler, `cc` (gcc), and the C library's headers, for packages that compile C when a project is built. `/opt/c/packages` lists the packages it is made of. There is no kit for `make` or for other libraries' headers.
