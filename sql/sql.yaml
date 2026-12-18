@@ -1,0 +1,61 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+displayName: SQL
+description: >-
+  sqlc from its official release, verified against a checksum kept here, in
+  /usr/local/bin; the sqlite3 shell from Ubuntu's packages as its archive had
+  them at a pinned time; and a skill for SQL that a generator turns into code.
+sourceUrl: https://github.com/sqlc-dev/sqlc
+kind: mixin
+version: "0.1.0"
+
+args:
+  sqlcVersion:
+    default: "1.31.1"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: sqlc release to install, the one parrot expects; set together with the two checksums
+    buildArg: SQLC_VERSION
+  sqlcSha256Amd64:
+    default: "0496fbc18f603e2fbd10c752942d1389a1fa9bc3d18de7243ec00cccd611575f"
+    pattern: '^[0-9a-f]{64}$'
+    description: sha256 of that release's sqlc program for linux amd64, as parrot holds it
+    buildArg: SQLC_SHA256_AMD64
+  sqlcSha256Arm64:
+    default: "3b42bdbc5be1d534b95fc6b9f0e1572e6aa555fda3c96f208cb26abb1bb77d7e"
+    pattern: '^[0-9a-f]{64}$'
+    description: sha256 of that release's sqlc program for linux arm64, as parrot holds it
+    buildArg: SQLC_SHA256_ARM64
+  ubuntuDigest:
+    default: "sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
+    pattern: '^sha256:[0-9a-f]{64}$'
+    description: Digest of the ubuntu:26.04 image, the distribution the sandbox is made of
+    buildArg: UBUNTU_DIGEST
+  snapshot:
+    default: "20261215T000000Z"
+    pattern: '^[0-9]{8}T[0-9]{6}Z$'
+    description: The time of the snapshot of Ubuntu's archive that sqlite3 comes from
+    buildArg: SNAPSHOT
+
+provides:
+  - "sqlc@${{ kit.args.sqlcVersion }}"
+  - sqlite3
+
+capabilities:
+  # The destination the agent-skill@1 entry needs.
+  - type: com.docker.sandbox/agent-skills@1
+    optional: true
+    config:
+      path: /home/agent/.claude/skills
+
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    config:
+      path: /opt/sql/skills/sql-squirrel-parrot
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config:
+      content: |
+        ## SQL
+
+        This sandbox has `sqlc` under `/usr/local/bin` and the `sqlite3` shell. Nothing here downloads `sqlc`: a tool that looks for its own copy, as parrot does at `build/.parrot/sqlc`, gets a link to `/usr/local/bin/sqlc`. Load the skill `sql-squirrel-parrot` before writing SQL that squirrel or parrot turns into Gleam.

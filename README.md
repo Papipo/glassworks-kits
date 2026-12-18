@@ -1,6 +1,6 @@
 # glassworks-kits
 
-[sbx](https://docs.docker.com/ai/sandboxes/) kits: what a coding agent's sandbox needs to work in a language, and glassworks' agents. `erlang/`, `gleam/`, `glassworks/` and `c/` are one kit each.
+[sbx](https://docs.docker.com/ai/sandboxes/) kits: what a coding agent's sandbox needs, and glassworks' agents. `erlang/`, `gleam/`, `glassworks/`, `c/` and `sql/` are one kit each.
 
 Use one by its address, pinned to the full id of a commit on `main`:
 
@@ -18,15 +18,18 @@ Anything but `on main` means it isn't: don't use it. A short id or a name can pr
 
 ## Tests
 
-[`test/run.sh`](test/run.sh) runs inside a sandbox made from the four kits. It tries the tools on a small project, and checks that the standards, skills and agents are where Claude looks for them.
+[`test/run.sh`](test/run.sh) runs inside a sandbox made from the five kits. It tries the tools on small projects, and checks that the standards, skills and agents are where Claude looks for them. [`test/without-c.sh`](test/without-c.sh) runs inside one made from `erlang` and `gleam` alone, where a package that holds C must fail to build for lack of a compiler.
 
 The sandbox can write the folder it is given, and git runs what a `.git` folder names. So give it a copy of what is staged, and stay out of that copy yourself. At the root of your clone:
 
 ```sh
 copy="$(mktemp -d)"
 git checkout-index --all --prefix="$copy/"
-sbx create --name kits-test --kit "$copy/erlang" --kit "$copy/gleam" --kit "$copy/glassworks" --kit "$copy/c" claude "$copy"
+sbx create --name kits-test --kit "$copy/erlang" --kit "$copy/gleam" --kit "$copy/glassworks" --kit "$copy/c" --kit "$copy/sql" claude "$copy"
 sbx exec kits-test "$copy/test/run.sh"
+sbx rm --force kits-test
+sbx create --name kits-test --kit "$copy/erlang" --kit "$copy/gleam" claude "$copy"
+sbx exec kits-test "$copy/test/without-c.sh"
 sbx rm --force kits-test
 rm -rf "$copy"
 ```
