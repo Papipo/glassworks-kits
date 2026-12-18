@@ -15,11 +15,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The sandbox can write the folder it is given, and git runs what a .git
-      # folder names: it gets a copy, which no step works in afterwards.
+      # A sandbox can write the folder it is given, and git runs what a .git
+      # folder names: it gets a copy, which no step works in afterwards. Each
+      # sandbox gets its own, made before either runs, so the second one's kits
+      # are not built from a folder the first could write.
       - name: Copy the kits
         run: |
           git checkout-index --all --prefix="$RUNNER_TEMP/kits/"
+          git checkout-index --all --prefix="$RUNNER_TEMP/kits-without-c/"
           # Nor does a folder of tracked files that looks like a git folder count as one.
           git config --global safe.bareRepository explicit
       - name: Install sbx
@@ -52,8 +55,19 @@ jobs:
         run: printf '%s' "$DOCKER_PAT" | sbx login --username "$DOCKER_USERNAME" --password-stdin
       # In the sandbox, no host but those the kits allow, so one missing from them shows.
       - run: sbx policy init deny-all
-      - run: sbx create --no-progress --name kits-test --kit "$RUNNER_TEMP/kits/erlang" --kit "$RUNNER_TEMP/kits/gleam" --kit "$RUNNER_TEMP/kits/glassworks" claude "$RUNNER_TEMP/kits"
-      - run: sbx exec kits-test "$RUNNER_TEMP/kits/test/run.sh"
+      # Each sandbox is the one an environment file declares: its kits and its
+      # workspace, the copy the file is in.
+      - run: sbx env create --force "$RUNNER_TEMP/kits/test"
+      - run: sbx env exec --no-progress "$RUNNER_TEMP/kits/test" -- "$RUNNER_TEMP/kits/test/run.sh"
+      # A second sandbox, with no c kit: there a package that holds C must fail
+      # to build for lack of a compiler. It runs even if the first one's tests
+      # failed, so one run shows both.
+      - if: ${{ !cancelled() }}
+        run: sbx env rm --force "$RUNNER_TEMP/kits/test"
+      - if: ${{ !cancelled() }}
+        run: sbx env create --force "$RUNNER_TEMP/kits-without-c/test/without-c.sbxenv.yaml"
+      - if: ${{ !cancelled() }}
+        run: sbx env exec --no-progress "$RUNNER_TEMP/kits-without-c/test/without-c.sbxenv.yaml" -- "$RUNNER_TEMP/kits-without-c/test/without-c.sh"
       - name: Sign out of Docker
         if: always()
         run: sbx logout --yes
