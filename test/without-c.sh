@@ -14,7 +14,7 @@ has_no_compiler() {
   grep -q 'cc: not found' "$tmp/build"
 }
 
-fresh_project queries
+fresh_project lookup
 check "without the c kit, a project that depends on sqlight fails to build for lack of a compiler" has_no_compiler
 
 exit "$failed"

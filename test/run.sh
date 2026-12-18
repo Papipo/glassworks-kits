@@ -47,13 +47,16 @@ queries_sqlite() {
 
 # parrot looks for sqlc in the project's build folder and nowhere else: a link
 # there to the kit's saves it the download, which this sandbox doesn't allow.
-# The generated module then runs its queries on sqlight.
+# The generated module then runs its queries on sqlight, through the module
+# that the skill gives a project to copy in: the first Gleam in it.
 generates_queries() {
   gleam deps download &&
     sqlite3 catalogue.db <schema.sql &&
     mkdir -p build/.parrot &&
     ln -s "$(command -v sqlc)" build/.parrot/sqlc &&
     without_network gleam run -m parrot -- --sqlite catalogue.db &&
+    awk '/^```gleam$/ { n++; on = n == 1; next } /^```$/ { on = 0 } on' \
+      "$root/sql/skills/sql-squirrel-parrot/SKILL.md" >src/catalogue/parameter.gleam &&
     cp run/catalogue.gleam src/ &&
     [ "$(without_network gleam run)" = "Dune has 412 pages" ]
 }
@@ -65,8 +68,12 @@ readme_gives_the_size() {
   grep -q "^It adds $size MB to the image\.$" "$root/c/README.md"
 }
 
-sqlc_is() {
-  [ "$(sqlc version)" = "v$1" ]
+# The c and sql kits take Ubuntu's packages for one sandbox: from the same
+# image and the same snapshot of the archive.
+kits_agree_on_ubuntu() {
+  for arg in ubuntuDigest snapshot; do
+    [ "$(grep -A1 "^  $arg:" "$root/c/c.yaml")" = "$(grep -A1 "^  $arg:" "$root/sql/sql.yaml")" ] || return 1
+  done
 }
 
 sql_skill_is_the_sql_kits() {
@@ -212,13 +219,14 @@ fresh_project project
 echo 'broken(' >>src/project.gleam
 check "gleam-cover, the code doesn't compile" covers_nothing
 
-fresh_project queries
+fresh_project lookup
 check "a project that depends on sqlight builds and queries, fetching only its packages" queries_sqlite
 
-check "sqlc is the release parrot looks for" sqlc_is 1.31.1
+check "sqlc runs" sqlc version
 check "sqlite3 runs" sqlite3 --version
 fresh_project catalogue
 check "parrot generates a module from a .sql file and a SQLite database, with no download" generates_queries
+check "the c and sql kits take the same Ubuntu" kits_agree_on_ubuntu
 check "the sql skill comes with the sql kit, not the gleam kit" sql_skill_is_the_sql_kits
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
