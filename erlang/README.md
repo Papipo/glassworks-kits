@@ -8,7 +8,7 @@ Three skills hold the OTP design principles, loaded when the work calls for them
 
 Some packages hold C that rebar3 compiles when the project is built, such as `esqlite`, the SQLite driver under Gleam's `sqlight`. rebar3 compiles it with its plugin `pc`, which it fetches from hex on every clean build. The kit brings the plugin's source, from its tarball on hex and checked against a checksum kept in the kit, in `/opt/erlang/rebar3/checkouts/pc`. The line `{checkouts_dir, "/opt/erlang/rebar3/checkouts"}` in rebar3's global configuration for the agent, `~/.config/rebar3/rebar.config`, makes rebar3 take it from there, so no build asks hex for it.
 
-That line takes the place of rebar3's default: a project's own `_checkouts` folder is not read in the sandbox, unless its `rebar.config` names it with a `checkouts_dir` line of its own.
+Every project gets this version of the plugin, whatever version its packages ask for. And that line takes the place of rebar3's default: a project's own `_checkouts` folder is not read in the sandbox, unless its `rebar.config` names it with a `checkouts_dir` line of its own.
 
 The plugin calls `cc`, which the `c` kit brings. Without that kit the build fails with `cc: not found`. The package itself stays the project's, compiled in its `build` folder.
 
