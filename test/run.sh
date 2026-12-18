@@ -55,6 +55,7 @@ generates_queries() {
     mkdir -p build/.parrot &&
     ln -s "$(command -v sqlc)" build/.parrot/sqlc &&
     without_network gleam run -m parrot -- --sqlite catalogue.db &&
+    [ -L build/.parrot/sqlc ] &&
     awk '/^```gleam$/ { n++; on = n == 1; next } /^```$/ { on = 0 } on' \
       "$root/sql/skills/sql-squirrel-parrot/SKILL.md" >src/catalogue/parameter.gleam &&
     cp run/catalogue.gleam src/ &&

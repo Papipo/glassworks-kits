@@ -31,9 +31,9 @@ args:
     description: Digest of the ubuntu:26.04 image, the distribution the sandbox is made of
     buildArg: UBUNTU_DIGEST
   snapshot:
-    default: "20261215T000000Z"
+    default: "20261123T150000Z"
     pattern: '^[0-9]{8}T[0-9]{6}Z$'
-    description: The time of the snapshot of Ubuntu's archive that sqlite3 comes from
+    description: The time of the snapshot of Ubuntu's archive that sqlite3 comes from; that of ubuntuDigest's image, set together with it
     buildArg: SNAPSHOT
 
 provides:
