@@ -5,11 +5,10 @@
 # ran, as one JSON document:
 #   {"exit": the tests' exit status,
 #    "modules": [{"file": "src/a.gleam", "lines_with_code": [2, 6], "lines_executed": [2]}]}
-# It exits as `gleam test` did, which is with 0 when the code under test ends
-# the VM with 0. No document is written then, so a missing one is a failure,
-# whatever the exit status. FILE is removed first: a run that writes no
-# document (the tests don't compile) leaves none from the run before. Where
-# it cannot be removed (a descriptor's path, /dev/fd/3: "Operation not
+# It exits as `gleam test` did. No document is written when the tests don't
+# compile, nor when the code under test ends the VM, which can be with 0: a
+# missing document is a failure, whatever the exit status. FILE is removed
+# first, so that none is left from the run before. Where it cannot be removed (a descriptor's path, /dev/fd/3: "Operation not
 # permitted"), it is emptied instead.
 # The hook is /opt/gleam/cover/gleam_cover.erl, compiled here with the
 # sandbox's own Erlang (the erlang kit's).
