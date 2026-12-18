@@ -1,33 +1,6 @@
 #!/bin/sh
 # Tests the kits. Run it inside a sandbox made from them: see README.md.
-set -u
-
-root=$(cd "$(dirname "$0")/.." && pwd)
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-failed=0
-
-# check NAME COMMAND...: the command must succeed. Its output shows if it doesn't.
-check() {
-  name=$1
-  shift
-  if "$@" >"$tmp/output" 2>&1; then
-    echo "ok    $name"
-  else
-    echo "FAIL  $name"
-    cat "$tmp/output"
-    failed=1
-  fi
-}
-
-# A fresh copy of the small project, as the current folder.
-fresh_project() {
-  rm -rf "$tmp/project"
-  mkdir "$tmp/project"
-  cd "$root/test/project" || exit 1
-  cp -R gleam.toml manifest.toml src test "$tmp/project"
-  cd "$tmp/project" || exit 1
-}
+. "$(dirname "$0")/lib.sh"
 
 # covers STATUS ARGUMENT...: gleam-cover, given the arguments, exits with STATUS
 # and writes it with the right lines.
@@ -62,6 +35,14 @@ compiles_c() {
     printf '%s\n' '#include <stdio.h>' 'int main(void) { puts("made by cc"); return 0; }' >"$tmp/c/hello.c" &&
     cc -o "$tmp/c/hello" "$tmp/c/hello.c" &&
     [ "$("$tmp/c/hello")" = "made by cc" ]
+}
+
+# A package in C, sqlight's driver, is compiled with what the kits bring: the
+# project's packages come from hex, and then nothing else is fetched.
+queries_sqlite() {
+  gleam deps download &&
+    without_network gleam build &&
+    [ "$(without_network gleam run)" = "sqlite says 42" ]
 }
 
 rule_is_the_standards() {
@@ -183,24 +164,27 @@ refused() {
   ! (root="$tmp/copy" && "$1") >/dev/null 2>&1
 }
 
-fresh_project
+fresh_project project
 check "gleam test passes" gleam test
 check "rebar3 runs" rebar3 --version
 check "cc compiles a C program, which runs" compiles_c
 check "gleam-cover, tests pass" covers 0
 
-fresh_project
+fresh_project project
 sed -i 's/== "positive"/== "negative"/' test/project_test.gleam
 check "gleam-cover, a test fails" covers 1
 
-fresh_project
+fresh_project project
 printf '\npub fn negative_test() {\n  assert project.sign(-1) == "negative"\n}\n' >>test/project_test.gleam
 printf '\npub fn zero_test() {\n  assert project.sign(0) == "positive"\n}\n' >>test/project_test.gleam
 check "gleam-cover, two tests chosen" covers_the_chosen_tests
 
-fresh_project
+fresh_project project
 echo 'broken(' >>src/project.gleam
 check "gleam-cover, the code doesn't compile" covers_nothing
+
+fresh_project queries
+check "a project that depends on sqlight builds and queries, fetching only its packages" queries_sqlite
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
