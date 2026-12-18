@@ -56,6 +56,14 @@ covers_nothing() {
   ! gleam-cover "$tmp/cover.json" && [ ! -e "$tmp/cover.json" ]
 }
 
+# cc compiles a program that uses the C library's headers, and the program runs.
+compiles_c() {
+  mkdir -p "$tmp/c" &&
+    printf '%s\n' '#include <stdio.h>' 'int main(void) { puts("made by cc"); return 0; }' >"$tmp/c/hello.c" &&
+    cc -o "$tmp/c/hello" "$tmp/c/hello.c" &&
+    [ "$("$tmp/c/hello")" = "made by cc" ]
+}
+
 rule_is_the_standards() {
   {
     printf '%s\n' '---' 'paths: ["**/*.gleam", "**/gleam.toml"]' '---'
@@ -178,6 +186,7 @@ refused() {
 fresh_project
 check "gleam test passes" gleam test
 check "rebar3 runs" rebar3 --version
+check "cc compiles a C program, which runs" compiles_c
 check "gleam-cover, tests pass" covers 0
 
 fresh_project
