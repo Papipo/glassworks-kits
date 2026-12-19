@@ -1,19 +1,24 @@
 #!/bin/sh
-# gleam-cover FILE: runs the tests of the Gleam package in the current folder
-# (`gleam test`) under Erlang's cover, and writes to FILE which lines of the
-# package's own source they ran, as one JSON document:
+# gleam-cover FILE [ARGUMENT...]: runs the tests of the Gleam package in the
+# current folder (`gleam test`) under Erlang's cover, giving the arguments to
+# unitest, and writes to FILE which lines of the package's own source they
+# ran, as one JSON document:
 #   {"exit": the tests' exit status,
 #    "modules": [{"file": "src/a.gleam", "lines_with_code": [2, 6], "lines_executed": [2]}]}
-# It exits as `gleam test` did. FILE is removed first: a run that writes no
-# document (the tests don't compile) leaves none from the run before. Where
-# it cannot be removed (a descriptor's path, /dev/fd/3: "Operation not
-# permitted"), it is emptied instead.
+# It exits as `gleam test` did. No document is written when the tests don't
+# compile, nor when the code under test ends the VM, which can be with 0: a
+# missing document is a failure, whatever the exit status. FILE is removed
+# first, so that none is left from the run before. Where it cannot be removed
+# (a descriptor's path, /dev/fd/3: "Operation not permitted"), it is emptied
+# instead.
 # The hook is /opt/gleam/cover/gleam_cover.erl, compiled here with the
 # sandbox's own Erlang (the erlang kit's).
 set -eu
-rm -f "$1" 2>/dev/null || : > "$1"
+file=$1
+shift
+rm -f "$file" 2>/dev/null || : > "$file"
 hook=$(mktemp -d)
 trap 'rm -rf "$hook"' EXIT
 erlc -o "$hook" /opt/gleam/cover/gleam_cover.erl
 gleam export package-information --out "$hook/package.json"
-ERL_AFLAGS="-pa $hook -s gleam_cover start" GLEAM_COVER_OUT="$1" gleam test
+ERL_AFLAGS="-pa $hook -s gleam_cover start" GLEAM_COVER_OUT="$file" gleam test -- "$@"

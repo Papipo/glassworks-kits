@@ -29,13 +29,25 @@ fresh_project() {
   cd "$tmp/project" || exit 1
 }
 
-# covers STATUS: gleam-cover exits with it, and writes it with the right lines.
+# covers STATUS ARGUMENT...: gleam-cover, given the arguments, exits with STATUS
+# and writes it with the right lines.
 covers() {
-  gleam-cover "$tmp/cover.json"
-  [ $? -eq "$1" ] || return 1
-  printf '{"exit":%s,"modules":[{"file":"src/project.gleam","lines_executed":[2,4],"lines_with_code":[2,3,4]}]}\n' "$1" >"$tmp/expected"
+  status=$1
+  shift
+  gleam-cover "$tmp/cover.json" "$@"
+  [ $? -eq "$status" ] || return 1
+  printf '{"exit":%s,"modules":[{"file":"src/project.gleam","lines_executed":[2,4],"lines_with_code":[2,3,4]}]}\n' "$status" >"$tmp/expected"
   # Read through echo: whether the document ends in a newline doesn't matter.
   echo "$(cat "$tmp/cover.json")" | diff "$tmp/expected" -
+}
+
+# Of three tests only the two chosen run, and unitest's own report of the same
+# run is written too, at a path with a space.
+covers_the_chosen_tests() {
+  covers 0 --test project_test.positive_test --test project_test.zero_test --json-report "$tmp/the report.json" &&
+    grep -q positive_test "$tmp/the report.json" &&
+    grep -q zero_test "$tmp/the report.json" &&
+    ! grep -q negative_test "$tmp/the report.json"
 }
 
 # gleam-cover fails, and leaves no document from an earlier run.
@@ -73,6 +85,11 @@ check "gleam-cover, tests pass" covers 0
 fresh_project
 sed -i 's/== "positive"/== "negative"/' test/project_test.gleam
 check "gleam-cover, a test fails" covers 1
+
+fresh_project
+printf '\npub fn negative_test() {\n  assert project.sign(-1) == "negative"\n}\n' >>test/project_test.gleam
+printf '\npub fn zero_test() {\n  assert project.sign(0) == "positive"\n}\n' >>test/project_test.gleam
+check "gleam-cover, two tests chosen" covers_the_chosen_tests
 
 fresh_project
 echo 'broken(' >>src/project.gleam
