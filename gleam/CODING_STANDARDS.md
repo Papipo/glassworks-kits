@@ -93,7 +93,7 @@ The skill `gleam-otp` shows each with the packages' functions.
 ## When useful
 
 21. Error types describe the domain, each variant carries details, and a lower-level error can be a field.
-22. Comment liberally, on both what and why, without excusing unclear code.
+22. Comment only a why that the name, the type and the code can't show, in a sentence or two. Unclear code is made clear, not commented.
 23. Make invalid states impossible with custom types.
 24. Replace bools with descriptive custom types.
 26. Builders for records with many optional fields: `button.new(text: "Continue") |> button.large`.
