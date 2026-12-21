@@ -95,6 +95,14 @@ agents_ask_for_no_more() {
   ' "$root"/glassworks/agents/*.md | grep .
 }
 
+# What every agent is told lives in one skill, which each preloads.
+agents_load_what_they_share() {
+  for agent in "$root"/glassworks/agents/*.md; do
+    awk 'NR > 1 && /^---$/ { exit 1 } /^skills: \[glassworks-agents\]$/ { exit 0 }' "$agent" ||
+      { basename "$agent"; return 1; }
+  done
+}
+
 # Haiku is never for reviews.
 reviewers_run_on_opus() {
   for agent in reviewer security-reviewer; do
@@ -125,6 +133,7 @@ check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
 check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the reviewers run on Opus" reviewers_run_on_opus
+check "every agent preloads the skill glassworks-agents" agents_load_what_they_share
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
