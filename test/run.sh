@@ -139,12 +139,14 @@ reviewers_run_on_opus() {
   done
 }
 
-# refused CHECK CHANGE: CHECK fails on a copy of the glassworks kit that the
-# shell command CHANGE alters, so a check weakened by mistake shows.
+# refused CHECK CHANGE: CHECK passes on a copy of the glassworks kit and fails
+# once the shell command CHANGE alters it, so a check weakened by mistake shows,
+# and one that can't run doesn't count as refusing.
 refused() {
   rm -rf "$tmp/copy"
   mkdir "$tmp/copy"
   cp -R "$root/glassworks" "$tmp/copy/"
+  (root="$tmp/copy" && "$1") >/dev/null 2>&1 || return 1
   (cd "$tmp/copy" && sh -c "$2") || return 1
   ! (root="$tmp/copy" && "$1") >/dev/null 2>&1
 }
@@ -219,6 +221,12 @@ check "a scout with Bash is refused" refused agents_ask_for_no_more \
   "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Bash/' glassworks/agents/scout.md"
 check "a skill named otherwise is refused" refused skill_asks_for_no_more \
   "sed -i 's/^name: .*/name: tdd/' glassworks/skills/glassworks-agents/SKILL.md"
+check "a scout on Opus is refused" refused agents_are_as_listed \
+  "sed -i 's/^model: haiku\$/model: opus/' glassworks/agents/scout.md"
+check "an implementer on Haiku is refused" refused agents_are_as_listed \
+  "sed -i 's/^model: opus\$/model: haiku/' glassworks/agents/implementer.md"
+check "a planner without an effort is refused" refused agents_are_as_listed \
+  "sed -i '/^effort: /d' glassworks/agents/planner.md"
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
