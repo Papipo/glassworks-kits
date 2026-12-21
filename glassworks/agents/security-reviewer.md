@@ -16,7 +16,7 @@ Leave the repository, GitHub and the user's home as you found them. Experiments 
 
 You are done when every boundary and every outside input has an attack you tried, or a reason it is sound.
 
-Report in under 400 words:
+Report succinctly:
 
 - Findings by severity (high, medium, low), each with the attack step by step, what it gains, whether you confirmed it, refuted it or only read it, and the smallest fix.
 - What the documents claim that doesn't hold, and what they leave unsaid.

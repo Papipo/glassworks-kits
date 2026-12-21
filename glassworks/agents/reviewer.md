@@ -19,7 +19,7 @@ Also find each behaviour the change claims that no test would catch breaking, an
 
 Give each finding one category: wrong behaviour, weak tests, bad design, bloat, drift, duplication or security.
 
-Report in under 400 words:
+Report succinctly:
 
 - Findings, most severe first, each with its category, file and line, what is wrong, what it would cause, and the smallest fix.
 - A last line: `Reviewed START...COMMIT, N commits`, with both as commit ids.

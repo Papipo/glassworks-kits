@@ -19,4 +19,4 @@ You build one ticket, or fix the findings of a review, and commit as you go. Sta
 - For each finding: fix it, or answer why not.
 - Never push, open a pull request or write on GitHub.
 
-Report in about 150 words: your commits, the checks and their results, your questions, and anything left undone and why.
+Report succinctly: your commits, the checks and their results, your questions, and anything left undone and why.
