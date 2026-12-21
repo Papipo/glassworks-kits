@@ -95,6 +95,19 @@ agents_ask_for_no_more() {
   ' "$root"/glassworks/agents/*.md | grep .
 }
 
+# The agents' skill goes to the host with them, and a skill's header can hold
+# hooks or tools allowed without asking: it holds a name and a description.
+skill_asks_for_no_more() {
+  [ "$(cd "$root/glassworks/skills" && find . ! -type d)" = ./glassworks-agents/SKILL.md ] &&
+    [ ! -L "$root/glassworks/skills/glassworks-agents/SKILL.md" ] || return 1
+  ! awk '
+    function no() { print FILENAME ": " $0 }
+    NR == 1 { if ($0 != "---") no(); next }
+    /^---$/ { exit }
+    !/^(name|description): / { no() }
+  ' "$root/glassworks/skills/glassworks-agents/SKILL.md" | grep .
+}
+
 # What every agent is told lives in one skill, which each preloads.
 agents_load_what_they_share() {
   for agent in "$root"/glassworks/agents/*.md; do
@@ -132,6 +145,7 @@ check "gleam-cover, the code doesn't compile" covers_nothing
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
 check "the agents ask for no more than their job" agents_ask_for_no_more
+check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
 check "the reviewers run on Opus" reviewers_run_on_opus
 check "every agent preloads the skill glassworks-agents" agents_load_what_they_share
 for skill in "$root"/*/skills/*/; do
