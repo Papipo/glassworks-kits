@@ -93,6 +93,14 @@ agents_ask_for_no_more() {
   ' "$root"/glassworks/agents/*.md | grep .
 }
 
+# Haiku is never for reviews.
+reviewers_run_on_opus() {
+  for agent in reviewer security-reviewer; do
+    grep -qx 'model: opus' "$root/glassworks/agents/$agent.md" &&
+      grep -qx 'effort: medium' "$root/glassworks/agents/$agent.md" || { echo "$agent"; return 1; }
+  done
+}
+
 fresh_project
 check "gleam test passes" gleam test
 check "rebar3 runs" rebar3 --version
@@ -114,6 +122,7 @@ check "gleam-cover, the code doesn't compile" covers_nothing
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
 check "the agents ask for no more than their job" agents_ask_for_no_more
+check "the reviewers run on Opus" reviewers_run_on_opus
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
