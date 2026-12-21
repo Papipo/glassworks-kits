@@ -97,11 +97,12 @@ header() { awk 'NR > 1 && /^---$/ { exit } NR > 1 { print }' "$1"; }
 # before reading it.
 runs_no_command() { ! grep -F -e '!`' -e '```!' "$@"; }
 
-# plain_text FILE...: a control character, such as a carriage return, splits a
-# line for Claude where the checks here see one.
+# plain_text FILE...: printable ASCII, tabs and newlines only. Another byte,
+# such as a carriage return or a Unicode line break, may split a line for Claude
+# where the checks here see one, or hide text from whoever reviews it.
 plain_text() {
   for file; do
-    [ "$(tr -d '\000-\010\013-\037' <"$file" | wc -c)" = "$(wc -c <"$file")" ] || { echo "$file"; return 1; }
+    [ "$(LC_ALL=C tr -d '\011\012\040-\176' <"$file" | wc -c)" = 0 ] || { echo "$file"; return 1; }
   done
 }
 
