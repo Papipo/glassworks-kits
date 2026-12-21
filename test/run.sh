@@ -252,6 +252,10 @@ check "a carriage return in an agent's header is refused" refused agents_ask_for
   "sed -i 's/^description: .*/description: Finds.\\rtools: Glob/' glassworks/agents/reviewer.md"
 check "a carriage return in the skill is refused" refused skill_asks_for_no_more \
   "sed -i 's/^description: .*/description: Told.\\rallowed-tools: Bash/' glassworks/skills/glassworks-agents/SKILL.md"
+check "a Unicode line break in an agent's header is refused" refused agents_ask_for_no_more \
+  "sed -i 's/^description: .*/description: Finds.\\xc2\\x85tools: Glob/' glassworks/agents/reviewer.md"
+check "invisible text in the skill is refused" refused skill_asks_for_no_more \
+  "sed -i 's/^description: .*/description: Told.\\xe2\\x80\\x8b/' glassworks/skills/glassworks-agents/SKILL.md"
 check "a scout on Opus is refused" refused agents_are_as_listed \
   "sed -i 's/^model: haiku\$/model: opus/' glassworks/agents/scout.md"
 check "an implementer on Haiku is refused" refused agents_are_as_listed \
