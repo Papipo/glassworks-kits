@@ -102,7 +102,7 @@ skill_asks_for_no_more() {
   [ "$(cd "$root/glassworks/skills" && find . ! -type d)" = ./glassworks-agents/SKILL.md ] &&
     [ ! -L "$root/glassworks/skills/glassworks-agents/SKILL.md" ] || return 1
   # Claude runs the commands a skill's text gives this way before reading it.
-  grep -E '!`|^ *```!' "$root/glassworks/skills/glassworks-agents/SKILL.md" && return 1
+  grep -F -e '!`' -e '```!' "$root/glassworks/skills/glassworks-agents/SKILL.md" && return 1
   ! awk '
     function no() { print FILENAME ": " $0 }
     NR == 1 { if ($0 != "---") no(); next }
