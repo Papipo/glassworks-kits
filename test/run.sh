@@ -198,6 +198,12 @@ check "an agent preloading the skill only in its text is refused" refused agents
   "sed -i '/^skills: /d' glassworks/agents/chores.md && echo 'skills: [glassworks-agents]' >>glassworks/agents/chores.md"
 check "an agent with a key twice is refused" refused agents_ask_for_no_more \
   "sed -i 's/^model: opus\$/model: opus\\nmodel: haiku/' glassworks/agents/reviewer.md"
+check "a linked folder of agents is refused" refused agents_ask_for_no_more \
+  "mv glassworks/agents glassworks/a2 && ln -s a2 glassworks/agents"
+check "an implementer with another tool is refused" refused agents_ask_for_no_more \
+  "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Edit, Write, Bash, Skill, Agent/' glassworks/agents/implementer.md"
+check "a chores agent with another tool is refused" refused agents_ask_for_no_more \
+  "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Edit, Write, Bash, Skill/' glassworks/agents/chores.md"
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
