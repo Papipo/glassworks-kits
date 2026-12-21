@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviews a whole change against its ticket and its spec, and reports findings by category. Give it the commit to start from, such as `main`, the ticket and its spec. It changes nothing.
+description: Reviews a whole change against its ticket and its spec, and reports findings by category. Give it the commit to start from, such as the main branch, the ticket and its spec. It changes nothing.
 model: opus
 effort: medium
 tools: Read, Grep, Glob, Bash
