@@ -82,6 +82,7 @@ kits_ask_for_no_more() {
 # its tools, as one that doesn't gets them all, and those that judge can't edit.
 agents_ask_for_no_more() {
   [ -d "$root/glassworks/agents" ] && [ ! -L "$root/glassworks/agents" ] || return 1
+  [ "$(cd "$root/glassworks/agents" && ls)" = "$(printf '%s.md\n' chores implementer planner reviewer scout security-reviewer)" ] || return 1
   find "$root/glassworks/agents" -mindepth 1 \( ! -type f -o ! -name '*.md' -o -name '.*' \) | grep . && return 1
   # As in a skill, where Claude runs such commands before reading the text.
   grep -F -e '!`' -e '```!' "$root"/glassworks/agents/*.md && return 1
@@ -96,7 +97,8 @@ agents_ask_for_no_more() {
     /^tools: / { tools = 1 }
     # The checks below go by file name, so the name must be the same.
     /^name: / { named = 1; base = FILENAME; sub(/.*\//, "", base); sub(/\.md$/, "", base); if ($0 != "name: " base) no() }
-    /^tools: / && FILENAME ~ /\/(reviewer|security-reviewer|planner|scout)\.md$/ && !/^tools: Read, Grep, Glob(, Bash)?$/ { no() }
+    /^tools: / && FILENAME ~ /\/(reviewer|security-reviewer|planner)\.md$/ && $0 != "tools: Read, Grep, Glob, Bash" { no() }
+    /^tools: / && FILENAME ~ /\/scout\.md$/ && $0 != "tools: Read, Grep, Glob" { no() }
     /^tools: / && FILENAME ~ /\/implementer\.md$/ && $0 != "tools: Read, Grep, Glob, Edit, Write, Bash, Skill" { no() }
     /^tools: / && FILENAME ~ /\/chores\.md$/ && $0 != "tools: Read, Grep, Glob, Edit, Write, Bash" { no() }
   ' "$root"/glassworks/agents/*.md | grep .
@@ -106,7 +108,8 @@ agents_ask_for_no_more() {
 # hooks or tools allowed without asking: it holds a name and a description,
 # and runs no command.
 skill_asks_for_no_more() {
-  [ "$(cd "$root/glassworks/skills" && find . ! -type d)" = ./glassworks-agents/SKILL.md ] &&
+  [ ! -L "$root/glassworks/skills" ] &&
+    [ "$(cd "$root/glassworks/skills" && find . ! -type d)" = ./glassworks-agents/SKILL.md ] &&
     [ ! -L "$root/glassworks/skills/glassworks-agents/SKILL.md" ] || return 1
   # Claude runs the commands a skill's text gives this way before reading it.
   grep -F -e '!`' -e '```!' "$root/glassworks/skills/glassworks-agents/SKILL.md" && return 1
@@ -115,6 +118,7 @@ skill_asks_for_no_more() {
     NR == 1 { if ($0 != "---") no(); next }
     /^---$/ { exit }
     !/^(name|description): / { no() }
+    /^name: / && $0 != "name: glassworks-agents" { no() }
   ' "$root/glassworks/skills/glassworks-agents/SKILL.md" | grep .
 }
 
