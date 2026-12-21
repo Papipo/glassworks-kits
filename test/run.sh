@@ -169,6 +169,10 @@ check "a skill allowing tools is refused" refused skill_asks_for_no_more \
   "sed -i '2a allowed-tools: Bash' glassworks/skills/glassworks-agents/SKILL.md"
 check "a skill running a command is refused" refused skill_asks_for_no_more \
   "echo '- !\`id\`' >>glassworks/skills/glassworks-agents/SKILL.md"
+check "a skill running a command from a block within a line is refused" refused skill_asks_for_no_more \
+  "echo '- see \`\`\`!id\`\`\`' >>glassworks/skills/glassworks-agents/SKILL.md"
+check "a linked agent is refused" refused agents_ask_for_no_more \
+  "ln -s scout.md glassworks/agents/linked.md"
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
