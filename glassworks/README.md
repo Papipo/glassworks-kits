@@ -1,6 +1,6 @@
 # glassworks kit
 
-The agents of glassworks' runs and interactive sessions, in `agents/`, and the skill `skills/glassworks-agents` with what they are all told, which each preloads. They are defined only here: a sandbox gets them in `~/.claude/agents` and `~/.claude/skills`, where Claude Code reads a user's own, and glassworks' `bin/setup-user` installs them there on the owner's machine, from the main branch of glassworks-kits. `test/run.sh` limits what their headers and texts may ask for.
+The agents of glassworks' runs and interactive sessions, in `agents/`, and the skill `skills/glassworks-agents` with what they are all told, which each preloads. They are defined only here: a sandbox gets them in `~/.claude/agents` and `~/.claude/skills`, where Claude Code reads a user's own, and glassworks' `bin/setup-user` installs them there on the owner's machine, from the main branch of glassworks-kits. `test/run.sh` limits what their headers may ask for, and keeps their texts to plain ASCII without commands Claude would run.
 
 ## What they don't stop
 
