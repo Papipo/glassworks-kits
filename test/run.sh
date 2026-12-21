@@ -77,6 +77,22 @@ kits_ask_for_no_more() {
   ' "$root"/*/*.yaml | grep .
 }
 
+# An agent's header can also hold hooks, MCP servers or a permission mode, which
+# run on the host where glassworks' bin/setup-user installs it. Every agent names
+# its tools, as one that doesn't gets them all, and those that judge can't edit.
+agents_ask_for_no_more() {
+  find "$root/glassworks/agents" -mindepth 1 \( ! -type f -o ! -name '*.md' \) | grep . && return 1
+  ! awk '
+    function no() { print FILENAME ": " $0 }
+    FNR == 1 { head = ($0 == "---"); tools = 0; if (!head) no(); next }
+    head && /^---$/ { head = 0; if (!tools) print FILENAME ": no tools"; next }
+    !head { next }
+    !/^(name|description|model|effort|tools): / { no() }
+    /^tools: / { tools = 1 }
+    /^tools: / && FILENAME ~ /\/(reviewer|security-reviewer|planner|scout)\.md$/ && !/^tools: Read, Grep, Glob(, Bash)?$/ { no() }
+  ' "$root"/glassworks/agents/*.md | grep .
+}
+
 fresh_project
 check "gleam test passes" gleam test
 check "rebar3 runs" rebar3 --version
@@ -97,6 +113,7 @@ check "gleam-cover, the code doesn't compile" covers_nothing
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
+check "the agents ask for no more than their job" agents_ask_for_no_more
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
