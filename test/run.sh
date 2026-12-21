@@ -81,7 +81,7 @@ kits_ask_for_no_more() {
 # run on the host where glassworks' bin/setup-user installs it. Every agent names
 # its tools, as one that doesn't gets them all, and those that judge can't edit.
 agents_ask_for_no_more() {
-  find "$root/glassworks/agents" -mindepth 1 \( ! -type f -o ! -name '*.md' \) | grep . && return 1
+  find "$root/glassworks/agents" -mindepth 1 \( ! -type f -o ! -name '*.md' -o -name '.*' \) | grep . && return 1
   ! awk '
     function no() { print FILENAME ": " $0 }
     FNR == 1 { head = ($0 == "---"); tools = 0; named = 0; if (!head) no(); next }
@@ -96,10 +96,13 @@ agents_ask_for_no_more() {
 }
 
 # The agents' skill goes to the host with them, and a skill's header can hold
-# hooks or tools allowed without asking: it holds a name and a description.
+# hooks or tools allowed without asking: it holds a name and a description,
+# and runs no command.
 skill_asks_for_no_more() {
   [ "$(cd "$root/glassworks/skills" && find . ! -type d)" = ./glassworks-agents/SKILL.md ] &&
     [ ! -L "$root/glassworks/skills/glassworks-agents/SKILL.md" ] || return 1
+  # Claude runs the commands a skill's text gives this way before reading it.
+  grep -E '!`|^ *```!' "$root/glassworks/skills/glassworks-agents/SKILL.md" && return 1
   ! awk '
     function no() { print FILENAME ": " $0 }
     NR == 1 { if ($0 != "---") no(); next }
