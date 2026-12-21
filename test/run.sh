@@ -97,6 +97,14 @@ header() { awk 'NR > 1 && /^---$/ { exit } NR > 1 { print }' "$1"; }
 # before reading it.
 runs_no_command() { ! grep -F -e '!`' -e '```!' "$@"; }
 
+# plain_text FILE...: a control character, such as a carriage return, splits a
+# line for Claude where the checks here see one.
+plain_text() {
+  for file; do
+    [ "$(tr -d '\000-\010\013-\037' <"$file" | wc -c)" = "$(wc -c <"$file")" ] || { echo "$file"; return 1; }
+  done
+}
+
 # Each agent is in the table, with its model, effort and tools.
 agents_are_as_listed() {
   agents | while IFS='|' read -r name model effort tools; do
@@ -115,12 +123,14 @@ agents_ask_for_no_more() {
   [ -d "$root/glassworks/agents" ] && [ ! -L "$root/glassworks/agents" ] || return 1
   [ "$(cd "$root/glassworks/agents" && ls)" = "$(agents | sed 's/|.*/.md/')" ] || return 1
   find "$root/glassworks/agents" -mindepth 1 \( ! -type f -o ! -name '*.md' -o -name '.*' \) | grep . && return 1
-  runs_no_command "$root"/glassworks/agents/*.md || return 1
+  runs_no_command "$root"/glassworks/agents/*.md && plain_text "$root"/glassworks/agents/*.md || return 1
   ! awk '
     function no() { print FILENAME ": " $0 }
     FNR == 1 { head = ($0 == "---"); if (!head) no(); next }
     head && /^---$/ { head = 0; next }
     !head { next }
+    # Claude ends the header at the first --- anywhere.
+    /---/ { no() }
     # A parser takes either of two lines for one key.
     { key = $0; sub(/:.*/, "", key); if (seen[FILENAME, key]++) no() }
     !/^(name|description|model|effort|tools): / && $0 != "skills: [glassworks-agents]" { no() }
@@ -134,11 +144,13 @@ skill_asks_for_no_more() {
   [ ! -L "$root/glassworks/skills" ] &&
     [ "$(cd "$root/glassworks/skills" && find . ! -type d)" = ./glassworks-agents/SKILL.md ] &&
     [ ! -L "$root/glassworks/skills/glassworks-agents/SKILL.md" ] || return 1
-  runs_no_command "$root/glassworks/skills/glassworks-agents/SKILL.md" || return 1
+  runs_no_command "$root/glassworks/skills/glassworks-agents/SKILL.md" &&
+    plain_text "$root/glassworks/skills/glassworks-agents/SKILL.md" || return 1
   ! awk '
     function no() { print FILENAME ": " $0 }
     NR == 1 { if ($0 != "---") no(); next }
     /^---$/ { exit }
+    /---/ { no() }
     !/^(name|description): / { no() }
     /^name: / && $0 != "name: glassworks-agents" { no() }
   ' "$root/glassworks/skills/glassworks-agents/SKILL.md" | grep .
