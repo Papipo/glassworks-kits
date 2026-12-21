@@ -124,6 +124,16 @@ reviewers_run_on_opus() {
   done
 }
 
+# refused CHECK CHANGE: CHECK fails on a copy of the glassworks kit that the
+# shell command CHANGE alters, so a check weakened by mistake shows.
+refused() {
+  rm -rf "$tmp/copy"
+  mkdir "$tmp/copy"
+  cp -R "$root/glassworks" "$tmp/copy/"
+  (cd "$tmp/copy" && sh -c "$2") || return 1
+  ! (root="$tmp/copy" && "$1") >/dev/null 2>&1
+}
+
 fresh_project
 check "gleam test passes" gleam test
 check "rebar3 runs" rebar3 --version
@@ -148,6 +158,14 @@ check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
 check "the reviewers run on Opus" reviewers_run_on_opus
 check "every agent preloads the skill glassworks-agents" agents_load_what_they_share
+check "an agent asking for a permission mode is refused" refused agents_ask_for_no_more \
+  "sed -i '2a permissionMode: bypassPermissions' glassworks/agents/scout.md"
+check "a hidden agent is refused" refused agents_ask_for_no_more \
+  "printf -- '---\\nname: x\\nhooks: x\\n---\\n' >glassworks/agents/.x.md"
+check "a skill allowing tools is refused" refused skill_asks_for_no_more \
+  "sed -i '2a allowed-tools: Bash' glassworks/skills/glassworks-agents/SKILL.md"
+check "a skill running a command is refused" refused skill_asks_for_no_more \
+  "echo '- !\`id\`' >>glassworks/skills/glassworks-agents/SKILL.md"
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
