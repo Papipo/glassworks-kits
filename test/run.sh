@@ -81,6 +81,7 @@ kits_ask_for_no_more() {
 # run on the host where glassworks' bin/setup-user installs it. Every agent names
 # its tools, as one that doesn't gets them all, and those that judge can't edit.
 agents_ask_for_no_more() {
+  [ -d "$root/glassworks/agents" ] && [ ! -L "$root/glassworks/agents" ] || return 1
   find "$root/glassworks/agents" -mindepth 1 \( ! -type f -o ! -name '*.md' -o -name '.*' \) | grep . && return 1
   # As in a skill, where Claude runs such commands before reading the text.
   grep -F -e '!`' -e '```!' "$root"/glassworks/agents/*.md && return 1
@@ -96,6 +97,8 @@ agents_ask_for_no_more() {
     # The checks below go by file name, so the name must be the same.
     /^name: / { named = 1; base = FILENAME; sub(/.*\//, "", base); sub(/\.md$/, "", base); if ($0 != "name: " base) no() }
     /^tools: / && FILENAME ~ /\/(reviewer|security-reviewer|planner|scout)\.md$/ && !/^tools: Read, Grep, Glob(, Bash)?$/ { no() }
+    /^tools: / && FILENAME ~ /\/implementer\.md$/ && $0 != "tools: Read, Grep, Glob, Edit, Write, Bash, Skill" { no() }
+    /^tools: / && FILENAME ~ /\/chores\.md$/ && $0 != "tools: Read, Grep, Glob, Edit, Write, Bash" { no() }
   ' "$root"/glassworks/agents/*.md | grep .
 }
 
