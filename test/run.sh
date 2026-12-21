@@ -82,6 +82,8 @@ kits_ask_for_no_more() {
 # its tools, as one that doesn't gets them all, and those that judge can't edit.
 agents_ask_for_no_more() {
   find "$root/glassworks/agents" -mindepth 1 \( ! -type f -o ! -name '*.md' -o -name '.*' \) | grep . && return 1
+  # As in a skill, where Claude runs such commands before reading the text.
+  grep -F -e '!`' -e '```!' "$root"/glassworks/agents/*.md && return 1
   ! awk '
     function no() { print FILENAME ": " $0 }
     FNR == 1 { head = ($0 == "---"); tools = 0; named = 0; if (!head) no(); next }
@@ -122,8 +124,9 @@ agents_load_what_they_share() {
 # Haiku is never for reviews.
 reviewers_run_on_opus() {
   for agent in reviewer security-reviewer; do
-    grep -qx 'model: opus' "$root/glassworks/agents/$agent.md" &&
-      grep -qx 'effort: medium' "$root/glassworks/agents/$agent.md" || { echo "$agent"; return 1; }
+    head="$(awk 'NR > 1 && /^---$/ { exit } { print }' "$root/glassworks/agents/$agent.md")"
+    printf '%s\n' "$head" | grep -qx 'model: opus' &&
+      printf '%s\n' "$head" | grep -qx 'effort: medium' || { echo "$agent"; return 1; }
   done
 }
 
