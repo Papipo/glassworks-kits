@@ -84,11 +84,13 @@ agents_ask_for_no_more() {
   find "$root/glassworks/agents" -mindepth 1 \( ! -type f -o ! -name '*.md' \) | grep . && return 1
   ! awk '
     function no() { print FILENAME ": " $0 }
-    FNR == 1 { head = ($0 == "---"); tools = 0; if (!head) no(); next }
-    head && /^---$/ { head = 0; if (!tools) print FILENAME ": no tools"; next }
+    FNR == 1 { head = ($0 == "---"); tools = 0; named = 0; if (!head) no(); next }
+    head && /^---$/ { head = 0; if (!tools || !named) print FILENAME ": no tools or no name"; next }
     !head { next }
     !/^(name|description|model|effort|tools): / { no() }
     /^tools: / { tools = 1 }
+    # The checks below go by file name, so the name must be the same.
+    /^name: / { named = 1; base = FILENAME; sub(/.*\//, "", base); sub(/\.md$/, "", base); if ($0 != "name: " base) no() }
     /^tools: / && FILENAME ~ /\/(reviewer|security-reviewer|planner|scout)\.md$/ && !/^tools: Read, Grep, Glob(, Bash)?$/ { no() }
   ' "$root"/glassworks/agents/*.md | grep .
 }
