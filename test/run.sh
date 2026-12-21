@@ -207,6 +207,14 @@ check "an implementer with another tool is refused" refused agents_ask_for_no_mo
   "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Edit, Write, Bash, Skill, Agent/' glassworks/agents/implementer.md"
 check "a chores agent with another tool is refused" refused agents_ask_for_no_more \
   "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Edit, Write, Bash, Skill/' glassworks/agents/chores.md"
+check "a linked folder of skills is refused" refused skill_asks_for_no_more \
+  "mv glassworks/skills glassworks/s2 && ln -s s2 glassworks/skills"
+check "a seventh agent is refused" refused agents_ask_for_no_more \
+  "sed 's/^name: scout\$/name: explore/' glassworks/agents/scout.md >glassworks/agents/explore.md"
+check "a scout with Bash is refused" refused agents_ask_for_no_more \
+  "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Bash/' glassworks/agents/scout.md"
+check "a skill named otherwise is refused" refused skill_asks_for_no_more \
+  "sed -i 's/^name: .*/name: tdd/' glassworks/skills/glassworks-agents/SKILL.md"
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
