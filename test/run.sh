@@ -194,6 +194,8 @@ check "a reviewer that can edit is refused" refused agents_ask_for_no_more \
   "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Bash, Edit/' glassworks/agents/reviewer.md"
 check "an agent preloading the skill only in its text is refused" refused agents_load_what_they_share \
   "sed -i '/^skills: /d' glassworks/agents/chores.md && echo 'skills: [glassworks-agents]' >>glassworks/agents/chores.md"
+check "an agent with a key twice is refused" refused agents_ask_for_no_more \
+  "sed -i 's/^model: opus\$/model: opus\\nmodel: haiku/' glassworks/agents/reviewer.md"
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
