@@ -172,7 +172,9 @@ check "a skill running a command is refused" refused skill_asks_for_no_more \
 check "a skill running a command from a block within a line is refused" refused skill_asks_for_no_more \
   "echo '- see \`\`\`!id\`\`\`' >>glassworks/skills/glassworks-agents/SKILL.md"
 check "a linked agent is refused" refused agents_ask_for_no_more \
-  "ln -s scout.md glassworks/agents/linked.md"
+  "mv glassworks/agents/scout.md glassworks/scout.md && ln -s ../scout.md glassworks/agents/scout.md"
+check "a linked skill is refused" refused skill_asks_for_no_more \
+  "mv glassworks/skills/glassworks-agents/SKILL.md glassworks/SKILL.md && ln -s ../../SKILL.md glassworks/skills/glassworks-agents/SKILL.md"
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
