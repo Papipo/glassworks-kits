@@ -77,30 +77,53 @@ kits_ask_for_no_more() {
   ' "$root"/*/*.yaml | grep .
 }
 
+# The glassworks kit's agents: name, model, effort, tools. Haiku is never for
+# reviews, those that judge can't edit, and one that names no tools gets them all.
+agents() {
+  cat <<'END'
+chores|haiku||Read, Grep, Glob, Edit, Write, Bash
+implementer|opus|medium|Read, Grep, Glob, Edit, Write, Bash, Skill
+planner|opus|medium|Read, Grep, Glob, Bash
+reviewer|opus|medium|Read, Grep, Glob, Bash
+scout|haiku||Read, Grep, Glob
+security-reviewer|opus|medium|Read, Grep, Glob, Bash
+END
+}
+
+# header FILE: its header's lines.
+header() { awk 'NR > 1 && /^---$/ { exit } NR > 1 { print }' "$1"; }
+
+# runs_no_command FILE...: Claude runs the commands a skill's text gives this way
+# before reading it.
+runs_no_command() { ! grep -F -e '!`' -e '```!' "$@"; }
+
+# Each agent is in the table, with its model, effort and tools.
+agents_are_as_listed() {
+  agents | while IFS='|' read -r name model effort tools; do
+    head="$(header "$root/glassworks/agents/$name.md")" &&
+      printf '%s\n' "$head" | grep -qxF "name: $name" &&
+      printf '%s\n' "$head" | grep -qxF "model: $model" &&
+      printf '%s\n' "$head" | grep -qxF "tools: $tools" &&
+      if [ -n "$effort" ]; then printf '%s\n' "$head" | grep -qxF "effort: $effort"; else ! printf '%s\n' "$head" | grep -q '^effort: '; fi ||
+      { echo "$name"; return 1; }
+  done
+}
+
 # An agent's header can also hold hooks, MCP servers or a permission mode, which
-# run on the host where glassworks' bin/setup-user installs it. Every agent names
-# its tools, as one that doesn't gets them all, and those that judge can't edit.
+# run on the host where glassworks' bin/setup-user installs it.
 agents_ask_for_no_more() {
   [ -d "$root/glassworks/agents" ] && [ ! -L "$root/glassworks/agents" ] || return 1
-  [ "$(cd "$root/glassworks/agents" && ls)" = "$(printf '%s.md\n' chores implementer planner reviewer scout security-reviewer)" ] || return 1
+  [ "$(cd "$root/glassworks/agents" && ls)" = "$(agents | sed 's/|.*/.md/')" ] || return 1
   find "$root/glassworks/agents" -mindepth 1 \( ! -type f -o ! -name '*.md' -o -name '.*' \) | grep . && return 1
-  # As in a skill, where Claude runs such commands before reading the text.
-  grep -F -e '!`' -e '```!' "$root"/glassworks/agents/*.md && return 1
+  runs_no_command "$root"/glassworks/agents/*.md || return 1
   ! awk '
     function no() { print FILENAME ": " $0 }
-    FNR == 1 { head = ($0 == "---"); tools = 0; named = 0; if (!head) no(); next }
-    head && /^---$/ { head = 0; if (!tools || !named) print FILENAME ": no tools or no name"; next }
+    FNR == 1 { head = ($0 == "---"); if (!head) no(); next }
+    head && /^---$/ { head = 0; next }
     !head { next }
     # A parser takes either of two lines for one key.
     { key = $0; sub(/:.*/, "", key); if (seen[FILENAME, key]++) no() }
     !/^(name|description|model|effort|tools): / && $0 != "skills: [glassworks-agents]" { no() }
-    /^tools: / { tools = 1 }
-    # The checks below go by file name, so the name must be the same.
-    /^name: / { named = 1; base = FILENAME; sub(/.*\//, "", base); sub(/\.md$/, "", base); if ($0 != "name: " base) no() }
-    /^tools: / && FILENAME ~ /\/(reviewer|security-reviewer|planner)\.md$/ && $0 != "tools: Read, Grep, Glob, Bash" { no() }
-    /^tools: / && FILENAME ~ /\/scout\.md$/ && $0 != "tools: Read, Grep, Glob" { no() }
-    /^tools: / && FILENAME ~ /\/implementer\.md$/ && $0 != "tools: Read, Grep, Glob, Edit, Write, Bash, Skill" { no() }
-    /^tools: / && FILENAME ~ /\/chores\.md$/ && $0 != "tools: Read, Grep, Glob, Edit, Write, Bash" { no() }
   ' "$root"/glassworks/agents/*.md | grep .
 }
 
@@ -111,8 +134,7 @@ skill_asks_for_no_more() {
   [ ! -L "$root/glassworks/skills" ] &&
     [ "$(cd "$root/glassworks/skills" && find . ! -type d)" = ./glassworks-agents/SKILL.md ] &&
     [ ! -L "$root/glassworks/skills/glassworks-agents/SKILL.md" ] || return 1
-  # Claude runs the commands a skill's text gives this way before reading it.
-  grep -F -e '!`' -e '```!' "$root/glassworks/skills/glassworks-agents/SKILL.md" && return 1
+  runs_no_command "$root/glassworks/skills/glassworks-agents/SKILL.md" || return 1
   ! awk '
     function no() { print FILENAME ": " $0 }
     NR == 1 { if ($0 != "---") no(); next }
@@ -122,20 +144,9 @@ skill_asks_for_no_more() {
   ' "$root/glassworks/skills/glassworks-agents/SKILL.md" | grep .
 }
 
-# What every agent is told lives in one skill, which each preloads.
 agents_load_what_they_share() {
   for agent in "$root"/glassworks/agents/*.md; do
-    awk 'NR > 1 && /^---$/ { exit 1 } /^skills: \[glassworks-agents\]$/ { exit 0 }' "$agent" ||
-      { basename "$agent"; return 1; }
-  done
-}
-
-# Haiku is never for reviews.
-reviewers_run_on_opus() {
-  for agent in reviewer security-reviewer; do
-    head="$(awk 'NR > 1 && /^---$/ { exit } { print }' "$root/glassworks/agents/$agent.md")"
-    printf '%s\n' "$head" | grep -qx 'model: opus' &&
-      printf '%s\n' "$head" | grep -qx 'effort: medium' || { echo "$agent"; return 1; }
+    header "$agent" | grep -qxF 'skills: [glassworks-agents]' || { basename "$agent"; return 1; }
   done
 }
 
@@ -173,7 +184,7 @@ check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
 check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
-check "the reviewers run on Opus" reviewers_run_on_opus
+check "every agent has its model, effort and tools" agents_are_as_listed
 check "every agent preloads the skill glassworks-agents" agents_load_what_they_share
 check "an agent asking for a permission mode is refused" refused agents_ask_for_no_more \
   "sed -i '2a permissionMode: bypassPermissions' glassworks/agents/scout.md"
@@ -191,17 +202,17 @@ check "a linked skill is refused" refused skill_asks_for_no_more \
   "mv glassworks/skills/glassworks-agents/SKILL.md glassworks/SKILL.md && ln -s ../../SKILL.md glassworks/skills/glassworks-agents/SKILL.md"
 check "an agent running a command is refused" refused agents_ask_for_no_more \
   "echo '- !\`id\`' >>glassworks/agents/scout.md"
-check "a reviewer on Opus only in its text is refused" refused reviewers_run_on_opus \
+check "a reviewer on Opus only in its text is refused" refused agents_are_as_listed \
   "sed -i '/^model: opus\$/d' glassworks/agents/reviewer.md && echo 'model: opus' >>glassworks/agents/reviewer.md"
 check "an agent running a command from a block is refused" refused agents_ask_for_no_more \
   "echo 'see \`\`\`!id\`\`\`' >>glassworks/agents/scout.md"
 check "a skill with another file is refused" refused skill_asks_for_no_more \
   "echo id >glassworks/skills/glassworks-agents/run.sh"
-check "an agent named other than its file is refused" refused agents_ask_for_no_more \
+check "an agent named other than its file is refused" refused agents_are_as_listed \
   "sed -i 's/^name: scout\$/name: reviewer/' glassworks/agents/scout.md"
-check "an agent without tools is refused" refused agents_ask_for_no_more \
+check "an agent without tools is refused" refused agents_are_as_listed \
   "sed -i '/^tools: /d' glassworks/agents/chores.md"
-check "a reviewer that can edit is refused" refused agents_ask_for_no_more \
+check "a reviewer that can edit is refused" refused agents_are_as_listed \
   "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Bash, Edit/' glassworks/agents/reviewer.md"
 check "an agent preloading the skill only in its text is refused" refused agents_load_what_they_share \
   "sed -i '/^skills: /d' glassworks/agents/chores.md && echo 'skills: [glassworks-agents]' >>glassworks/agents/chores.md"
@@ -209,15 +220,15 @@ check "an agent with a key twice is refused" refused agents_ask_for_no_more \
   "sed -i 's/^model: opus\$/model: opus\\nmodel: haiku/' glassworks/agents/reviewer.md"
 check "a linked folder of agents is refused" refused agents_ask_for_no_more \
   "mv glassworks/agents glassworks/a2 && ln -s a2 glassworks/agents"
-check "an implementer with another tool is refused" refused agents_ask_for_no_more \
+check "an implementer with another tool is refused" refused agents_are_as_listed \
   "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Edit, Write, Bash, Skill, Agent/' glassworks/agents/implementer.md"
-check "a chores agent with another tool is refused" refused agents_ask_for_no_more \
+check "a chores agent with another tool is refused" refused agents_are_as_listed \
   "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Edit, Write, Bash, Skill/' glassworks/agents/chores.md"
 check "a linked folder of skills is refused" refused skill_asks_for_no_more \
   "mv glassworks/skills glassworks/s2 && ln -s s2 glassworks/skills"
 check "a seventh agent is refused" refused agents_ask_for_no_more \
   "sed 's/^name: scout\$/name: explore/' glassworks/agents/scout.md >glassworks/agents/explore.md"
-check "a scout with Bash is refused" refused agents_ask_for_no_more \
+check "a scout with Bash is refused" refused agents_are_as_listed \
   "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Bash/' glassworks/agents/scout.md"
 check "a skill named otherwise is refused" refused skill_asks_for_no_more \
   "sed -i 's/^name: .*/name: tdd/' glassworks/skills/glassworks-agents/SKILL.md"
