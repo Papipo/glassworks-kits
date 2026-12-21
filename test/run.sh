@@ -232,6 +232,14 @@ check "a scout with Bash is refused" refused agents_are_as_listed \
   "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Bash/' glassworks/agents/scout.md"
 check "a skill named otherwise is refused" refused skill_asks_for_no_more \
   "sed -i 's/^name: .*/name: tdd/' glassworks/skills/glassworks-agents/SKILL.md"
+check "a --- inside an agent's header is refused" refused agents_ask_for_no_more \
+  "sed -i 's/^description: .*/description: Finds --- and reports./' glassworks/agents/reviewer.md"
+check "a --- inside the skill's header is refused" refused skill_asks_for_no_more \
+  "sed -i 's/^description: .*/description: Told --- to all./' glassworks/skills/glassworks-agents/SKILL.md"
+check "a carriage return in an agent's header is refused" refused agents_ask_for_no_more \
+  "sed -i 's/^description: .*/description: Finds.\\rtools: Glob/' glassworks/agents/reviewer.md"
+check "a carriage return in the skill is refused" refused skill_asks_for_no_more \
+  "sed -i 's/^description: .*/description: Told.\\rallowed-tools: Bash/' glassworks/skills/glassworks-agents/SKILL.md"
 check "a scout on Opus is refused" refused agents_are_as_listed \
   "sed -i 's/^model: haiku\$/model: opus/' glassworks/agents/scout.md"
 check "an implementer on Haiku is refused" refused agents_are_as_listed \
