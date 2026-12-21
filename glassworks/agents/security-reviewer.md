@@ -1,6 +1,8 @@
 ---
 name: security-reviewer
 description: Security review of a whole change, before it is handed over. Give it the commit to start from, such as `main`, and the spec or ticket of the change.
+model: opus
+effort: medium
 tools: Read, Grep, Glob, Bash
 ---
 

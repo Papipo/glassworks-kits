@@ -6,7 +6,7 @@ The agents of glassworks' runs and interactive sessions, in `agents/`, defined o
 |---|---|---|---|
 | `implementer` | builds a ticket, or fixes a review's findings, and commits | Opus, medium effort | yes |
 | `reviewer` | compares a change with its ticket and its spec | Opus, medium effort | no |
-| `security-reviewer` | looks for security holes in a change | the caller's | no |
+| `security-reviewer` | looks for security holes in a change | Opus, medium effort | no |
 | `scout` | finds files, code or facts | Haiku | no |
 | `planner` | plans a change before it is written | Opus, medium effort | no |
 | `chores` | does work with no decision in it, such as running the checks | Haiku | yes |
