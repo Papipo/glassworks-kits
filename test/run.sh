@@ -89,6 +89,8 @@ agents_ask_for_no_more() {
     FNR == 1 { head = ($0 == "---"); tools = 0; named = 0; if (!head) no(); next }
     head && /^---$/ { head = 0; if (!tools || !named) print FILENAME ": no tools or no name"; next }
     !head { next }
+    # A parser takes either of two lines for one key.
+    { key = $0; sub(/:.*/, "", key); if (seen[FILENAME, key]++) no() }
     !/^(name|description|model|effort|tools): / && $0 != "skills: [glassworks-agents]" { no() }
     /^tools: / { tools = 1 }
     # The checks below go by file name, so the name must be the same.
