@@ -182,6 +182,18 @@ check "an agent running a command is refused" refused agents_ask_for_no_more \
   "echo '- !\`id\`' >>glassworks/agents/scout.md"
 check "a reviewer on Opus only in its text is refused" refused reviewers_run_on_opus \
   "sed -i '/^model: opus\$/d' glassworks/agents/reviewer.md && echo 'model: opus' >>glassworks/agents/reviewer.md"
+check "an agent running a command from a block is refused" refused agents_ask_for_no_more \
+  "echo 'see \`\`\`!id\`\`\`' >>glassworks/agents/scout.md"
+check "a skill with another file is refused" refused skill_asks_for_no_more \
+  "echo id >glassworks/skills/glassworks-agents/run.sh"
+check "an agent named other than its file is refused" refused agents_ask_for_no_more \
+  "sed -i 's/^name: scout\$/name: reviewer/' glassworks/agents/scout.md"
+check "an agent without tools is refused" refused agents_ask_for_no_more \
+  "sed -i '/^tools: /d' glassworks/agents/chores.md"
+check "a reviewer that can edit is refused" refused agents_ask_for_no_more \
+  "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Bash, Edit/' glassworks/agents/reviewer.md"
+check "an agent preloading the skill only in its text is refused" refused agents_load_what_they_share \
+  "sed -i '/^skills: /d' glassworks/agents/chores.md && echo 'skills: [glassworks-agents]' >>glassworks/agents/chores.md"
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
