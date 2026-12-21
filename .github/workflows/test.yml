@@ -52,7 +52,7 @@ jobs:
         run: printf '%s' "$DOCKER_PAT" | sbx login --username "$DOCKER_USERNAME" --password-stdin
       # In the sandbox, no host but those the kits allow, so one missing from them shows.
       - run: sbx policy init deny-all
-      - run: sbx create --no-progress --name kits-test --kit "$RUNNER_TEMP/kits/erlang" --kit "$RUNNER_TEMP/kits/gleam" claude "$RUNNER_TEMP/kits"
+      - run: sbx create --no-progress --name kits-test --kit "$RUNNER_TEMP/kits/erlang" --kit "$RUNNER_TEMP/kits/gleam" --kit "$RUNNER_TEMP/kits/glassworks" claude "$RUNNER_TEMP/kits"
       - run: sbx exec kits-test "$RUNNER_TEMP/kits/test/run.sh"
       - name: Sign out of Docker
         if: always()
