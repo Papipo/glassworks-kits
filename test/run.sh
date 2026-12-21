@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tests both kits. Run it inside a sandbox made from them: see README.md.
+# Tests the kits. Run it inside a sandbox made from them: see README.md.
 set -u
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -100,6 +100,9 @@ check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_mor
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
+done
+for agent in "$root"/glassworks/agents/*.md; do
+  check "agent $(basename "$agent" .md)" diff "$agent" "$HOME/.claude/agents/$(basename "$agent")"
 done
 
 exit "$failed"
