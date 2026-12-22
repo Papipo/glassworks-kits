@@ -1,0 +1,8 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+displayName: glassworks
+description: >-
+  The agents of glassworks' runs and interactive sessions, and the skill they
+  share, where Claude Code reads a user's own.
+kind: mixin
+version: "0.1.0"
