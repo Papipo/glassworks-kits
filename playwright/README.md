@@ -1,13 +1,15 @@
 # playwright kit
 
-The Chromium and the WebKit of one Playwright release, for a project's browser tests. Both run headless.
+Chromium's headless shell and the WebKit of one Playwright release, for a project's browser tests. Both run headless.
+
+The full Chromium isn't here, so two things don't work: a headed run of Chromium (`--headed`, or `headless: false`), and a project that sets `channel: 'chromium'`, which asks for the full one even headless.
 
 ## What the agent gets
 
 - The browsers, in `/opt/ms-playwright`. `~/.cache/ms-playwright`, where Playwright looks, is a link to it.
 - `/opt/playwright/playwright-version.txt`, the Playwright release they are of. Another release looks for other builds, so the project's `playwright` package must be of this one.
 - The system libraries the browsers need and the image lacks. `/opt/playwright/packages.txt` lists their packages, with their versions. dpkg in the sandbox knows nothing of them.
-- What Playwright's installer brings beyond those: the full Chromium beside its headless shell, ffmpeg, Xvfb and fonts. GTK, which WebKit needs, asks for D-Bus and systemd packages, and those the image lacks come too: they are in `packages.txt` with the rest.
+- What Playwright's installer brings beyond those: ffmpeg, Xvfb and fonts. GTK, which WebKit needs, asks for D-Bus and systemd packages, and those the image lacks come too: they are in `packages.txt` with the rest.
 
 Setuid and setgid bits and file capabilities are taken off what the kit ships, so a program that needs one, such as D-Bus's launch helper, doesn't work as installed.
 

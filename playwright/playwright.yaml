@@ -2,9 +2,9 @@
 schemaVersion: "3"
 displayName: Playwright's Chromium and WebKit
 description: >-
-  The Chromium and the WebKit that one Playwright release drives, in
-  /opt/ms-playwright where Playwright finds them, with the system libraries they
-  need from Debian's packages as its archive had them at a pinned time.
+  Chromium's headless shell and the WebKit that one Playwright release drives,
+  in /opt/ms-playwright where Playwright finds them, with the system libraries
+  they need from Debian's packages as its archive had them at a pinned time.
   Playwright for Node.js also needs the node kit.
 sourceUrl: https://github.com/microsoft/playwright
 kind: mixin
@@ -48,7 +48,7 @@ capabilities:
       content: |
         ## Playwright
 
-        This sandbox has the Chromium and the WebKit of one Playwright release, with the system libraries they need, in `/opt/ms-playwright`. Playwright finds them there by itself. Both run headless, and there is no other browser: a project's configuration names only these two.
+        This sandbox has Chromium's headless shell and the WebKit of one Playwright release, with the system libraries they need, in `/opt/ms-playwright`. Playwright finds them there by itself. Both run headless, and there is no other browser: a project's configuration names only these two, sets no `channel`, and runs neither of them headed.
 
         Load only the project's own pages in these browsers, not arbitrary sites: Playwright starts Chromium without its sandbox.
 

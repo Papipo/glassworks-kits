@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
-# The Chromium and the WebKit of one Playwright release, fetched by its own
-# installer, and the system libraries they need, from Debian's packages.
+# The headless shell of Chromium and the WebKit of one Playwright release,
+# fetched by its own installer, and the system libraries they need, from
+# Debian's packages.
 # playwright.yaml has the args' values.
 ARG IMAGE_DIGEST
 ARG NODE_VERSION
@@ -20,7 +21,7 @@ RUN set -eu; \
 # from. It is Debian 13, as the sandbox's image is: the installer picks the same
 # builds.
 FROM installer AS browsers
-RUN PLAYWRIGHT_BROWSERS_PATH=/ms-playwright ./node_modules/.bin/playwright install chromium webkit
+RUN PLAYWRIGHT_BROWSERS_PATH=/ms-playwright ./node_modules/.bin/playwright install --only-shell chromium webkit
 
 # The sandbox's own image, so that apt works out which libraries it lacks.
 FROM docker.io/sbx/claude@${IMAGE_DIGEST} AS build
