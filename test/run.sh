@@ -193,6 +193,12 @@ libraries_are_the_versions_required() {
     LC_ALL=C sort /opt/python-ml/versions.txt | diff "$tmp/required" -
 }
 
+agent_cannot_write_the_libraries() {
+  line="$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/python-ml.pth"
+  [ -f "$line" ] && [ -d /opt/python-ml/site-packages ] || return 1
+  ! find /opt/python-ml "$line" -writable | grep .
+}
+
 # The python-ml kit's image takes no file but those its requirements.txt has the
 # hash of: every requirement there is one version with a hash, and every install
 # of the dockerfile asks for them.
@@ -401,6 +407,7 @@ check "uv finds a package in PyPI's index" uv_asks_the_index
 
 check "the machine learning libraries import in the image's interpreter, with no network" imports_the_libraries
 check "the python-ml kit's libraries are the versions its requirements.txt names" libraries_are_the_versions_required
+check "the agent can write none of the python-ml kit's files" agent_cannot_write_the_libraries
 fresh_project greeting
 check "a Python project's environment imports torch, with no download" project_sees_the_libraries
 check "the python-ml kit's README gives the size it adds" readme_gives_the_size python-ml
