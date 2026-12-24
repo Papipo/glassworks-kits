@@ -1,0 +1,36 @@
+# A project with no pyproject.toml has nothing of Python to check: every check
+# and action looks for it first.
+checks:
+  - name: test
+    load: heavy
+    command:
+      - sh
+      - -c
+      - |
+        test -f pyproject.toml || exit 0
+        uv venv --allow-existing --system-site-packages --python /usr/bin/python3 -q || exit 1
+        exec uv run --frozen pytest -q
+  - name: lint
+    load: light
+    command:
+      - sh
+      - -c
+      - |
+        test -f pyproject.toml || exit 0
+        uv venv --allow-existing --system-site-packages --python /usr/bin/python3 -q || exit 1
+        exec uv run --frozen ruff check
+actions:
+  - name: format
+    load: light
+    command:
+      - sh
+      - -c
+      - |
+        test -f pyproject.toml || exit 0
+        uv venv --allow-existing --system-site-packages --python /usr/bin/python3 -q || exit 1
+        exec uv run --frozen ruff format
+    writes: ["**/*.py"]
+    check: commit
+on_write:
+  - paths: ["**/*.py"]
+    action: python.format

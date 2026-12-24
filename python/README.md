@@ -10,3 +10,7 @@ The network policy allows two hosts:
 - `files.pythonhosted.org`, where the index's files are.
 
 It has no args.
+
+## checks.yaml
+
+What a Python project's checks are: data that nothing reads yet, and that no sandbox gets.
