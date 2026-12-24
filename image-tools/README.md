@@ -11,6 +11,8 @@ ImageMagick 7, webp's tools and Ghostscript's ICC profiles, for taking screensho
 
 [`policy.xml`](policy.xml) is ImageMagick's policy, in place of the one Debian ships: an input given as a URL is refused, and an image takes at most 256 MP and 1 GiB of memory. ImageMagick keeps on disk what goes past those two, more slowly: it doesn't refuse the image.
 
+It adds SIZE MB to the image on amd64.
+
 It opens no host.
 
 ## Where it comes from
@@ -23,3 +25,5 @@ The snapshot is of Debian's main archive, not of the separate one its security f
 
 - `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of. It is set again when sbx moves to another, together with the `python-ml` kit's.
 - `snapshot`: the time of the snapshot.
+
+After changing either, `test/run.sh` says the size to write above.

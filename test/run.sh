@@ -482,6 +482,7 @@ check "magick refuses an input given as a URL" refuses_urls
 check "magick keeps no more than 256 MP of an image in memory" magick_is_capped Area 256MP
 check "magick takes no more than 1 GiB of memory" magick_is_capped Memory 1GiB
 check "the image-tools kit lists its packages, Debian's and none of the image's" image_tools_are_debians
+check "the image-tools kit's README gives the size it adds" readme_gives_the_size image-tools
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
