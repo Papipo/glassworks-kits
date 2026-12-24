@@ -1,5 +1,6 @@
-# A project with no .sqruff has not said its dialect: the check and the action
-# look for it first.
+# Both take the project's own SQL alone: the files git tracks that are still
+# there, and new ones it doesn't ignore. With none they pass. With some and no
+# .sqruff they fail, for sqruff can't guess the dialect.
 checks:
   - name: lint
     load: light

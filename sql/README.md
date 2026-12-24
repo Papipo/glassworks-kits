@@ -15,7 +15,7 @@ Postgres's tools wait for the first project that needs them: `pg_dump` can't be 
 
 ## checks.yaml
 
-What a project's SQL checks are: data that nothing reads yet, and that no sandbox gets. `format` rewrites every SQL file under the project's folder that sqruff finds, dependencies included, unless a `.sqruffignore` leaves them out. A project with no `.sqruff` isn't checked at all.
+What a project's SQL checks are: data that nothing reads yet, and that no sandbox gets. `lint` and `format` take the project's own SQL files alone: those git tracks, and new ones it doesn't ignore. A dependency's, under an ignored `build/` or `node_modules/`, are left as they are. A project with SQL of its own and no `.sqruff` fails both, with a message that says to add the file, which names the dialect: sqruff can't guess it. A project with no SQL of its own passes. Outside a git repository both fail.
 
 ## parrot
 
