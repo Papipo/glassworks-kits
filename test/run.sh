@@ -311,6 +311,23 @@ packages_are_debians() {
   done
 }
 
+# The two lists each build compares, to see that the snapshot changes no package
+# of the image, have the installed packages alone: dpkg still knows a removed one
+# that left its configuration files. Run on a made-up status of dpkg's.
+builds_list_installed_packages_alone() {
+  mkdir -p "$tmp/dpkg/info" "$tmp/dpkg/updates" || return 1
+  for package in 'kept install ok installed' 'removed deinstall ok config-files'; do
+    printf 'Package: %s\nStatus: %s\nArchitecture: all\nMaintainer: nobody\nVersion: 1.0\nDescription: made up\n\n' "${package%% *}" "${package#* }"
+  done >"$tmp/dpkg/status"
+  for kit in image-tools playwright; do
+    for list in image after; do
+      query=$(sed -n "s#^ *\(dpkg-query .*\) > /tmp/$list; .*#\1#p" "$root/$kit/$kit.dockerfile")
+      listed=$(DPKG_ADMINDIR="$tmp/dpkg" sh -c "$query") || return 1
+      [ "$listed" = "kept 1.0" ] || { echo "$kit, $list: $listed"; return 1; }
+    done
+  done
+}
+
 # The installer comes from the kit's own package.json and its lockfile, not from
 # the arg, so the two are set together.
 installer_is_of_the_release_asked_for() {
@@ -577,6 +594,7 @@ check "the agent can write none of the playwright kit's files" agent_cannot_writ
 check "the playwright kit lists its packages, Debian's and none of the image's" packages_are_debians playwright libnss3 libgles2
 check "the playwright kit's README gives the size it adds" readme_gives_the_size playwright
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
+check "the image-tools and playwright kits' builds see a package of the image that is removed" builds_list_installed_packages_alone
 check "the playwright kit is built on the node kit's Node.js" kits_agree node playwright version=nodeVersion digest=nodeDigest
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
