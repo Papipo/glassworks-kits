@@ -17,7 +17,7 @@ RUN set -eu; \
       --index https://pypi.org/simple --default-index https://download.pytorch.org/whl/cpu \
       --index-strategy unsafe-best-match \
       --require-hashes --no-deps --only-binary :all: -r /tmp/requirements.txt; \
-    # Programs whose first line names this stage's interpreter, and uv's lock.
+    # Programs, which no PATH has here, and uv's lock.
     rm -rf "$site/bin" "$site/.lock"; \
     uv pip freeze --python /usr/bin/python3 --target "$site" > /opt/python-ml/versions.txt; \
     if grep -i -E '^(nvidia|cuda|triton)' /opt/python-ml/versions.txt; then \
@@ -25,8 +25,6 @@ RUN set -eu; \
     fi
 
 # A line in the interpreter's site-packages makes it look in the kit's folder.
-# That path holds Python's minor release, so an interpreter of another one, which
-# these libraries aren't built for, doesn't find them.
 RUN set -eu; \
     purelib="$(/usr/bin/python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"; \
     echo /opt/python-ml/site-packages > "$purelib/python-ml.pth"; \
