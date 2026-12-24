@@ -1,0 +1,12 @@
+projects:
+  marker: ["package-lock.json"]
+worktree:
+  carry: ["node_modules"]
+  when_same: ["package-lock.json"]
+  make: install
+actions:
+  - name: install
+    load: heavy
+    in: "{projects}"
+    command: [npm, ci]
+    writes: ["node_modules/**"]
