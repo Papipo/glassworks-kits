@@ -8,7 +8,7 @@ checks:
       - sh
       - -c
       - |
-        git rev-parse --git-dir >/dev/null || exit
+        git ls-files -z --cached --others --exclude-standard -- '*.sql' >/dev/null || exit
         git ls-files -z --cached --others --exclude-standard -- '*.sql' |
           xargs -0 sh -c '
             for file; do shift; test -f "$file" && set -- "$@" "./$file"; done
@@ -23,7 +23,7 @@ actions:
       - sh
       - -c
       - |
-        git rev-parse --git-dir >/dev/null || exit
+        git ls-files -z --cached --others --exclude-standard -- '*.sql' >/dev/null || exit
         git ls-files -z --cached --others --exclude-standard -- '*.sql' |
           xargs -0 sh -c '
             for file; do shift; test -f "$file" && set -- "$@" "./$file"; done
