@@ -12,6 +12,7 @@ compiles_c() {
 }
 
 check "cc compiles a C program, which runs" compiles_c
+check "the c kit lists its packages, Debian's and none of the image's" packages_are_debians c gcc libc6-dev
 check "the c kit's README gives the size it adds" readme_gives_the_size c
 
 exit "$failed"
