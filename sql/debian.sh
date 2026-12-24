@@ -47,6 +47,14 @@ unchanged() {
   [ -z "$changed" ] || fail "the snapshot changes packages of the image: $changed"
 }
 
+# Of the new files it reads, those to ship: not documentation, nor what installing
+# leaves behind, which is this build's id, a lock and the backups of the user and
+# group files.
+shipped() {
+  grep -v -E -e '^/usr/share/(doc|man|info|lintian|bug|locale)/' \
+    -e '^/etc/(machine-id|\.pwd\.lock|(passwd|shadow|group|gshadow|subuid|subgid)-)$'
+}
+
 prepare() {
   # The snapshot is the only source, checked against Debian's keys: the main
   # archive, and the one that security fixes come out in first. A snapshot's
@@ -80,8 +88,7 @@ collect() {
   unchanged /tmp/image /tmp/after
 
   # Not the files dpkg -L lists: no package owns an alternative's link.
-  files | comm -13 /tmp/had - |
-    grep -v -E '^/usr/share/(doc|man|info|lintian|bug|locale)/' >/tmp/added
+  files | comm -13 /tmp/had - | shipped >/tmp/added
   mkdir -p "/out/opt/$1"
   xargs -d '\n' cp -a --parents -t /out </tmp/added
   comm -13 /tmp/image /tmp/after >"/out/opt/$1/packages.txt"
@@ -95,6 +102,6 @@ collect() {
 }
 
 case "$1" in
-  prepare | provides | installed | unchanged | collect) "$@" ;;
+  prepare | provides | installed | unchanged | shipped | collect) "$@" ;;
   *) fail "debian.sh: no such call: $1" ;;
 esac
