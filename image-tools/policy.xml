@@ -8,16 +8,19 @@
     stealth NMTOKEN #IMPLIED value CDATA #IMPLIED>
 ]>
 <policymap>
-  <!-- A URL is read by a coder, or by a delegate: a program that downloads it. -->
-  <policy domain="coder" rights="none" pattern="URL"/>
-  <policy domain="coder" rights="none" pattern="HTTP"/>
-  <policy domain="coder" rights="none" pattern="HTTPS"/>
-  <policy domain="coder" rights="none" pattern="FTP"/>
-  <policy domain="delegate" rights="none" pattern="URL"/>
-  <policy domain="delegate" rights="none" pattern="HTTP"/>
-  <policy domain="delegate" rights="none" pattern="HTTPS"/>
-  <policy domain="delegate" rights="none" pattern="FTP"/>
-  <!-- Past either, the pixels are kept on disk. -->
+  <policy domain="Undefined" rights="none"/>
+  <!-- Past area or memory, an image's pixels go to disk: neither refuses it. -->
+  <policy domain="resource" name="memory" value="1024MiB"/>
+  <policy domain="resource" name="map" value="2048MiB"/>
   <policy domain="resource" name="area" value="256MP"/>
-  <policy domain="resource" name="memory" value="1GiB"/>
+  <!-- These three are what refuses an image. -->
+  <policy domain="resource" name="disk" value="2GiB"/>
+  <policy domain="resource" name="width" value="32KP"/>
+  <policy domain="resource" name="height" value="32KP"/>
+  <policy domain="path" rights="none" pattern="@*"/>
+  <policy domain="coder" rights="none" pattern="URL"/>
+  <policy domain="coder" rights="none" pattern="HTTPS"/>
+  <policy domain="coder" rights="none" pattern="HTTP"/>
+  <policy domain="coder" rights="none" pattern="FTP"/>
+  <policy domain="delegate" rights="none" pattern="https:decode"/>
 </policymap>
