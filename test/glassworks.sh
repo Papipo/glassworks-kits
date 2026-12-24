@@ -88,6 +88,12 @@ END
   sh "$root/sql/debian.sh" provides <"$tmp/status" >"$tmp/provided" && diff "$tmp/expected" "$tmp/provided"
 }
 
+# sbx builds a kit from its own folder, so each has its copy.
+kits_share_debian_sh() {
+  set -- "$root"/*/debian.sh
+  [ -f "$1" ]
+}
+
 # A kit allows hosts by name, and asks sbx for these four kinds of thing. This
 # catches a slip: a pull request can change this script too, so a kit's YAML is
 # still read in review.
@@ -235,6 +241,9 @@ check "the image-tools and python-ml kits are made in the same image" kits_agree
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
 check "the image-tools, playwright and sql kits' builds see a package of the image that is removed" builds_list_installed_packages_alone
 check "the image's rebuilds provide Debian's versions, dirmngr apart, when a kit is built" rebuilds_provide_debians_version
+check "every kit's debian.sh is the same" kits_share_debian_sh
+check "a kit whose debian.sh differs by a byte is refused" refused kits_share_debian_sh \
+  "sed '1s/\$/ /' sql/debian.sh >node/debian.sh"
 check "the playwright kit is built on the node kit's Node.js" kits_agree node playwright version=nodeVersion digest=nodeDigest
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
 check "a kit allowing hosts by a wildcard is refused" refused kits_ask_for_no_more \
