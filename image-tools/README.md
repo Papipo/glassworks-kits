@@ -1,0 +1,23 @@
+# image-tools kit
+
+ImageMagick 7, webp's tools and Ghostscript's ICC profiles, for taking screenshots apart and making mockups.
+
+## What the agent gets
+
+- `magick` in `/usr/bin`, which reads and writes PSD, and the IM6 names: `convert`, `identify`, `montage`, `compare`, `composite` and `mogrify`.
+- `cwebp`, `dwebp`, `gif2webp`, `img2webp`, `webpinfo` and `webpmux`, in `/usr/bin`.
+- Ghostscript's ICC profiles, in `/usr/share/color/icc/ghostscript`. Not Ghostscript: PDF, PS and EPS can't be read.
+- `/opt/image-tools/packages.txt`, the packages all of it comes from, with their versions. dpkg in the sandbox knows nothing of them.
+
+It opens no host.
+
+## Where it comes from
+
+Debian's packages `imagemagick`, `webp` and `libgs-common`, and those they need that the sandbox's image doesn't have. They are installed in that image, from a [snapshot](https://snapshot.debian.org) of Debian's archive, and apt checks each against the archive's signature. The kit has only files the image lacks, so it replaces none of the image's, and the build fails if installing changes the version of a package the image has.
+
+The snapshot is of Debian's main archive, not of the separate one its security fixes come out in first: a fix gets here once a point release of Debian has it and `snapshot` is set again.
+
+## Args
+
+- `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of. It is set again when sbx moves to another, together with the `python-ml` kit's.
+- `snapshot`: the time of the snapshot.

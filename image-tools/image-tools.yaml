@@ -1,0 +1,40 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+displayName: Image tools
+description: >-
+  ImageMagick 7 (magick, with PSD support), webp's tools (cwebp and the like)
+  and Ghostscript's ICC profiles, from Debian's packages as its archive had them
+  at a pinned time, for taking screenshots apart and making mockups.
+sourceUrl: https://github.com/ImageMagick/ImageMagick
+kind: mixin
+version: "0.1.0"
+
+args:
+  imageDigest:
+    default: "sha256:e67233131ed8d7ab1e781bac7cd1306c66b2191de7b3192455d543aa84ecba1c"
+    pattern: '^sha256:[0-9a-f]{64}$'
+    description: Digest of docker.io/sbx/claude:2.1.358, the image a sandbox is made of and whose missing libraries the kit brings; the python-ml kit's too, set together
+    buildArg: IMAGE_DIGEST
+  snapshot:
+    default: "20261220T000000Z"
+    pattern: '^[0-9]{8}T[0-9]{6}Z$'
+    description: The time of the snapshot of Debian's archive the packages come from
+    buildArg: SNAPSHOT
+
+provides:
+  - imagemagick
+  - webp
+  - libgs-common
+
+capabilities:
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config:
+      content: |
+        ## Image tools
+
+        - ImageMagick 7 is `magick`: `magick identify`, `magick compare`, `magick montage` and so on. The IM6 names `convert`, `identify`, `montage`, `compare`, `composite` and `mogrify` also exist. It reads and writes PSD: `file.psd[N]` is layer N, and `[0]` is the flattened image.
+        - webp's tools: `cwebp`, `dwebp`, `gif2webp`, `img2webp`, `webpinfo`, `webpmux`.
+        - Ghostscript's ICC profiles are in `/usr/share/color/icc/ghostscript/`: `magick in.psd -profile /usr/share/color/icc/ghostscript/srgb.icc out.png`.
+        - Ghostscript itself (`gs`) isn't here, so PDF, PS and EPS can't be read.
+        - `/opt/image-tools/packages.txt` lists the packages and their versions: `dpkg -l` doesn't know them.
