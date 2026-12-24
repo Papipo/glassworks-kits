@@ -11,4 +11,4 @@ The network policy allows two hosts:
 
 ## checks.yaml
 
-What a Python project's checks are: data that nothing reads yet, and that no sandbox gets.
+What a Python project's checks are: data that nothing reads yet, and that no sandbox gets. A project brings a `uv.lock` that lists `pytest` and `ruff`. A folder with a `pyproject.toml` and no `uv.lock` is no project to these checks, and isn't checked.

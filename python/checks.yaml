@@ -1,34 +1,31 @@
-# A project with no pyproject.toml has nothing of Python to check: every check
-# and action looks for it first.
+# No worktree carries .venv from another: its programs hold the path of the
+# folder it was made in.
+projects:
+  marker: ["uv.lock"]
 checks:
   - name: test
     load: heavy
-    command:
-      - sh
-      - -c
-      - |
-        test -f pyproject.toml || exit 0
-        uv venv --allow-existing --system-site-packages --python /usr/bin/python3 -q || exit 1
-        exec uv run --frozen pytest -q
+    in: "{projects}"
+    needs: [python.install]
+    command: [.venv/bin/pytest, -q]
   - name: lint
     load: light
-    command:
-      - sh
-      - -c
-      - |
-        test -f pyproject.toml || exit 0
-        uv venv --allow-existing --system-site-packages --python /usr/bin/python3 -q || exit 1
-        exec uv run --frozen ruff check
+    in: "{projects}"
+    needs: [python.install]
+    command: [.venv/bin/ruff, check]
 actions:
+  # A shell, for uv sync can't make an environment that sees the libraries a kit
+  # put beside the interpreter, and uv venv installs nothing.
+  - name: install
+    load: heavy
+    in: "{projects}"
+    command: [sh, -c, "uv venv --allow-existing --system-site-packages --python /usr/bin/python3 -q && uv sync --frozen"]
+    writes: [".venv/**"]
   - name: format
     load: light
-    command:
-      - sh
-      - -c
-      - |
-        test -f pyproject.toml || exit 0
-        uv venv --allow-existing --system-site-packages --python /usr/bin/python3 -q || exit 1
-        exec uv run --frozen ruff format
+    in: "{projects}"
+    needs: [python.install]
+    command: [.venv/bin/ruff, format]
     writes: ["**/*.py"]
     check: commit
 on_write:

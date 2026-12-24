@@ -165,9 +165,39 @@ tests_a_python_project() {
     [ "$(uv run --frozen python -c 'import sys; print(sys.base_prefix)')" = /usr ]
 }
 
+# python_runs NAME: runs the command that the python kit's checks.yaml has for
+# that check or action, a list on one line. An item with a comma in it is one
+# this can't read.
+python_runs() (
+  command=$(awk -v name="  - name: $1" '
+    /^  - name: / { on = $0 == name }
+    on && sub(/^    command: \[/, "") && sub(/\]$/, "") { gsub(/, /, "\n"); gsub(/"/, ""); print }
+  ' "$root/python/checks.yaml")
+  [ -n "$command" ] || { echo "no command: $1"; return 1; }
+  # Each line is an argument, taken as it is.
+  set -f
+  IFS='
+'
+  set -- $command
+  "$@"
+)
+
+# The environment is on the image's interpreter, holds what uv.lock lists, and
+# sees the libraries that the python-ml kit put beside the interpreter. The
+# second install finds it there, as every one after the first does.
+python_installs() {
+  [ ! -e .venv ] &&
+    python_runs install &&
+    python_runs install &&
+    [ "$(.venv/bin/python -c 'import sys; print(sys.prefix, sys.base_prefix)')" = "$PWD/.venv /usr" ] &&
+    [ -x .venv/bin/pytest ] && [ -x .venv/bin/ruff ] &&
+    .venv/bin/python -c 'import importlib.util; assert importlib.util.find_spec("torch")'
+}
+
+# ruff_formats COMMAND...: the command formats a file of the current folder.
 ruff_formats() {
   echo "x = { 'a':1 }" >badly.py &&
-    uv run --frozen ruff format &&
+    "$@" &&
     [ "$(cat badly.py)" = 'x = {"a": 1}' ]
 }
 
@@ -223,6 +253,19 @@ libraries_are_held_to_hashes() {
     tr ';&|' '\n\n\n' | grep 'pip.* install') || return 1
   ! printf '%s\n' "$installs" | grep -v -e ' --require-hashes' || return 1
   ! printf '%s\n' "$installs" | grep -v -e ' --only-binary :all:'
+}
+
+# The python-ml kit's requirements.txt is what its uv.lock exports, but for the
+# comments in the two lines at its top, which name the command. It is plain text
+# first: uv ends a comment at a carriage return, where sed sees one line.
+# --locked refuses a uv.lock that pyproject.toml has moved on from, but takes the
+# lock's word for each package's dependencies and hashes: a package added to
+# uv.lock and requirements.txt alike passes. So a change to uv.lock is read, or
+# made again, in review.
+requirements_are_the_locks() {
+  plain_text "$root/python-ml/requirements.txt" || return 1
+  (cd "$root/python-ml" && without_network uv export --locked --no-emit-project --format requirements.txt --no-header) >"$tmp/exported" &&
+    sed '1,2{/^#/d;}' "$root/python-ml/requirements.txt" | diff "$tmp/exported" -
 }
 
 # The project's own environment, made as the python kit's context says, takes
@@ -482,9 +525,14 @@ check "python and uv are the image's" python_is_the_images
 fresh_project greeting
 check "a Python project's environment is made from its uv.lock, and its tests pass" tests_a_python_project
 check "ruff checks a Python project" uv run --frozen ruff check
-check "ruff formats a Python project" ruff_formats
+check "ruff formats a Python project" ruff_formats uv run --frozen ruff format
 check "the image's interpreter takes no package" interpreter_takes_nothing
 check "uv finds a package in PyPI's index" uv_asks_the_index
+fresh_project greeting
+check "the python kit's install makes a project's environment on the image's interpreter" python_installs
+check "the python kit's test passes" python_runs test
+check "the python kit's lint passes" python_runs lint
+check "the python kit's format formats a file" ruff_formats python_runs format
 
 check "the machine learning libraries import in the image's interpreter, with no network" imports_the_libraries
 check "the python-ml kit's libraries are the versions its requirements.txt names" libraries_are_the_versions_required
@@ -514,6 +562,15 @@ check "the image-tools and python-ml kits are made in the same image" kits_agree
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
 check "the python-ml kit's libraries are held to hashes, and none is built from source" libraries_are_held_to_hashes
+check "the python-ml kit's requirements.txt is what its uv.lock exports" requirements_are_the_locks
+check "a requirements.txt with another version than uv.lock's is refused" refused requirements_are_the_locks \
+  "sed -i 's/^numpy==[^ ]*/numpy==0/' python-ml/requirements.txt"
+check "a requirement and its hash in place of the two comments of requirements.txt is refused" refused requirements_are_the_locks \
+  "sed -i -e '1s/.*/numpy==0 \\\\/' -e '2s/.*/    --hash=sha256:0/' python-ml/requirements.txt"
+check "a requirement after a carriage return in a comment of requirements.txt is refused" refused requirements_are_the_locks \
+  "sed -i '1s/$/\\rnumpy==0 --hash=sha256:0/' python-ml/requirements.txt"
+check "a pyproject.toml that asks for another version than uv.lock's is refused" refused requirements_are_the_locks \
+  "sed -i 's/gymnasium==[^\"]*/gymnasium==0/' python-ml/pyproject.toml"
 check "a library without a hash is refused" refused libraries_are_held_to_hashes \
   "sed -i '/^numpy==/,/^ *# via/{/--hash=/d}' python-ml/requirements.txt"
 check "a library without a version is refused" refused libraries_are_held_to_hashes \

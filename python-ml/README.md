@@ -16,11 +16,11 @@ After changing it or a library's version, `test/run.sh` says the size to write a
 
 ## Changing a version
 
-`requirements.txt` holds every package with its version and its hashes, and the image takes no other file. It is made from `pyproject.toml`. Edit that, then in this folder:
+`requirements.txt` holds every package with its version and its hashes, and the image takes no other file. It is made from `uv.lock`, and that from `pyproject.toml`. Edit `pyproject.toml`, then in this folder, with the library's name for `NAME`:
 
 ```sh
-uv lock
+uv lock --upgrade-package NAME
 uv export --frozen --no-emit-project --format requirements.txt -o requirements.txt
 ```
 
-Commit both files; `uv.lock` isn't kept.
+The first changes that library, and leaves every other package at its version, unless the new one needs another. Commit the three files. Whoever reviews a change to `uv.lock` makes it again from `pyproject.toml`, or reads it, because no check compares it with the index.
