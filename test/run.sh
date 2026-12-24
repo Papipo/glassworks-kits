@@ -187,15 +187,6 @@ sql_checks_fail_with_a_corrupt_index() (
     ! sql_check lint && ! sql_check format
 )
 
-# readme_gives_the_size KIT: the kit's README gives the size its image says it
-# adds. The figure is amd64's: on another architecture there is nothing to
-# compare.
-readme_gives_the_size() {
-  size=$(cat "/opt/$1/megabytes") || return 1
-  echo "the $1 kit adds $size MB"
-  [ "$(uname -m)" != x86_64 ] || grep -q "^It adds $size MB to the image on amd64\.$" "$root/$1/README.md"
-}
-
 # kits_agree KIT KIT ARG...: the two kits, made for one sandbox, have the same
 # default for each arg.
 kits_agree() {
@@ -208,27 +199,6 @@ kits_agree() {
   done
 }
 
-# arg KIT NAME: the default of that arg in the kit's YAML.
-arg() {
-  awk -v name="  $2:" '$0 == name { on = 1 } on && /^    default:/ { gsub(/"/, ""); print $2; exit }' "$root/$1/$1.yaml"
-}
-
-# come_from FOLDER PROGRAM...: the PATH gives each program from that folder.
-come_from() {
-  folder=$1
-  shift
-  for program; do
-    [ "$(command -v "$program")" = "$folder/$program" ] || { echo "$program: $(command -v "$program")"; return 1; }
-  done
-}
-
-# is_the_release_asked_for PROGRAM [KIT ARG]: it says it is the version that the
-# kit's YAML gives: that of the kit of its name, in version, unless told
-# otherwise. Node writes a v before its own, and sqruff its name.
-is_the_release_asked_for() {
-  got=$("$1" --version) && got=${got##* } && [ "${got#v}" = "$(arg "${2:-$1}" "${3:-version}")" ]
-}
-
 # fetch goes through the sandbox's proxy to the host the kit allows.
 node_fetches() {
   [ "$(node -e 'fetch("https://registry.npmjs.org/is-number/7.0.0").then((r) => r.json()).then((p) => console.log(p.version))')" = 7.0.0 ]
@@ -237,16 +207,6 @@ node_fetches() {
 installs_npm_packages() {
   npm ci &&
     [ "$(node main.js)" = '"42" is a number: true, "forty-two": false' ]
-}
-
-# project_with_a_program: a new project, as the current folder, that has a
-# package's program, kit-greeting.
-project_with_a_program() {
-  cd "$(mktemp -d "$tmp/program.XXXXXX")" &&
-    mkdir -p node_modules/.bin &&
-    echo '{ "name": "program-test", "private": true }' >package.json &&
-    printf '%s\n' '#!/bin/sh' 'echo "run by the project"' >node_modules/.bin/kit-greeting &&
-    chmod +x node_modules/.bin/kit-greeting
 }
 
 # npx --no runs the program of a package the project has. It refuses one the
@@ -290,23 +250,6 @@ tests_a_python_project() {
     uv run --frozen pytest &&
     [ "$(uv run --frozen python -c 'import sys; print(sys.base_prefix)')" = /usr ]
 }
-
-# python_runs NAME: runs the command that the python kit's checks.yaml has for
-# that check or action, a list on one line. An item with a comma in it is one
-# this can't read.
-python_runs() (
-  command=$(awk -v name="  - name: $1" '
-    /^  - name: / { on = $0 == name }
-    on && sub(/^    command: \[/, "") && sub(/\]$/, "") { gsub(/, /, "\n"); gsub(/"/, ""); print }
-  ' "$root/python/checks.yaml")
-  [ -n "$command" ] || { echo "no command: $1"; return 1; }
-  # Each line is an argument, taken as it is.
-  set -f
-  IFS='
-'
-  set -- $command
-  "$@"
-)
 
 # The environment is on the image's interpreter, holds what uv.lock lists, and
 # sees the libraries that the python-ml kit put beside the interpreter. The
@@ -526,15 +469,6 @@ header() { awk 'NR > 1 && /^---$/ { exit } NR > 1 { print }' "$1"; }
 # before reading it.
 runs_no_command() { ! grep -F -e '!`' -e '```!' "$@"; }
 
-# plain_text FILE...: printable ASCII, tabs and newlines only. Another byte,
-# such as a carriage return or a Unicode line break, may split a line for Claude
-# where the checks here see one, or hide text from whoever reviews it.
-plain_text() {
-  for file; do
-    [ "$(LC_ALL=C tr -d '\011\012\040-\176' <"$file" | wc -c)" = 0 ] || { echo "$file"; return 1; }
-  done
-}
-
 # Each agent is in the table, with its model, effort and tools.
 agents_are_as_listed() {
   agents | while IFS='|' read -r name model effort tools; do
@@ -590,18 +524,6 @@ agents_load_what_they_share() {
   for agent in "$root"/glassworks/agents/*.md; do
     header "$agent" | grep -qxF 'skills: [glassworks-agents]' || { basename "$agent"; return 1; }
   done
-}
-
-# refused CHECK CHANGE: CHECK passes on a copy of the glassworks, node and
-# python-ml kits and fails once the shell command CHANGE alters it, so a check
-# weakened by mistake shows, and one that can't run doesn't count as refusing.
-refused() {
-  rm -rf "$tmp/copy"
-  mkdir "$tmp/copy"
-  cp -R "$root/glassworks" "$root/node" "$root/python-ml" "$tmp/copy/"
-  (root="$tmp/copy" && "$1") >/dev/null 2>&1 || return 1
-  (cd "$tmp/copy" && sh -c "$2") || return 1
-  ! (root="$tmp/copy" && "$1") >/dev/null 2>&1
 }
 
 fresh_project project
