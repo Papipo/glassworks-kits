@@ -48,7 +48,8 @@ RUN set -eu; \
     comm -13 /tmp/image /tmp/after > /out/opt/image-tools/packages.txt; \
     du -sm /out | cut -f1 > /out/opt/image-tools/megabytes; \
     chmod 755 /out/opt /out/opt/image-tools; \
-    chmod 644 /out/opt/image-tools/*
+    chmod 644 /out/opt/image-tools/*; \
+    if find /out -type f \( -perm /6000 -o -perm /002 \) | grep .; then echo "a file of the kit is setuid or setgid, or others can write it" >&2; exit 1; fi
 
 FROM scratch
 COPY --from=build /out/ /
