@@ -256,6 +256,20 @@ writes_a_webp() (
     webpinfo -quiet red.webp
 )
 
+# refuses_urls: it is the policy that refuses them, not the sandbox's network.
+refuses_urls() {
+  for scheme in http https; do
+    ! magick "$scheme://example.com/a.png" "$tmp/url.png" 2>"$tmp/refusal" || return 1
+    cat "$tmp/refusal"
+    grep -q 'not allowed by the security policy' "$tmp/refusal" || return 1
+  done
+}
+
+# magick_is_capped RESOURCE LIMIT: that is the limit it says it has.
+magick_is_capped() {
+  magick -list resource | tee "$tmp/resources" | grep -E "^ *$1: $2\$" || { cat "$tmp/resources"; return 1; }
+}
+
 # The image's dpkg knows none of the packages the image-tools kit lists: the kit
 # brings only what the image lacks. A hardened package's version says dhi, and
 # none of those is from Debian's snapshot.
@@ -464,6 +478,9 @@ check "ImageMagick, by its IM6 names too, and the webp tools are in /usr/bin" co
 check "magick reads a layer of a PSD" reads_a_psd_layer
 check "magick compares two images" compares_images
 check "an image with Ghostscript's sRGB profile becomes a webp" writes_a_webp
+check "magick refuses an input given as a URL" refuses_urls
+check "magick keeps no more than 256 MP of an image in memory" magick_is_capped Area 256MP
+check "magick takes no more than 1 GiB of memory" magick_is_capped Memory 1GiB
 check "the image-tools kit lists its packages, Debian's and none of the image's" image_tools_are_debians
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 
