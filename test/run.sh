@@ -257,8 +257,10 @@ libraries_are_held_to_hashes() {
 
 # The python-ml kit's uv.lock is what its pyproject.toml gives, which --locked
 # holds it to, and its requirements.txt is what that lock exports, but for the
-# comments in the two lines at its top, which name the command.
+# comments in the two lines at its top, which name the command. It is plain text
+# first: uv ends a comment at a carriage return, where sed sees one line.
 requirements_are_the_locks() {
+  plain_text "$root/python-ml/requirements.txt" || return 1
   (cd "$root/python-ml" && without_network uv export --locked --no-emit-project --format requirements.txt --no-header) >"$tmp/exported" &&
     sed '1,2{/^#/d;}' "$root/python-ml/requirements.txt" | diff "$tmp/exported" -
 }
