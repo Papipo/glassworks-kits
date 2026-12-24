@@ -179,7 +179,6 @@ python_runs() (
   IFS='
 '
   set -- $command
-  unset IFS
   "$@"
 )
 
