@@ -13,10 +13,13 @@ COPY policy.xml /tmp/policy.xml
 
 RUN set -eu; \
     export DEBIAN_FRONTEND=noninteractive LC_ALL=C; \
-    # The snapshot is the only source, checked against Debian's key. Its Release
-    # file is as old as it is, past the date apt would take it until.
+    # The snapshot is the only source, checked against Debian's keys: the main
+    # archive, and the one that security fixes come out in first. A snapshot's
+    # Release file has expired, so apt is told not to check its date.
     rm -f /etc/apt/sources.list.d/*; \
-    echo "deb [check-valid-until=no signed-by=/usr/share/keyrings/debian-archive-keyring.pgp] http://snapshot.debian.org/archive/debian/$SNAPSHOT trixie main" > /etc/apt/sources.list; \
+    options="check-valid-until=no signed-by=/usr/share/keyrings/debian-archive-keyring.pgp"; \
+    echo "deb [$options] http://snapshot.debian.org/archive/debian/$SNAPSHOT trixie main" > /etc/apt/sources.list; \
+    echo "deb [$options] http://snapshot.debian.org/archive/debian-security/$SNAPSHOT trixie-security main" >> /etc/apt/sources.list; \
     # Debian's libgomp1 and libatomic1 ask for Debian's exact version of
     # gcc-14-base, a package of documentation only. The image has a rebuild of
     # that version, with a suffix: here it says that it is Debian's too.

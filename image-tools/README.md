@@ -17,9 +17,9 @@ It opens no host.
 
 ## Where it comes from
 
-Debian's packages `imagemagick`, `webp` and `libgs-common`, and those they need that the sandbox's image doesn't have. They are installed in that image, from a [snapshot](https://snapshot.debian.org) of Debian's archive, and apt checks each against the archive's signature. The kit has only files the image lacks, so it replaces none of the image's, and the build fails if installing changes the version of a package the image has.
+Debian's packages `imagemagick`, `webp` and `libgs-common`, and those they need that the sandbox's image doesn't have. They are installed in that image, from a [snapshot](https://snapshot.debian.org) of Debian's main archive and of its security archive, both at the same time, and apt checks each against the archives' signatures. The kit has only files the image lacks, so it replaces none of the image's, and the build fails if installing changes the version of a package the image has.
 
-The snapshot is of Debian's main archive, not of the separate one its security fixes come out in first: a fix gets here once a point release of Debian has it and `snapshot` is set again.
+Debian's security fixes come out in the security archive first: one published after the snapshot gets here when `snapshot` is set again. If a fix is of a package the image has, the build fails, until `imageDigest` is of an image that has it too.
 
 ## Args
 
