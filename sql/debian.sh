@@ -55,6 +55,17 @@ shipped() {
     -e '^/etc/(machine-id|\.pwd\.lock|(passwd|shadow|group|gshadow|subuid|subgid)-)$'
 }
 
+# safe FOLDER: nothing in it gives a power, or lets others write.
+safe() {
+  found=$(find "$1" -perm /6000)
+  [ -z "$found" ] || fail "a file or folder of the kit is setuid or setgid: $found"
+  # By its path: an agent's PATH may lack its folder.
+  found=$(/usr/sbin/getcap -r "$1")
+  [ -z "$found" ] || fail "a file of the kit has capabilities: $found"
+  found=$(find "$1" ! -type l -perm /002)
+  [ -z "$found" ] || fail "others can write a file or folder of the kit: $found"
+}
+
 prepare() {
   # The snapshot is the only source, checked against Debian's keys: the main
   # archive, and the one that security fixes come out in first. A snapshot's
@@ -95,13 +106,10 @@ collect() {
   chmod 755 /out/opt "/out/opt/$1"
   chmod 644 "/out/opt/$1/packages.txt"
 
-  if find /out -perm /6000 | grep .; then fail "a file or folder of the kit is setuid or setgid"; fi
-  getcap -r /out >/tmp/capabilities
-  if grep . /tmp/capabilities; then fail "a file of the kit has capabilities"; fi
-  if find /out ! -type l -perm /002 | grep .; then fail "others can write a file or folder of the kit"; fi
+  safe /out
 }
 
 case "$1" in
-  prepare | provides | installed | unchanged | shipped | collect) "$@" ;;
+  prepare | provides | installed | unchanged | shipped | safe | collect) "$@" ;;
   *) fail "debian.sh: no such call: $1" ;;
 esac
