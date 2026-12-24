@@ -96,7 +96,9 @@ RUN --mount=type=bind,from=installer,source=/usr/local,target=/tmp/node \
     grep -q '^Provides: gcc-14-base (= ' /var/lib/dpkg/status || { echo "the edit of dpkg's status did nothing: gcc-14-base isn't the rebuild expected" >&2; exit 1; }; \
     # Another package that the edit has to leave out, as dirmngr, shows here.
     apt-get check || { echo "the image's own packages don't hold together once they provide Debian's versions" >&2; exit 1; }; \
-    dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/image; \
+    # Installed ones alone: dpkg also lists a removed package that left its
+    # configuration files.
+    dpkg-query -W -f '${db:Status-Status} ${binary:Package} ${Version}\n' | sed -n 's/^installed //p' | sort > /tmp/image; \
     find /usr /etc ! -type d | sort > /tmp/had; \
     /tmp/node_modules/.bin/playwright install-deps chromium webkit; \
     # The lists its apt-get update left.
@@ -105,7 +107,7 @@ RUN --mount=type=bind,from=installer,source=/usr/local,target=/tmp/node \
     done; \
     # The archives of the packages, now installed.
     apt-get clean; \
-    dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/after; \
+    dpkg-query -W -f '${db:Status-Status} ${binary:Package} ${Version}\n' | sed -n 's/^installed //p' | sort > /tmp/after; \
     # One that changed means that what is copied out was built for another
     # version of it than the sandbox has.
     if comm -23 /tmp/image /tmp/after | grep .; then echo "the snapshot changes packages of the image" >&2; exit 1; fi; \
