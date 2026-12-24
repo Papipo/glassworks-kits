@@ -74,7 +74,7 @@ agent_cannot_write() {
   for path; do
     [ -e "$path" ] || { echo "no $path"; return 1; }
   done
-  ! find "$@" -writable | grep .
+  writable=$(find "$@" -writable) && [ -z "$writable" ] || { echo "$writable"; return 1; }
 }
 
 # packages_are_debians KIT PACKAGE...: the kit's list of packages has these, and
