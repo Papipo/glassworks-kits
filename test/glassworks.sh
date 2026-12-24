@@ -118,6 +118,15 @@ END
   } | sh "$root/sql/debian.sh" shipped >"$tmp/shipped" && diff "$tmp/expected" "$tmp/shipped"
 }
 
+# Each name is linked by a run of its own, as when xargs splits a long list.
+debian_sh_keeps_a_second_name() {
+  mkdir -p "$tmp/new" "$tmp/out" && echo x >"$tmp/new/one" && ln "$tmp/new/one" "$tmp/new/two" || return 1
+  for file in one two; do
+    echo "$tmp/new/$file" | sh "$root/sql/debian.sh" link "$tmp/out"
+  done
+  [ "$tmp/out$tmp/new/one" -ef "$tmp/out$tmp/new/two" ] || { echo "two files are shipped for one"; return 1; }
+}
+
 # The script also refuses a file with capabilities, which only root can give: no
 # check here tries that.
 debian_sh_refuses_unsafe_modes() {
@@ -360,6 +369,7 @@ check "a kit's build sees a package of the image that is removed" debian_sh_list
 check "the image's rebuilds provide Debian's versions, dirmngr apart, when a kit is built" rebuilds_provide_debians_version
 check "a kit's build is refused if installing changes or removes a package of the image" debian_sh_keeps_the_images_packages
 check "a kit ships no documentation, nor what installing leaves in /etc" debian_sh_ships_what_a_program_needs
+check "two names of one file are still one file in what a kit ships" debian_sh_keeps_a_second_name
 check "a kit with a setuid or setgid file, or one that others can write, is refused" debian_sh_refuses_unsafe_modes
 check "a kit's build is refused if dpkg lists no installed package" debian_sh_refuses_an_empty_list
 check "a kit's build compares the image's packages, and checks what it ships" debian_sh_collects_with_its_checks
