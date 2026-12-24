@@ -562,6 +562,8 @@ check "a requirements.txt with another version than uv.lock's is refused" refuse
   "sed -i 's/^numpy==[^ ]*/numpy==0/' python-ml/requirements.txt"
 check "a requirement and its hash in place of the two comments of requirements.txt is refused" refused requirements_are_the_locks \
   "sed -i -e '1s/.*/numpy==0 \\\\/' -e '2s/.*/    --hash=sha256:0/' python-ml/requirements.txt"
+check "a requirement after a carriage return in a comment of requirements.txt is refused" refused requirements_are_the_locks \
+  "sed -i '1s/$/\\rnumpy==0 --hash=sha256:0/' python-ml/requirements.txt"
 check "a pyproject.toml that asks for another version than uv.lock's is refused" refused requirements_are_the_locks \
   "sed -i 's/gymnasium==[^\"]*/gymnasium==0/' python-ml/pyproject.toml"
 check "a library without a hash is refused" refused libraries_are_held_to_hashes \
