@@ -258,18 +258,30 @@ writes_a_webp() (
     webpinfo -quiet red.webp
 )
 
-# refuses_urls: it is the policy that refuses them, not the sandbox's network.
+# refuses_urls: it is magick that refuses them, not the sandbox's network. On
+# Linux http and ftp have no decoder, so magick may give that as the reason.
 refuses_urls() {
-  for scheme in http https; do
+  for scheme in https http ftp; do
     ! magick "$scheme://example.com/a.png" "$tmp/url.png" 2>"$tmp/refusal" || return 1
     cat "$tmp/refusal"
-    grep -q 'not allowed by the security policy' "$tmp/refusal" || return 1
+    case "$scheme" in
+      https) grep -q 'not allowed by the security policy' "$tmp/refusal" ;;
+      *) grep -qE 'not allowed by the security policy|no decode delegate' "$tmp/refusal" ;;
+    esac || return 1
   done
+}
+
+# Whether magick fails says nothing: after the refusal it draws the text as given.
+refuses_a_file_as_a_caption() {
+  echo "a file's text" >"$tmp/caption"
+  magick "label:@$tmp/caption" "$tmp/caption.png" 2>"$tmp/refusal"
+  cat "$tmp/refusal"
+  grep -q 'not allowed by the security policy' "$tmp/refusal"
 }
 
 # magick_is_capped RESOURCE LIMIT: that is the limit it says it has.
 magick_is_capped() {
-  magick -list resource | tee "$tmp/resources" | grep -E "^ *$1: $2\$" || { cat "$tmp/resources"; return 1; }
+  magick -list resource >"$tmp/resources" && cat "$tmp/resources" && grep -qE "^  $1: $2\$" "$tmp/resources"
 }
 
 # The image's dpkg knows none of the packages the image-tools kit lists: the kit
@@ -481,8 +493,13 @@ check "magick reads a layer of a PSD" reads_a_psd_layer
 check "magick compares two images" compares_images
 check "an image with Ghostscript's sRGB profile becomes a webp" writes_a_webp
 check "magick refuses an input given as a URL" refuses_urls
-check "magick keeps no more than 256 MP of an image in memory" magick_is_capped Area 256MP
-check "magick takes no more than 1 GiB of memory" magick_is_capped Memory 1GiB
+check "magick refuses to read a file into a caption" refuses_a_file_as_a_caption
+check "magick's width limit is 32000 pixels" magick_is_capped Width '32(000P|KP)'
+check "magick's height limit is 32000 pixels" magick_is_capped Height '32(000P|KP)'
+check "magick's area limit is 256 MP" magick_is_capped Area 256MP
+check "magick's memory limit is 1 GiB" magick_is_capped Memory 1GiB
+check "magick's map limit is 2 GiB" magick_is_capped Map 2GiB
+check "magick's disk limit is 2 GiB" magick_is_capped Disk 2GiB
 check "the image-tools kit lists its packages, Debian's and none of the image's" image_tools_are_debians
 check "the image-tools kit's README gives the size it adds" readme_gives_the_size image-tools
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
