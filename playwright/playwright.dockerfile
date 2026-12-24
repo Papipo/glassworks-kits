@@ -20,10 +20,13 @@ ARG PLAYWRIGHT_VERSION
 
 RUN set -eu; \
     export DEBIAN_FRONTEND=noninteractive LC_ALL=C PATH="/tmp/node/bin:$PATH"; \
-    # The snapshot is the only source, checked against Debian's key. Its Release
-    # file is as old as it is, past the date apt would take it until.
+    # The snapshot is the only source, checked against Debian's keys: the main
+    # archive, and the one that security fixes come out in first. A snapshot's
+    # Release file has expired, so apt is told not to check its date.
     rm -f /etc/apt/sources.list.d/*; \
-    echo "deb [check-valid-until=no signed-by=/usr/share/keyrings/debian-archive-keyring.pgp] http://snapshot.debian.org/archive/debian/$SNAPSHOT trixie main" > /etc/apt/sources.list; \
+    options="check-valid-until=no signed-by=/usr/share/keyrings/debian-archive-keyring.pgp"; \
+    echo "deb [$options] https://snapshot.debian.org/archive/debian/$SNAPSHOT trixie main" > /etc/apt/sources.list; \
+    echo "deb [$options] https://snapshot.debian.org/archive/debian-security/$SNAPSHOT trixie-security main" >> /etc/apt/sources.list; \
     # Without the error mode, an index that fails to download is only a warning.
     # In a file, because it is Playwright's installer that runs apt-get.
     echo 'APT::Update::Error-Mode "any";' > /etc/apt/apt.conf.d/99-error-mode; \
@@ -37,6 +40,10 @@ RUN set -eu; \
     cd /tmp/installer; \
     npm install --no-fund --no-audit "playwright@$PLAYWRIGHT_VERSION"; \
     PLAYWRIGHT_BROWSERS_PATH=/out/opt/ms-playwright ./node_modules/.bin/playwright install --with-deps chromium webkit; \
+    # The lists its apt-get update left.
+    for list in "debian_${SNAPSHOT}_dists_trixie" "debian-security_${SNAPSHOT}_dists_trixie-security"; do \
+      ls /var/lib/apt/lists | grep -q "^snapshot\.debian\.org_archive_${list}_main_.*_Packages"; \
+    done; \
     dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/after; \
     # One that changed means that what is copied out was built for another
     # version of it than the sandbox has.
