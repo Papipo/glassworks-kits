@@ -44,21 +44,22 @@ FROM ubuntu:26.04@${UBUNTU_DIGEST} AS sqlite
 # every package against the archive's signature.
 ARG SNAPSHOT
 
-# The snapshots are served over https, and this image has no certificates. They
-# stay in this stage. What the image had is written down first.
-RUN dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/image \
- && apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates \
- && rm -rf /var/lib/apt/lists/*
+# What the image had is written down first.
+RUN dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/image
+
+# The snapshots are served over https, and this image has no certificates. The
+# file comes from another stage: installing them here, from the live archive,
+# could change packages the image had.
+COPY --from=sqlc /etc/ssl/certs/ca-certificates.crt /tmp/ca-certificates.crt
 
 # The files of the packages that sqlite3 brings and the image didn't have,
 # without their documentation. The packages the image had, such as the C library,
 # stay as the sandbox has them.
 RUN set -eu; \
     dpkg-query -W -f '${binary:Package}\n' | sort > /tmp/had; \
-    apt-get -o APT::Snapshot="$SNAPSHOT" update; \
+    apt-get -o APT::Snapshot="$SNAPSHOT" -o Acquire::https::CAInfo=/tmp/ca-certificates.crt update; \
     ls /var/lib/apt/lists | grep -q "^snapshot\.ubuntu\.com_ubuntu_${SNAPSHOT}_"; \
-    apt-get -o APT::Snapshot="$SNAPSHOT" install -y --no-install-recommends sqlite3; \
+    apt-get -o APT::Snapshot="$SNAPSHOT" -o Acquire::https::CAInfo=/tmp/ca-certificates.crt install -y --no-install-recommends sqlite3; \
     dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/after; \
     # A package the image had must stay at its version: one that changed means
     # the snapshot is not of the image's time, and what is copied out would be
