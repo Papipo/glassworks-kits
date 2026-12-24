@@ -73,10 +73,10 @@ readme_gives_the_size() {
 # The c and sql kits take Ubuntu's packages for one sandbox: from the same
 # image and the same snapshot of the archive.
 kits_agree_on_ubuntu() {
-  for name in ubuntuDigest snapshot; do
-    c=$(arg c "$name")
+  for arg in ubuntuDigest snapshot; do
+    c=$(arg c "$arg")
     # An arg that neither has would compare as equal.
-    [ -n "$c" ] && [ "$c" = "$(arg sql "$name")" ] || return 1
+    [ -n "$c" ] && [ "$c" = "$(arg sql "$arg")" ] || return 1
   done
 }
 
