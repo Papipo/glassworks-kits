@@ -165,6 +165,7 @@ debian_sh_collects_with_its_checks() {
   done
   grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/copy.sh" &&
     grep -qxF '  files | comm -13 /tmp/had - | shipped >/tmp/added' "$tmp/copy.sh" &&
+    grep -qxF '  link /out </tmp/added' "$tmp/copy.sh" &&
     printf '%s\n' 'collect() {' '  copy "$1"' '  safe /out' '}' | diff - "$tmp/collect.sh"
 }
 

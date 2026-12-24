@@ -7,8 +7,8 @@
 #   SNAPSHOT=TIME sh debian.sh collect KIT, which leaves what to ship in /out
 # A kit that has to change what it ships before it is checked calls copy KIT in
 # place of collect KIT, and safe /out itself once it has.
-# test/glassworks.sh makes the other calls: provides, installed, unchanged and
-# shipped.
+# test/glassworks.sh makes the other calls: provides, installed, unchanged,
+# shipped and link.
 set -eu
 export LC_ALL=C
 
@@ -61,6 +61,11 @@ shipped() {
     -e '^/etc/(machine-id|\.pwd\.lock|(passwd|shadow|group|gshadow|subuid|subgid)-)$'
 }
 
+# link FOLDER: the files it reads the names of go under it. Links, not copies: a
+# second name of a file stays one, whatever xargs splits. So what a kit then
+# changes in /out changes in the installed files too, which aren't shipped.
+link() { xargs -d '\n' cp -al --parents -t "$1"; }
+
 # safe FOLDER: nothing in it gives a power, or lets others write.
 safe() {
   found=$(find "$1" -perm /6000)
@@ -107,7 +112,7 @@ copy() {
   # Not the files dpkg -L lists: no package owns an alternative's link.
   files | comm -13 /tmp/had - | shipped >/tmp/added
   mkdir -p "/out/opt/$1"
-  xargs -d '\n' cp -a --parents -t /out </tmp/added
+  link /out </tmp/added
   comm -13 /tmp/image /tmp/after >"/out/opt/$1/packages.txt"
   chmod 755 /out/opt "/out/opt/$1"
   chmod 644 "/out/opt/$1/packages.txt"
@@ -119,6 +124,6 @@ collect() {
 }
 
 case "$1" in
-  prepare | provides | installed | unchanged | shipped | safe | copy | collect) "$@" ;;
+  prepare | provides | installed | unchanged | shipped | link | safe | copy | collect) "$@" ;;
   *) fail "debian.sh: no such call: $1" ;;
 esac
