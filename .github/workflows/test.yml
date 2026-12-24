@@ -62,8 +62,10 @@ jobs:
       # A second sandbox, with no c kit: there a package that holds C must fail
       # to build for lack of a compiler. It runs even if the first one's tests
       # failed, so one run shows both.
+      # The first one is removed by name: its environment file could now be one
+      # it wrote, and sbx env rm --force would run that file's commands here.
       - if: ${{ !cancelled() }}
-        run: sbx env rm --force "$RUNNER_TEMP/kits/test"
+        run: sbx rm --force kits-test
       - if: ${{ !cancelled() }}
         run: sbx env create --force "$RUNNER_TEMP/kits-without-c/test/without-c.sbxenv.yaml"
       - if: ${{ !cancelled() }}
