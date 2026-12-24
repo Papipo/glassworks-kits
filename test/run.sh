@@ -296,9 +296,10 @@ ghostscript_is_not_here() {
 }
 
 # packages_are_debians KIT PACKAGE...: the kit's list of packages has these, and
-# the image's dpkg knows none of the list: the kit brings only what the image
-# lacks. All of them are Debian's own: a package rebuilt for the hardened image
-# has dhi in its version.
+# the image's dpkg has none of the list installed: the kit brings only what the
+# image lacks. Its status is asked for, because dpkg-query also succeeds for a
+# package that dpkg has an entry for and that isn't installed. All of them are
+# Debian's own: a package rebuilt for the hardened image has dhi in its version.
 packages_are_debians() {
   list=/opt/$1/packages.txt
   shift
@@ -307,7 +308,7 @@ packages_are_debians() {
   done
   ! grep dhi "$list" || return 1
   cut -d' ' -f1 "$list" | while read -r package; do
-    ! dpkg-query -W "$package" 2>/dev/null || return 1
+    [ "$(dpkg-query -W -f '${db:Status-Status}' "$package" 2>/dev/null)" != installed ] || { echo "the image has $package"; return 1; }
   done
 }
 
