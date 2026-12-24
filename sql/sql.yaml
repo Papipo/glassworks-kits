@@ -78,3 +78,5 @@ capabilities:
         This sandbox has `sqlc` under `/usr/local/bin` and the `sqlite3` shell. Nothing here downloads `sqlc`: a tool that looks for its own copy, as parrot does at `build/.parrot/sqlc`, gets a link to `/usr/local/bin/sqlc`. Load the skill `sql-squirrel-parrot` before writing SQL that squirrel or parrot turns into Gleam.
 
         `sqruff lint PATHS` lints SQL, and `sqruff fix PATHS` formats it, rewriting the files. The dialect is the one the `.sqruff` file at the project's root names: `[sqruff]`, then `dialect = sqlite`.
+
+        `/opt/sql/packages.txt` lists what the kit adds from Debian's packages: `dpkg -l` doesn't know it.
