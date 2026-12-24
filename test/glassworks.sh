@@ -151,13 +151,17 @@ debian_sh_refuses_an_empty_list() {
   done
 }
 
-# Reads the script's text: a build that would show it can't run in a test.
+# Reads the script's text: a build that would show it can't run in a test. No
+# snapshot is called none, so copy stops at its first check here.
 debian_sh_collects_with_its_checks() {
-  sed -n '/^collect() {$/,/^}$/p' "$root/sql/debian.sh" >"$tmp/collect"
-  cat "$tmp/collect"
-  grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/collect" &&
-    grep -qxF '  files | comm -13 /tmp/had - | shipped >/tmp/added' "$tmp/collect" &&
-    [ "$(tail -n 2 "$tmp/collect" | head -n 1)" = '  safe /out' ]
+  SNAPSHOT=none debian_sh_refuses "apt didn't use the snapshot's list: debian_none_dists_trixie" copy kit || return 1
+  for call in copy collect; do
+    sed -n "/^$call() {\$/,/^}\$/p" "$root/sql/debian.sh" >"$tmp/$call.sh"
+    cat "$tmp/$call.sh"
+  done
+  grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/copy.sh" &&
+    grep -qxF '  files | comm -13 /tmp/had - | shipped >/tmp/added' "$tmp/copy.sh" &&
+    printf '%s\n' 'collect() {' '  copy "$1"' '  safe /out' '}' | diff - "$tmp/collect.sh"
 }
 
 # Reads the dockerfiles' text, for the same reason. The sql kit's other stages
