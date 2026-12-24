@@ -69,7 +69,8 @@ RUN set -eu; \
     chown -hR 1000:1000 /out/home/agent; \
     chmod 755 /out/home /out/home/agent /out/home/agent/.cache; \
     du -sm /out | cut -f1 > /out/opt/playwright/megabytes; \
-    chmod -R a+rX,go-w /out/opt
+    chmod -R a+rX,go-w /out/opt; \
+    if find /out -type f -perm /002 | grep .; then echo "others can write a file of the kit" >&2; exit 1; fi
 
 FROM scratch
 COPY --from=build /out/ /
