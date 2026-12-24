@@ -26,7 +26,10 @@ provides() {
   '
 }
 
-installed() { dpkg-query -W -f '${binary:Package} ${Version}\n' | sort; }
+# dpkg also lists a removed package that left its configuration files.
+installed() {
+  dpkg-query -W -f '${db:Status-Status} ${binary:Package} ${Version}\n' | sed -n 's/^installed //p' | sort
+}
 
 case "$1" in
   provides) provides ;;
