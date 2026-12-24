@@ -23,4 +23,4 @@ uv lock --upgrade-package NAME
 uv export --frozen --no-emit-project --format requirements.txt -o requirements.txt
 ```
 
-The first changes that library, and leaves every other package at its version, unless the new one needs another. Commit the three files.
+The first changes that library, and leaves every other package at its version, unless the new one needs another. Commit the three files. Whoever reviews a change to `uv.lock` makes it again from `pyproject.toml`, or reads it, because no check compares it with the index.
