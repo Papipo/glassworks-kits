@@ -36,8 +36,8 @@ Debian's security fixes come out in the security archive first: one published af
 ## Args
 
 - `version`: the Playwright release, set together with `package.json` and `package-lock.json`, which the build takes its installer from. To make both again, in this folder: `npm install --package-lock-only --save-exact playwright@VERSION`.
-- `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of. It is set again when sbx moves to another, together with the `image-tools`, `python-ml` and `sql` kits'. On another image, the kit's files can replace newer ones the image has, a security fix among them, and dpkg there still reports the image's version: take a kit made for that image.
-- `snapshot`: the time of the snapshot, set together with the `image-tools` kit's, which brings some of the same packages, and the `sql` kit's.
+- `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of. It is set again when sbx moves to another, together with the `image-tools`, `python-ml`, `sql` and `c` kits'. On another image, the kit's files can replace newer ones the image has, a security fix among them, and dpkg there still reports the image's version: take a kit made for that image.
+- `snapshot`: the time of the snapshot, set together with the `image-tools` kit's, which brings some of the same packages, and the `sql` and `c` kits'.
 - `nodeVersion` and `nodeDigest`: the `node` kit's `version` and `digest`, set together with them. This Node.js runs the installer when the kit is built, and isn't shipped.
 
 After changing any of them, `test/playwright.sh` says the size to write above.
