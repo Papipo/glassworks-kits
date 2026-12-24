@@ -332,10 +332,11 @@ project_is_of_the_browsers_release() {
 # Only the project's packages are fetched: a browser that isn't in the kit can't be.
 tests_in_both_browsers() {
   npm ci || return 1
-  without_network npx --no -- playwright test --reporter=list >"$tmp/tests" 2>&1
-  status=$?
+  without_network npx --no -- playwright test --reporter=list >"$tmp/tests" 2>&1 || { cat "$tmp/tests"; return 1; }
   cat "$tmp/tests"
-  [ "$status" -eq 0 ] && grep -qF '[chromium]' "$tmp/tests" && grep -qF '[webkit]' "$tmp/tests" && grep -q '^ *2 passed' "$tmp/tests"
+  grep -qF '[chromium]' "$tmp/tests" &&
+    grep -qF '[webkit]' "$tmp/tests" &&
+    grep -q '^ *2 passed' "$tmp/tests"
 }
 
 sql_skill_is_the_sql_kits() {
