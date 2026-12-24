@@ -33,8 +33,8 @@ RUN set -eu; \
     mkdir -p "/out$purelib"; \
     cp "$purelib/python-ml.pth" "/out$purelib/"; \
     PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -c 'import torch, gymnasium, sb3_contrib, stable_baselines3, onnx, onnxruntime, onnxscript; assert torch.__version__.endswith("+cpu"), torch.__version__; assert not torch.cuda.is_available()'; \
-    du -sm /opt/python-ml | cut -f1 > /tmp/megabytes; \
-    mv /tmp/megabytes /opt/python-ml/megabytes
+    du -sm /opt/python-ml | cut -f1 > /opt/python-ml/megabytes; \
+    chmod -R a+rX,go-w /opt/python-ml /out
 
 FROM scratch
 COPY --from=build /opt/python-ml/ /opt/python-ml/
