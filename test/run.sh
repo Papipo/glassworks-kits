@@ -313,6 +313,12 @@ playwright_is_built_on_the_node_kits_node() {
     [ -n "$(arg node digest)" ] && [ "$(arg node digest)" = "$(arg playwright nodeDigest)" ]
 }
 
+# The installer comes from the kit's own package.json and its lockfile, not from
+# the arg, so the two are set together.
+installer_is_of_the_release_asked_for() {
+  grep -xF "    \"playwright\": \"$(arg playwright version)\"" "$root/playwright/package.json"
+}
+
 browsers_are_of_the_release_asked_for() {
   [ "$(cat /opt/ms-playwright/playwright-version.txt)" = "$(arg playwright version)" ]
 }
@@ -539,6 +545,7 @@ check "the image-tools kit lists its packages, Debian's and none of the image's"
 check "the image-tools kit's README gives the size it adds" readme_gives_the_size image-tools
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 
+check "the playwright kit's package.json has the installer of the release its YAML names" installer_is_of_the_release_asked_for
 check "the playwright kit's browsers are of the release its YAML names" browsers_are_of_the_release_asked_for
 fresh_project browsers
 check "a project's Playwright release compares with the browsers'" project_is_of_the_browsers_release
