@@ -1,0 +1,29 @@
+# The sandbox to work on this project in: the factory's runs and interactive
+# sessions alike. Written by glassworks' bin/setup-project.
+schemaVersion: "1"
+name: "glassworks-kits"
+agent: claude
+
+# The agent works on a clone of its own: what it runs writes there, not in this
+# checkout.
+workspace:
+  path: .
+  clone: true
+
+# The kits bring the language, its tools and its instructions. Each is a folder
+# of glassworks-kits on GitHub: a sandbox gets what its main branch held when the
+# sandbox was created. To take newer kits, create the sandbox again.
+kits:
+  - git+https://github.com/Papipo/glassworks-kits.git#ref=main&dir=glassworks
+  - git+https://github.com/Papipo/glassworks-kits.git#ref=main&dir=gleam
+  - git+https://github.com/Papipo/glassworks-kits.git#ref=main&dir=erlang
+
+# Without a memory limit a sandbox can take half the machine's.
+sandboxOptions:
+  cpus: 2
+  memory: 4g
+
+# A session in the sandbox gets no user settings of Claude's, which turn off
+# claude.ai's connectors, such as the owner's mail.
+env:
+  ENABLE_CLAUDEAI_MCP_SERVERS: "false"

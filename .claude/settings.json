@@ -1,0 +1,8 @@
+{
+  "sandbox": {
+    "excludedCommands": ["sbx env exec --no-input -e ENABLE_CLAUDEAI_MCP_SERVERS=false -- *"]
+  },
+  "permissions": {
+    "allow": ["Bash(sbx env exec --no-input -e ENABLE_CLAUDEAI_MCP_SERVERS=false -- *)"]
+  }
+}
