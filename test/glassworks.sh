@@ -130,6 +130,12 @@ skill_asks_for_no_more() {
   ' "$root/glassworks/skills/glassworks-agents/SKILL.md" | grep .
 }
 
+# sbx skips an optional entry that it can't provide, and makes the sandbox
+# without it.
+skill_is_required() {
+  ! sed '/^ *#/d' "$root/glassworks/glassworks.yaml" | grep optional
+}
+
 agents_load_what_they_share() {
   for agent in "$root"/glassworks/agents/*.md; do
     header "$agent" | grep -qxF 'skills: [glassworks-agents]' || { basename "$agent"; return 1; }
@@ -172,6 +178,9 @@ check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
 check "every agent has its model, effort and tools" agents_are_as_listed
 check "every agent preloads the skill glassworks-agents" agents_load_what_they_share
+check "no sandbox is made without the agents' skill" skill_is_required
+check "an optional skill is refused" refused skill_is_required \
+  "sed -i '/agent-skill@1\$/a\\    optional: true' glassworks/glassworks.yaml"
 check "an agent asking for a permission mode is refused" refused agents_ask_for_no_more \
   "sed -i '2a permissionMode: bypassPermissions' glassworks/agents/scout.md"
 check "a hidden agent is refused" refused agents_ask_for_no_more \
