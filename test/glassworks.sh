@@ -37,8 +37,27 @@ kits_ask_for_no_more() {
   ' "$root"/*/*.yaml | grep .
 }
 
-# Not written yet: refuses nothing.
-sandboxes_are_only_their_kits() { :; }
+# Comments aside, an environment file is these lines and its kits, its own among
+# them. A key such as lifecycle would run commands outside the sandbox. It is
+# plain text first: YAML ends a comment at a carriage return, where sed sees one
+# line.
+sandboxes_are_only_their_kits() {
+  for file in "$root"/test/*.sbxenv.yaml; do
+    kit=$(basename "$file" .sbxenv.yaml)
+    plain_text "$file" || return 1
+    beside=$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file")
+    {
+      printf '%s\n' 'schemaVersion: "1"' "name: kits-test-$kit" 'agent: claude' 'workspace: ..' 'kits:'
+      printf '  - source: ../%s\n' $beside
+    } >"$tmp/declared"
+    sed '/^ *#/d' "$file" | diff "$tmp/declared" - || { echo "$file"; return 1; }
+    for other in $beside; do
+      [ -f "$root/$other/$other.yaml" ] || { echo "$file: no kit $other"; return 1; }
+    done
+    printf '%s\n' "$beside" | grep -qxF -e "$kit" || { echo "$file: without its own kit"; return 1; }
+    [ -f "$root/test/$kit.sh" ] && [ -x "$root/test/$kit.sh" ] || { echo "no script to run: test/$kit.sh"; return 1; }
+  done
+}
 
 # The glassworks kit's agents: name, model, effort, tools. Haiku is never for
 # reviews, those that judge can't edit, and one that names no tools gets them all.
