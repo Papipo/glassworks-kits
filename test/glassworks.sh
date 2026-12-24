@@ -153,6 +153,15 @@ debian_sh_refuses_an_empty_list() {
   done
 }
 
+# Reads the script's text: a build that would show it can't run in a test.
+debian_sh_collects_with_its_checks() {
+  sed -n '/^collect() {$/,/^}$/p' "$root/sql/debian.sh" >"$tmp/collect"
+  cat "$tmp/collect"
+  grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/collect" &&
+    grep -qxF '  files | comm -13 /tmp/had - | shipped >/tmp/added' "$tmp/collect" &&
+    [ "$(tail -n 2 "$tmp/collect" | head -n 1)" = '  safe /out' ]
+}
+
 # sbx builds a kit from its own folder, so each has its copy.
 kits_share_debian_sh() {
   set -- "$root"/*/debian.sh
@@ -324,6 +333,13 @@ check "a kit's build is refused if installing changes or removes a package of th
 check "a kit ships no documentation, nor what installing leaves in /etc" debian_sh_ships_what_a_program_needs
 check "a kit with a setuid or setgid file, or one that others can write, is refused" debian_sh_refuses_unsafe_modes
 check "a kit's build is refused if dpkg lists no installed package" debian_sh_refuses_an_empty_list
+check "a kit's build compares the image's packages, and checks what it ships" debian_sh_collects_with_its_checks
+check "a build that doesn't compare the image's packages is refused" refused debian_sh_collects_with_its_checks \
+  "sed -i '/^  unchanged /d' sql/debian.sh"
+check "a build that ships every new file is refused" refused debian_sh_collects_with_its_checks \
+  "sed -i 's/ | shipped//' sql/debian.sh"
+check "a build that doesn't end by checking what it ships is refused" refused debian_sh_collects_with_its_checks \
+  "sed -i '/^  safe /d' sql/debian.sh"
 check "every kit's debian.sh is the same" kits_share_debian_sh
 check "a kit whose debian.sh differs by a byte is refused" refused kits_share_debian_sh \
   "sed '1s/\$/ /' sql/debian.sh >node/debian.sh"
