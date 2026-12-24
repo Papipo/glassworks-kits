@@ -134,6 +134,30 @@ bunx_runs_a_program() {
     [ "$(without_network bunx kit-greeting)" = "run by bunx" ]
 }
 
+python_is_the_images() {
+  for program in python python3 uv uvx; do
+    [ "$(command -v "$program")" = "/usr/bin/$program" ] || { echo "$program: $(command -v "$program")"; return 1; }
+  done
+  [ "$(python3 -c 'import sys; print(sys.prefix)')" = /usr ]
+}
+
+# As the python kit's context says, on the image's interpreter and no other.
+tests_a_python_project() {
+  export UV_PYTHON_DOWNLOADS=never
+  uv venv --system-site-packages --python /usr/bin/python3 &&
+    uv run --frozen pytest &&
+    [ "$(uv run --frozen python -c 'import sys; print(sys.base_prefix)')" = /usr ]
+}
+
+# The project's environment has pytest, and the interpreter neither has it nor
+# takes it.
+interpreter_takes_nothing() {
+  .venv/bin/python -c 'import pytest' &&
+    ! python3 -c 'import pytest' &&
+    ! uv pip install --python /usr/bin/python3 pytest==9.0.2 2>"$tmp/refusal" &&
+    grep 'Permission denied' "$tmp/refusal"
+}
+
 sql_skill_is_the_sql_kits() {
   [ -d /opt/sql/skills/sql-squirrel-parrot ] && [ ! -e /opt/gleam/skills/sql-squirrel-parrot ]
 }
@@ -303,6 +327,13 @@ check "bun and bunx are the kit's" from_usr_local bun bunx
 check "bun is the release the kit's YAML names" bun_is_the_release_asked_for
 check "bun bundles a client into one file, with no download" bundles_a_client
 check "bunx runs a project's program" bunx_runs_a_program
+
+check "python and uv are the image's" python_is_the_images
+fresh_project greeting
+check "a Python project's environment is made from its uv.lock, and its tests pass" tests_a_python_project
+check "ruff checks a Python project" uv run --frozen ruff check
+check "ruff formats a Python project" uv run --frozen ruff format --check
+check "the image's interpreter takes no package" interpreter_takes_nothing
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
