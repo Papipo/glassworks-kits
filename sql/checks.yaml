@@ -14,7 +14,7 @@ checks:
             for file; do shift; test -L "$file" || { test -f "$file" && set -- "$@" "./$file"; }; done
             test $# = 0 && exit
             test -f .sqruff || { echo "Add a .sqruff file that names the dialect of the SQL." >&2; exit 1; }
-            exec sqruff lint "$@"
+            exec sqruff lint --parsing-errors "$@"
           ' sh
 actions:
   - name: format
