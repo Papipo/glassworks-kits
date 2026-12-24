@@ -68,7 +68,10 @@ RUN set -eu; \
     # GLib's compiled schemas, without which WebKit's network process aborts.
     [ -f /usr/share/glib-2.0/schemas/gschemas.compiled ]; \
     find /usr /etc ! -type d | sort | comm -13 /tmp/had - \
-      | grep -v -E '^/usr/share/(doc|man|info|lintian|bug|locale)/' > /tmp/added; \
+      | grep -v -E '^/usr/share/(doc|man|info|lintian|bug|locale)/' \
+      # What installing leaves behind: this build's id, a lock and the backups of
+      # the user and group files.
+      | grep -v -E '^/etc/(machine-id|\.pwd\.lock|(passwd|shadow|group|gshadow|subuid|subgid)-)$' > /tmp/added; \
     xargs -d '\n' cp -a --parents -t /out < /tmp/added; \
     # The loader's cache, in place of the image's. Every library loads without
     # it, but Playwright looks for WebKit's in it and refuses to launch.
@@ -85,6 +88,9 @@ RUN set -eu; \
     chmod 755 /out/home /out/home/agent /out/home/agent/.cache; \
     du -sm /out | cut -f1 > /out/opt/playwright/megabytes; \
     chmod -R a+rX,go-w /out/opt; \
+    # Such as D-Bus's launch helper, which GTK's packages bring.
+    find /out -perm /6000 -exec chmod ug-s {} +; \
+    if find /out -perm /6000 | grep .; then echo "a file of the kit is setuid or setgid" >&2; exit 1; fi; \
     if find /out -type f -perm /002 | grep .; then echo "others can write a file of the kit" >&2; exit 1; fi
 
 FROM scratch
