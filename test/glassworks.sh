@@ -91,7 +91,7 @@ END
 # sbx builds a kit from its own folder, so each has its copy.
 kits_share_debian_sh() {
   set -- "$root"/*/debian.sh
-  [ -f "$1" ]
+  for copy; do cmp "$1" "$copy" || return 1; done
 }
 
 # A kit allows hosts by name, and asks sbx for these four kinds of thing. This
