@@ -90,6 +90,9 @@ check "the playwright kit brings Chromium's headless shell and WebKit, and no fu
 check "the agent can write nothing in /opt/ms-playwright and /opt/playwright" agent_cannot_write /opt/ms-playwright /opt/playwright
 check "D-Bus's launch helper is root's, and neither setuid nor setgid" launch_helper_is_plain
 check "GStreamer's PTP helper has no capabilities" ptp_helper_has_no_capabilities
+# No sandbox has this kit and image-tools, so the policy of one replacing the
+# other's wouldn't show.
+check "the playwright kit brings no policy of ImageMagick's" [ ! -e /etc/ImageMagick-7 ]
 check "the playwright kit lists its packages, Debian's and none of the image's" packages_are_debians playwright libnss3 libgles2
 check "the playwright kit's README gives the size it adds" readme_gives_the_size playwright
 check "the playwright kit's installer is held to hashes, and runs no package's scripts" installer_is_held_to_hashes
