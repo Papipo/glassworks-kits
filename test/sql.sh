@@ -157,8 +157,14 @@ sql_skill_is_the_sql_kits() {
   [ -d /opt/sql/skills/sql-squirrel-parrot ] && [ ! -e /opt/gleam/skills/sql-squirrel-parrot ]
 }
 
+brings_the_client_alone() {
+  cat /opt/sql/packages.txt && [ "$(sed 's/[: ].*//' /opt/sql/packages.txt)" = sqlite3 ]
+}
+
 check "sqlc runs" sqlc version
 check "sqlite3 runs" sqlite3 --version
+check "the sql kit lists its packages, Debian's and none of the image's" packages_are_debians sql sqlite3
+check "the sql kit brings the client of SQLite and no other package" brings_the_client_alone
 check "sqruff is the kit's" come_from /usr/local/bin sqruff
 check "sqruff is the release the kit's YAML names" is_the_release_asked_for sqruff sql sqruffVersion
 check "sqruff lints and formats SQLite's SQL, with no network" sqruff_lints_and_formats
