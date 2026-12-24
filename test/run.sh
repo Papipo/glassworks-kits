@@ -165,9 +165,38 @@ tests_a_python_project() {
     [ "$(uv run --frozen python -c 'import sys; print(sys.base_prefix)')" = /usr ]
 }
 
+# python_runs NAME: runs the command that the python kit's checks.yaml has for
+# that check or action, a list on one line. An item with a comma in it is one
+# this can't read.
+python_runs() (
+  command=$(awk -v name="  - name: $1" '
+    /^  - name: / { on = $0 == name }
+    on && sub(/^    command: \[/, "") && sub(/\]$/, "") { gsub(/, /, "\n"); gsub(/"/, ""); print }
+  ' "$root/python/checks.yaml")
+  [ -n "$command" ] || { echo "no command: $1"; return 1; }
+  # Each line is an argument, taken as it is.
+  set -f
+  IFS='
+'
+  set -- $command
+  unset IFS
+  "$@"
+)
+
+# The environment is on the image's interpreter, holds what uv.lock lists, and
+# sees the libraries that the python-ml kit put beside the interpreter.
+python_installs() {
+  [ ! -e .venv ] &&
+    python_runs install &&
+    [ "$(.venv/bin/python -c 'import sys; print(sys.prefix, sys.base_prefix)')" = "$PWD/.venv /usr" ] &&
+    [ -x .venv/bin/pytest ] && [ -x .venv/bin/ruff ] &&
+    .venv/bin/python -c 'import importlib.util; assert importlib.util.find_spec("torch")'
+}
+
+# ruff_formats COMMAND...: the command formats a file of the current folder.
 ruff_formats() {
   echo "x = { 'a':1 }" >badly.py &&
-    uv run --frozen ruff format &&
+    "$@" &&
     [ "$(cat badly.py)" = 'x = {"a": 1}' ]
 }
 
@@ -489,9 +518,14 @@ check "python and uv are the image's" python_is_the_images
 fresh_project greeting
 check "a Python project's environment is made from its uv.lock, and its tests pass" tests_a_python_project
 check "ruff checks a Python project" uv run --frozen ruff check
-check "ruff formats a Python project" ruff_formats
+check "ruff formats a Python project" ruff_formats uv run --frozen ruff format
 check "the image's interpreter takes no package" interpreter_takes_nothing
 check "uv finds a package in PyPI's index" uv_asks_the_index
+fresh_project greeting
+check "the python kit's install makes a project's environment on the image's interpreter" python_installs
+check "the python kit's test passes" python_runs test
+check "the python kit's lint passes" python_runs lint
+check "the python kit's format formats a file" ruff_formats python_runs format
 
 check "the machine learning libraries import in the image's interpreter, with no network" imports_the_libraries
 check "the python-ml kit's libraries are the versions its requirements.txt names" libraries_are_the_versions_required
