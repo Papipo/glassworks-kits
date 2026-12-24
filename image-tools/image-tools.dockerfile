@@ -50,7 +50,10 @@ RUN set -eu; \
     du -sm /out | cut -f1 > /out/opt/image-tools/megabytes; \
     chmod 755 /out/opt /out/opt/image-tools; \
     chmod 644 /out/opt/image-tools/*; \
-    if find /out -type f \( -perm /6000 -o -perm /002 \) | grep .; then echo "a file of the kit is setuid or setgid, or others can write it" >&2; exit 1; fi
+    if find /out -type f -perm /6000 | grep .; then echo "a file of the kit is setuid or setgid" >&2; exit 1; fi; \
+    getcap -r /out > /tmp/capabilities; \
+    if grep . /tmp/capabilities; then echo "a file of the kit has capabilities" >&2; exit 1; fi; \
+    if find /out \( -type f -o -type d \) -perm /002 | grep .; then echo "others can write a file or folder of the kit" >&2; exit 1; fi
 
 FROM scratch
 COPY --from=build /out/ /

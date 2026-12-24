@@ -9,6 +9,8 @@ The Chromium and the WebKit of one Playwright release, for a project's browser t
 - The system libraries the browsers need and the image lacks. `/opt/playwright/packages.txt` lists their packages, with their versions. dpkg in the sandbox knows nothing of them.
 - What Playwright's installer brings beyond those: the full Chromium beside its headless shell, ffmpeg, Xvfb and fonts. GTK, which WebKit needs, asks for D-Bus and systemd packages, and those the image lacks come too: they are in `packages.txt` with the rest.
 
+Setuid and setgid bits and file capabilities are taken off what the kit ships, so a program that needs one, such as D-Bus's launch helper, doesn't work as installed.
+
 Playwright for Node.js needs the `node` kit beside this one. The kit doesn't require it, because Playwright for Python drives the same browsers.
 
 It adds SIZE MB to the image on amd64.

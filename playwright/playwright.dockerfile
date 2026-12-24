@@ -105,7 +105,14 @@ RUN set -eu; \
     # Such as D-Bus's launch helper, which GTK's packages bring.
     find /out -perm /6000 -exec chmod ug-s {} +; \
     if find /out -perm /6000 | grep .; then echo "a file of the kit is setuid or setgid" >&2; exit 1; fi; \
-    if find /out -type f -perm /002 | grep .; then echo "others can write a file of the kit" >&2; exit 1; fi
+    # Installing also gives a program some of root's powers, as GStreamer does. A
+    # second name of the same file has none left to take off: the check after the
+    # loop decides.
+    getcap -r /out > /tmp/capabilities; \
+    sed 's/ cap_[^/]*$//' /tmp/capabilities | while IFS= read -r file; do setcap -r "$file" || :; done; \
+    getcap -r /out > /tmp/capabilities; \
+    if grep . /tmp/capabilities; then echo "a file of the kit has capabilities" >&2; exit 1; fi; \
+    if find /out \( -type f -o -type d \) -perm /002 | grep .; then echo "others can write a file or folder of the kit" >&2; exit 1; fi
 
 FROM scratch
 COPY --from=build /out/ /
