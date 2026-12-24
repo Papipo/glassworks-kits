@@ -10,6 +10,8 @@ The Chromium and the WebKit of one Playwright release, for a project's browser t
 
 Playwright for Node.js needs the `node` kit beside this one. The kit doesn't require it, because Playwright for Python drives the same browsers.
 
+It adds SIZE MB to the image on amd64.
+
 It opens no host.
 
 ## Beside another kit that brings libraries
@@ -30,6 +32,8 @@ The libraries are Debian's packages, those that the installer asks apt for and t
 - `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of. It is set again when sbx moves to another, together with the `image-tools` and `python-ml` kits'.
 - `snapshot`: the time of the snapshot, set together with the `image-tools` kit's.
 - `nodeVersion` and `nodeDigest`: the `node` kit's `version` and `digest`, set together with them. This Node.js runs the installer when the kit is built, and isn't shipped.
+
+After changing any of them, `test/run.sh` says the size to write above.
 
 ## checks.yaml
 

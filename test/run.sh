@@ -518,6 +518,7 @@ fresh_project browsers
 check "a project's Playwright release compares with the browsers'" project_is_of_the_browsers_release
 check "a project's tests run in Chromium and in WebKit, with no download" tests_in_both_browsers
 check "the playwright kit lists its packages, Debian's and none of the image's" packages_are_debians playwright libnss3 libgles2
+check "the playwright kit's README gives the size it adds" readme_gives_the_size playwright
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
 check "the playwright kit is built on the node kit's Node.js" playwright_is_built_on_the_node_kits_node
 
