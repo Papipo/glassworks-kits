@@ -184,9 +184,11 @@ python_runs() (
 )
 
 # The environment is on the image's interpreter, holds what uv.lock lists, and
-# sees the libraries that the python-ml kit put beside the interpreter.
+# sees the libraries that the python-ml kit put beside the interpreter. The
+# second install finds it there, as every one after the first does.
 python_installs() {
   [ ! -e .venv ] &&
+    python_runs install &&
     python_runs install &&
     [ "$(.venv/bin/python -c 'import sys; print(sys.prefix, sys.base_prefix)')" = "$PWD/.venv /usr" ] &&
     [ -x .venv/bin/pytest ] && [ -x .venv/bin/ruff ] &&
