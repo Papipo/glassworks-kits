@@ -36,4 +36,4 @@ capabilities:
 
         There is no GPU: `torch.cuda.is_available()` is false, so write code that takes its device from a setting and defaults to the CPU.
 
-        A project's environment sees these libraries when it is made with `uv venv --system-site-packages --python /usr/bin/python3`, and sees none of them otherwise. `uv run --frozen` adds the packages of the project's `uv.lock` on top, which come from PyPI: the `python` kit opens it. Leave these libraries out of the project's dependencies: `uv` downloads again whatever `uv.lock` lists.
+        A project's environment sees these libraries only when it is made with `--system-site-packages`. Leave them out of the project's dependencies: `uv` downloads again whatever `uv.lock` lists.
