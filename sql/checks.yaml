@@ -1,0 +1,25 @@
+# A project with no .sqruff has not said its dialect: the check and the action
+# look for it first.
+checks:
+  - name: lint
+    load: light
+    command:
+      - sh
+      - -c
+      - |
+        test -f .sqruff || exit 0
+        exec sqruff lint .
+actions:
+  - name: format
+    load: light
+    command:
+      - sh
+      - -c
+      - |
+        test -f .sqruff || exit 0
+        exec sqruff fix .
+    writes: ["**/*.sql"]
+    check: commit
+on_write:
+  - paths: ["**/*.sql"]
+    action: sql.format

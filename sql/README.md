@@ -13,6 +13,10 @@ The kit allows no host.
 
 Postgres's tools wait for the first project that needs them: `pg_dump` must match that project's server, and squawk lints only Postgres's migrations.
 
+## checks.yaml
+
+What a project's SQL checks are: data that nothing reads yet, and that no sandbox gets. A project asks for them with its `.sqruff` file.
+
 ## parrot
 
 [parrot](https://github.com/daniellionel01/parrot) generates Gleam from `.sql` files with `sqlc`. It looks for `sqlc` only at `build/.parrot/sqlc` in the project, downloads it from `downloads.sqlc.dev` when it isn't there, and refuses a copy whose sha256 isn't the one it holds for its release. The kit's `sqlc` is that release, 1.31.1, and the agent links it there, as the skill says:
