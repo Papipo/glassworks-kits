@@ -254,10 +254,11 @@ libraries_are_held_to_hashes() {
   ! printf '%s\n' "$installs" | grep -v -e ' --only-binary :all:'
 }
 
-# The python-ml kit's requirements.txt is what its uv.lock exports, but for the
+# The python-ml kit's uv.lock is what its pyproject.toml gives, which --locked
+# holds it to, and its requirements.txt is what that lock exports, but for the
 # comments in the two lines at its top, which name the command.
 requirements_are_the_locks() {
-  (cd "$root/python-ml" && without_network uv export --frozen --no-emit-project --format requirements.txt --no-header) >"$tmp/exported" &&
+  (cd "$root/python-ml" && without_network uv export --locked --no-emit-project --format requirements.txt --no-header) >"$tmp/exported" &&
     sed '1,2{/^#/d;}' "$root/python-ml/requirements.txt" | diff "$tmp/exported" -
 }
 
