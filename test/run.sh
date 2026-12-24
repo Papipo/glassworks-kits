@@ -314,19 +314,18 @@ installer_is_of_the_release_asked_for() {
   grep -xF "    \"playwright\": \"$(arg playwright version)\"" "$root/playwright/package.json"
 }
 
-browsers_are_of_the_release_asked_for() {
-  [ "$(cat /opt/ms-playwright/playwright-version.txt)" = "$(arg playwright version)" ]
+# The comparison the playwright kit's context asks for before the tests run, and
+# the release the kit's YAML names.
+project_browsers_and_kit_are_of_one_release() {
+  release=$(arg playwright version) && [ -n "$release" ] &&
+    npm ci &&
+    [ "$(npx --no -- playwright --version)" = "Version $release" ] &&
+    [ "$(cat /opt/ms-playwright/playwright-version.txt)" = "$release" ]
 }
 
-# The comparison the playwright kit's context asks for before the tests run.
-project_is_of_the_browsers_release() {
-  npm ci &&
-    [ "$(npx --no -- playwright --version)" = "Version $(cat /opt/ms-playwright/playwright-version.txt)" ]
-}
-
-# Only the project's packages are fetched: a browser that isn't in the kit can't be.
+# In the project that the check above installed. A browser that isn't in the kit
+# can't be fetched.
 tests_in_both_browsers() {
-  npm ci || return 1
   without_network npx --no -- playwright test --reporter=list >"$tmp/tests" 2>&1 || { cat "$tmp/tests"; return 1; }
   cat "$tmp/tests"
   grep -qF '[chromium]' "$tmp/tests" &&
@@ -543,9 +542,8 @@ check "the image-tools kit's README gives the size it adds" readme_gives_the_siz
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 
 check "the playwright kit's package.json has the installer of the release its YAML names" installer_is_of_the_release_asked_for
-check "the playwright kit's browsers are of the release its YAML names" browsers_are_of_the_release_asked_for
 fresh_project browsers
-check "a project's Playwright release compares with the browsers'" project_is_of_the_browsers_release
+check "a project's Playwright, the kit's browsers and its YAML's version are of one release" project_browsers_and_kit_are_of_one_release
 check "a project's tests run in Chromium and in WebKit, with no download" tests_in_both_browsers
 check "the agent can write none of the playwright kit's files" agent_cannot_write /opt/ms-playwright /opt/playwright
 check "the playwright kit lists its packages, Debian's and none of the image's" packages_are_debians playwright libnss3 libgles2
