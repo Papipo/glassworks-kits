@@ -8,7 +8,12 @@ checks:
       - -c
       - |
         test -f .sqruff || exit 0
-        exec sqruff lint .
+        git ls-files -z --cached --others --exclude-standard -- '*.sql' |
+          xargs -0 sh -c '
+            for file; do shift; set -- "$@" "./$file"; done
+            test $# = 0 && exit
+            exec sqruff lint "$@"
+          ' sh
 actions:
   - name: format
     load: light
@@ -17,7 +22,12 @@ actions:
       - -c
       - |
         test -f .sqruff || exit 0
-        exec sqruff fix .
+        git ls-files -z --cached --others --exclude-standard -- '*.sql' |
+          xargs -0 sh -c '
+            for file; do shift; set -- "$@" "./$file"; done
+            test $# = 0 && exit
+            exec sqruff fix "$@"
+          ' sh
     writes: ["**/*.sql"]
     check: commit
 on_write:
