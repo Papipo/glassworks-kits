@@ -1,0 +1,55 @@
+#!/bin/sh
+# Tests the python kit. Run it inside the sandbox that python.sbxenv.yaml
+# declares: see README.md.
+. "$(dirname "$0")/lib.sh"
+
+python_is_the_images() {
+  come_from /usr/bin python python3 uv uvx &&
+    [ "$(python3 -c 'import sys; print(sys.prefix)')" = /usr ]
+}
+
+# As the python kit's context says, on the image's interpreter and no other.
+tests_a_python_project() {
+  uv venv --system-site-packages --python /usr/bin/python3 &&
+    uv run --frozen pytest &&
+    [ "$(uv run --frozen python -c 'import sys; print(sys.base_prefix)')" = /usr ]
+}
+
+# ruff_formats COMMAND...: the command formats a file of the current folder.
+ruff_formats() {
+  echo "x = { 'a':1 }" >badly.py &&
+    "$@" &&
+    [ "$(cat badly.py)" = 'x = {"a": 1}' ]
+}
+
+interpreter_takes_nothing() {
+  .venv/bin/python -c 'import pytest' &&
+    ! python3 -c 'import pytest' &&
+    ! uv pip install --python /usr/bin/python3 pytest==9.0.3 2>"$tmp/refusal" &&
+    grep -E 'Permission denied|externally managed' "$tmp/refusal"
+}
+
+# Which versions there are is for the index to say; uv run --frozen never asks
+# it, for uv.lock has the addresses of the files.
+uv_asks_the_index() {
+  echo 'pytest==9.0.3' | uv pip compile --no-cache --no-deps - | grep -xF 'pytest==9.0.3'
+}
+
+check "python and uv are the image's" python_is_the_images
+
+fresh_project greeting
+check "a Python project's environment is made from its uv.lock, and its tests pass" tests_a_python_project
+check "ruff checks a Python project" uv run --frozen ruff check
+check "ruff formats a Python project" ruff_formats uv run --frozen ruff format
+check "the image's interpreter takes no package" interpreter_takes_nothing
+check "uv finds a package in PyPI's index" uv_asks_the_index
+
+# The environment that the kit's test, lint and format run in. That install does
+# what it should is checked in python-ml.sh, beside the libraries it is to see.
+fresh_project greeting
+python_runs install
+check "the python kit's test passes" python_runs test
+check "the python kit's lint passes" python_runs lint
+check "the python kit's format formats a file" ruff_formats python_runs format
+
+exit "$failed"

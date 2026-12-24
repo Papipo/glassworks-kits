@@ -1,0 +1,6 @@
+schemaVersion: "1"
+name: kits-test-python
+agent: claude
+workspace: ..
+kits:
+  - source: ../python

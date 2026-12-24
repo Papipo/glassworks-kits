@@ -5,6 +5,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 failed=0
+# Not the kits' folder, where a tool would leave files or find another project's.
+cd "$tmp" || exit 1
 
 # check NAME COMMAND...: the command must succeed. Its output shows if it doesn't.
 check() {
@@ -114,3 +116,10 @@ refused() {
   (cd "$tmp/copy" && sh -c "$2") || return 1
   ! (root="$tmp/copy" && "$1") >/dev/null 2>&1
 }
+
+# Each skill of the kit the script is named after is where Claude looks for it.
+for skill in "$root/$(basename "$0" .sh)"/skills/*/; do
+  [ -d "$skill" ] || continue
+  name=$(basename "$skill")
+  check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
+done

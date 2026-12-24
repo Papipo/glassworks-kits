@@ -18,24 +18,23 @@ Anything but `on main` means it isn't: don't use it. A short id or a name can pr
 
 ## Tests
 
-Each test script runs inside a sandbox that an [environment file](https://docs.docker.com/ai/sandboxes/configuration/environment-files/) beside it declares, made with `sbx env`. [`test/run.sh`](test/run.sh) runs inside one made from the ten kits, [`test/sbxenv.yaml`](test/sbxenv.yaml). It tries the tools on small projects, and checks that the standards, skills and agents are where Claude looks for them. [`test/without-c.sh`](test/without-c.sh) runs inside one made from `erlang` and `gleam` alone, [`test/without-c.sbxenv.yaml`](test/without-c.sbxenv.yaml), where a package that holds C must fail to build for lack of a compiler.
+Each kit is tested in a sandbox of its own: `test/KIT.sbxenv.yaml` declares it, with that kit and only the kits its checks can't run without, and `test/KIT.sh` runs inside it. The first is an [environment file](https://docs.docker.com/ai/sandboxes/configuration/environment-files/), which `sbx env` makes the sandbox from; the builder has 10 GB of disk for all the kits of one. The scripts try the tools on small projects, and check that the standards, skills and agents are where Claude looks for them. The checks of several kits' files together are in [`test/glassworks.sh`](test/glassworks.sh), and what the scripts share is in [`test/lib.sh`](test/lib.sh).
 
-A sandbox can write the folder it is given, and git runs what a `.git` folder names. So give each sandbox a copy of what is staged, made before either runs, and stay out of the copies yourself: the second sandbox's kits are then not built from a folder the first could write. Remove each by its name, as below, not with `sbx env rm`: that reads the environment file, which the sandbox could have replaced, and with `--force` runs its `lifecycle` commands on your machine. At the root of your clone:
+Every folder at the root but `test` is a kit, and CI's first job fails for one without its two files. The kits are no longer all tried together: a kit that replaces another's file shows in no test.
+
+A sandbox can write the folder it is given, and git runs what a `.git` folder names. So give each sandbox a copy of what is staged, of its own, and stay out of the copy yourself. Remove the sandbox by its name, as below, not with `sbx env rm`: that reads the environment file, which the sandbox could have replaced, and with `--force` runs its `lifecycle` commands on your machine. At the root of your clone, with the kit's name for `gleam`:
 
 ```sh
+kit=gleam
 copy="$(mktemp -d)"
 git checkout-index --all --prefix="$copy/kits/"
-git checkout-index --all --prefix="$copy/without-c/"
-sbx env create "$copy/kits/test"
-sbx env exec "$copy/kits/test" -- "$copy/kits/test/run.sh"
-sbx rm --force kits-test
-sbx env create "$copy/without-c/test/without-c.sbxenv.yaml"
-sbx env exec "$copy/without-c/test/without-c.sbxenv.yaml" -- "$copy/without-c/test/without-c.sh"
-sbx rm --force kits-test-without-c
+sbx env create "$copy/kits/test/$kit.sbxenv.yaml"
+sbx env exec "$copy/kits/test/$kit.sbxenv.yaml" -- "$copy/kits/test/$kit.sh"
+sbx rm --force "kits-test-$kit"
 rm -rf "$copy"
 ```
 
-In CI it is the check `test`, in `.github/workflows/test.yml`. It needs a Docker access token that can only read public repositories as the secret `DOCKER_PAT`, and your Docker username as the variable `DOCKER_USERNAME`.
+In CI, `.github/workflows/test.yml` runs one job a sandbox, side by side. The required check is `test`, which waits for them all and passes only if each did. The jobs need a Docker access token that can only read public repositories as the secret `DOCKER_PAT`, and your Docker username as the variable `DOCKER_USERNAME`.
 
 ## Secrets
 

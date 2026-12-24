@@ -1,0 +1,8 @@
+# erlang runs the projects its checks build.
+schemaVersion: "1"
+name: kits-test-gleam
+agent: claude
+workspace: ..
+kits:
+  - source: ../erlang
+  - source: ../gleam

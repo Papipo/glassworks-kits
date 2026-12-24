@@ -1,0 +1,73 @@
+#!/bin/sh
+# Tests the gleam kit. Run it inside the sandbox that gleam.sbxenv.yaml
+# declares: see README.md.
+. "$(dirname "$0")/lib.sh"
+
+# covers STATUS ARGUMENT...: gleam-cover, given the arguments, exits with STATUS
+# and writes it with the right lines.
+covers() {
+  status=$1
+  shift
+  gleam-cover "$tmp/cover.json" "$@"
+  [ $? -eq "$status" ] || return 1
+  printf '{"exit":%s,"modules":[{"file":"src/project.gleam","lines_executed":[2,4],"lines_with_code":[2,3,4]}]}\n' "$status" >"$tmp/expected"
+  # Read through echo: whether the document ends in a newline doesn't matter.
+  echo "$(cat "$tmp/cover.json")" | diff "$tmp/expected" -
+}
+
+# Of three tests only the two chosen run, and unitest's own report of the same
+# run is written too, at a path with a space.
+covers_the_chosen_tests() {
+  covers 0 --test project_test.positive_test --test project_test.zero_test --json-report "$tmp/the report.json" &&
+    grep -q positive_test "$tmp/the report.json" &&
+    grep -q zero_test "$tmp/the report.json" &&
+    ! grep -q negative_test "$tmp/the report.json"
+}
+
+# gleam-cover fails, and leaves no document from an earlier run.
+covers_nothing() {
+  echo old >"$tmp/cover.json"
+  ! gleam-cover "$tmp/cover.json" && [ ! -e "$tmp/cover.json" ]
+}
+
+# The build gets as far as compiling the driver's C, and says what is missing.
+has_no_compiler() {
+  gleam deps download || return 1
+  if without_network gleam build >"$tmp/build" 2>&1; then
+    cat "$tmp/build"
+    return 1
+  fi
+  cat "$tmp/build"
+  grep -q 'cc: not found' "$tmp/build"
+}
+
+rule_is_the_standards() {
+  {
+    printf '%s\n' '---' 'paths: ["**/*.gleam", "**/gleam.toml"]' '---'
+    cat "$root/gleam/CODING_STANDARDS.md"
+  } | diff - "$HOME/.claude/rules/gleam.md"
+}
+
+fresh_project project
+check "gleam test passes" gleam test
+check "gleam-cover, tests pass" covers 0
+
+fresh_project project
+sed -i 's/== "positive"/== "negative"/' test/project_test.gleam
+check "gleam-cover, a test fails" covers 1
+
+fresh_project project
+printf '\npub fn negative_test() {\n  assert project.sign(-1) == "negative"\n}\n' >>test/project_test.gleam
+printf '\npub fn zero_test() {\n  assert project.sign(0) == "positive"\n}\n' >>test/project_test.gleam
+check "gleam-cover, two tests chosen" covers_the_chosen_tests
+
+fresh_project project
+echo 'broken(' >>src/project.gleam
+check "gleam-cover, the code doesn't compile" covers_nothing
+
+fresh_project lookup
+check "without the c kit, a project that depends on sqlight fails to build for lack of a compiler" has_no_compiler
+
+check "the standards are a rule for Gleam files" rule_is_the_standards
+
+exit "$failed"

@@ -1,0 +1,10 @@
+# erlang, gleam and c build and run its projects, which hold a driver in C.
+schemaVersion: "1"
+name: kits-test-sql
+agent: claude
+workspace: ..
+kits:
+  - source: ../erlang
+  - source: ../gleam
+  - source: ../c
+  - source: ../sql

@@ -20,4 +20,4 @@ Two things pin them: the digest of the `ubuntu:26.04` image they are worked out 
 
 ## Args
 
-`ubuntuDigest` and `snapshot`, set together. After changing them, `test/run.sh` says the size to write above.
+`ubuntuDigest` and `snapshot`, set together. After changing them, `test/c.sh` says the size to write above.
