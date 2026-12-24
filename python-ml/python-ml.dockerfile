@@ -1,47 +1,22 @@
 # syntax=docker/dockerfile:1
 # PyTorch's CPU build, Gymnasium, Stable-Baselines3 and ONNX, installed and tried
 # by the interpreter that imports them in a sandbox: the build stage is the
-# sandbox's own image. python-ml.yaml has the args' values.
+# sandbox's own image. python-ml.yaml has its digest.
 ARG IMAGE_DIGEST
 FROM docker.io/sbx/claude@${IMAGE_DIGEST} AS build
 USER root
 
-ARG TORCH_VERSION
-ARG GYMNASIUM_VERSION
-ARG SB3_CONTRIB_VERSION
-ARG ONNX_VERSION
-ARG ONNXRUNTIME_VERSION
-ARG ONNXSCRIPT_VERSION
+COPY requirements.txt /tmp/requirements.txt
 
-# PyTorch's index has the CPU build, and copies of other packages too: explicit
-# keeps it to torch, and everything else comes from PyPI.
-COPY <<END /tmp/python-ml/pyproject.toml
-[project]
-name = "python-ml"
-version = "0"
-dependencies = [
-  "torch==${TORCH_VERSION}+cpu",
-  "gymnasium==${GYMNASIUM_VERSION}",
-  "sb3-contrib==${SB3_CONTRIB_VERSION}",
-  "onnx==${ONNX_VERSION}",
-  "onnxruntime==${ONNXRUNTIME_VERSION}",
-  "onnxscript==${ONNXSCRIPT_VERSION}",
-]
-
-[tool.uv.sources]
-torch = { index = "pytorch" }
-
-[[tool.uv.index]]
-name = "pytorch"
-url = "https://download.pytorch.org/whl/cpu"
-explicit = true
-END
-
+# torch's CPU build is on PyTorch's index only, and the rest on PyPI. uv may take
+# any of them from either: a file whose hash isn't in requirements.txt is refused.
 RUN set -eu; \
     site=/opt/python-ml/site-packages; \
     mkdir -p "$site"; \
     uv pip install --python /usr/bin/python3 --target "$site" --compile-bytecode --no-cache \
-      -r /tmp/python-ml/pyproject.toml; \
+      --index https://pypi.org/simple --default-index https://download.pytorch.org/whl/cpu \
+      --index-strategy unsafe-best-match \
+      --require-hashes --no-deps --only-binary :all: -r /tmp/requirements.txt; \
     # Programs whose first line names this stage's interpreter, and uv's lock.
     rm -rf "$site/bin" "$site/.lock"; \
     uv pip freeze --python /usr/bin/python3 --target "$site" > /opt/python-ml/versions.txt; \

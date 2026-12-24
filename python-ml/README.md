@@ -11,6 +11,15 @@ A project's environment sees the libraries when it is made with `--system-site-p
 ## Args
 
 - `imageDigest`: the `docker.io/sbx/claude` image the libraries are installed in and for. The build fails if they don't import in its interpreter. A sandbox whose Python is of another minor release doesn't find them.
-- `torchVersion`, `gymnasiumVersion`, `sb3ContribVersion`, `onnxVersion`, `onnxruntimeVersion` and `onnxscriptVersion`: the libraries' releases. `sb3-contrib` brings the Stable-Baselines3 it needs. The packages they need in turn are the newest that fit when the image is built.
+After changing it or a library's version, `test/run.sh` says the size to write above.
 
-After changing them, `test/run.sh` says the size to write above.
+## Changing a version
+
+`requirements.txt` holds every package with its version and its hashes, and the image takes no other file. It is made from `pyproject.toml`. Edit that, then in this folder:
+
+```sh
+uv lock
+uv export --frozen --no-emit-project --format requirements.txt -o requirements.txt
+```
+
+Commit both files; `uv.lock` isn't kept.

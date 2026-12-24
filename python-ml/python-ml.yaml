@@ -15,43 +15,15 @@ args:
     pattern: '^sha256:[0-9a-f]{64}$'
     description: Digest of the docker.io/sbx/claude image whose interpreter the libraries are for
     buildArg: IMAGE_DIGEST
-  torchVersion:
-    default: "2.15.0"
-    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
-    description: PyTorch release; its CPU build is taken
-    buildArg: TORCH_VERSION
-  gymnasiumVersion:
-    default: "1.4.0"
-    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
-    description: Gymnasium release
-    buildArg: GYMNASIUM_VERSION
-  sb3ContribVersion:
-    default: "2.9.2"
-    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
-    description: sb3-contrib release; it brings the Stable-Baselines3 it needs
-    buildArg: SB3_CONTRIB_VERSION
-  onnxVersion:
-    default: "1.23.2"
-    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
-    description: onnx release
-    buildArg: ONNX_VERSION
-  onnxruntimeVersion:
-    default: "1.32.0"
-    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
-    description: onnxruntime release
-    buildArg: ONNXRUNTIME_VERSION
-  onnxscriptVersion:
-    default: "0.7.2"
-    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
-    description: onnxscript release, which PyTorch's ONNX export needs
-    buildArg: ONNXSCRIPT_VERSION
 
 provides:
-  - "torch@${{ kit.args.torchVersion }}"
-  - "gymnasium@${{ kit.args.gymnasiumVersion }}"
-  - "sb3-contrib@${{ kit.args.sb3ContribVersion }}"
-  - "onnx@${{ kit.args.onnxVersion }}"
-  - "onnxruntime@${{ kit.args.onnxruntimeVersion }}"
+  - torch
+  - gymnasium
+  - stable-baselines3
+  - sb3-contrib
+  - onnx
+  - onnxruntime
+  - onnxscript
 
 capabilities:
   - type: com.docker.sandbox/agent-context@2
