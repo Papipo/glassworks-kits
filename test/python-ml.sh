@@ -22,10 +22,8 @@ libraries_are_the_versions_required() {
 # Nor the folder of the .pth file: every python3 loads what is added there.
 agent_cannot_write_the_libraries() {
   purelib=$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
-  line="$purelib/python-ml.pth"
-  [ -f "$line" ] && [ -d /opt/python-ml/site-packages ] || return 1
   [ ! -w "$purelib" ] || { echo "$purelib"; return 1; }
-  ! find /opt/python-ml "$line" -writable | grep .
+  agent_cannot_write /opt/python-ml/site-packages /opt/python-ml "$purelib/python-ml.pth"
 }
 
 # The project's own environment, made as the python kit's context says, takes
@@ -54,9 +52,7 @@ libraries_are_held_to_hashes() {
     { end(); requirement = $0; hashed = 0; if (!/^[a-z0-9-]+==[^ ]+ ;/) { print "not one version: " $0; bad = 1 } }
     END { end(); exit bad || requirement == "" }
   ' "$root/python-ml/requirements.txt" || return 1
-  # One command a line, without the comments.
-  installs=$(awk '/^ *#/ { next } sub(/\\$/, "") { printf "%s", $0; next } { print }' "$root/python-ml/python-ml.dockerfile" |
-    tr ';&|' '\n\n\n' | grep 'pip.* install') || return 1
+  installs=$(commands "$root/python-ml/python-ml.dockerfile" | grep 'pip.* install') || return 1
   ! printf '%s\n' "$installs" | grep -v -e ' --require-hashes' || return 1
   ! printf '%s\n' "$installs" | grep -v -e ' --only-binary :all:'
 }

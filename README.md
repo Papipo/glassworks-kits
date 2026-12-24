@@ -1,6 +1,6 @@
 # glassworks-kits
 
-[sbx](https://docs.docker.com/ai/sandboxes/) kits: what a coding agent's sandbox needs, and glassworks' agents. `erlang/`, `gleam/`, `glassworks/`, `c/`, `sql/`, `node/`, `bun/`, `python/`, `python-ml/` and `image-tools/` are one kit each.
+[sbx](https://docs.docker.com/ai/sandboxes/) kits: what a coding agent's sandbox needs, and glassworks' agents. `erlang/`, `gleam/`, `glassworks/`, `c/`, `sql/`, `node/`, `bun/`, `python/`, `python-ml/`, `image-tools/` and `playwright/` are one kit each.
 
 Use one by its address, pinned to the full id of a commit on `main`:
 

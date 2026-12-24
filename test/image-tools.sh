@@ -61,20 +61,6 @@ ghostscript_is_not_here() {
     ! grep '^ghostscript' /opt/image-tools/packages.txt
 }
 
-# The image's dpkg knows none of the packages the image-tools kit lists: the kit
-# brings only what the image lacks. All of them are Debian's own: a package
-# rebuilt for the hardened image has dhi in its version.
-image_tools_are_debians() {
-  list=/opt/image-tools/packages.txt
-  for package in imagemagick webp libgs-common; do
-    grep "^$package " "$list" || return 1
-  done
-  ! grep dhi "$list" || return 1
-  cut -d' ' -f1 "$list" | while read -r package; do
-    ! dpkg-query -W "$package" 2>/dev/null || return 1
-  done
-}
-
 check "ImageMagick, by its IM6 names too, and the webp tools are in /usr/bin" come_from /usr/bin \
   magick convert identify montage compare composite mogrify cwebp dwebp gif2webp img2webp webpinfo webpmux
 check "magick reads a layer of a PSD" reads_a_psd_layer
@@ -89,7 +75,7 @@ check "magick's memory limit is 1 GiB" magick_is_capped Memory 1GiB
 check "magick's map limit is 2 GiB" magick_is_capped Map 2GiB
 check "magick's disk limit is 2 GiB" magick_is_capped Disk 2GiB
 check "Ghostscript itself doesn't come with its profiles" ghostscript_is_not_here
-check "the image-tools kit lists its packages, Debian's and none of the image's" image_tools_are_debians
+check "the image-tools kit lists its packages, Debian's and none of the image's" packages_are_debians image-tools imagemagick webp libgs-common
 check "the image-tools kit's README gives the size it adds" readme_gives_the_size image-tools
 
 exit "$failed"

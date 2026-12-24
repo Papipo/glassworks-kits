@@ -1,0 +1,8 @@
+# node runs the project whose tests drive its browsers.
+schemaVersion: "1"
+name: kits-test-playwright
+agent: claude
+workspace: ..
+kits:
+  - source: ../node
+  - source: ../playwright

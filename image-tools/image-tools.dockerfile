@@ -25,7 +25,9 @@ RUN set -eu; \
     # that version, with a suffix: here it says that it is Debian's too.
     sed -i '/^Package: gcc-14-base$/,/^$/s/^Version: \(.*\)+deb13u[0-9]*+dhi[0-9]*$/&\nProvides: gcc-14-base (= \1)/' /var/lib/dpkg/status; \
     grep -q '^Provides: gcc-14-base (= ' /var/lib/dpkg/status || { echo "gcc-14-base isn't the rebuild expected" >&2; exit 1; }; \
-    dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/image; \
+    # Installed ones alone: dpkg also lists a removed package that left its
+    # configuration files.
+    dpkg-query -W -f '${db:Status-Status} ${binary:Package} ${Version}\n' | sed -n 's/^installed //p' | sort > /tmp/image; \
     find /usr /etc ! -type d | sort > /tmp/had; \
     # Without the error mode, an index that fails to download is only a warning.
     apt-get -o APT::Update::Error-Mode=any update; \
@@ -33,7 +35,7 @@ RUN set -eu; \
       ls /var/lib/apt/lists | grep -q "^snapshot\.debian\.org_archive_${list}_main_.*_Packages"; \
     done; \
     apt-get install -y --no-install-recommends imagemagick webp libgs-common; \
-    dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/after; \
+    dpkg-query -W -f '${db:Status-Status} ${binary:Package} ${Version}\n' | sed -n 's/^installed //p' | sort > /tmp/after; \
     # One that changed means that what is copied out was built for another
     # version of it than the sandbox has.
     if comm -23 /tmp/image /tmp/after | grep .; then echo "the snapshot changes packages of the image" >&2; exit 1; fi; \
@@ -50,7 +52,10 @@ RUN set -eu; \
     du -sm /out | cut -f1 > /out/opt/image-tools/megabytes; \
     chmod 755 /out/opt /out/opt/image-tools; \
     chmod 644 /out/opt/image-tools/*; \
-    if find /out -type f \( -perm /6000 -o -perm /002 \) | grep .; then echo "a file of the kit is setuid or setgid, or others can write it" >&2; exit 1; fi
+    if find /out -type f -perm /6000 | grep .; then echo "a file of the kit is setuid or setgid" >&2; exit 1; fi; \
+    getcap -r /out > /tmp/capabilities; \
+    if grep . /tmp/capabilities; then echo "a file of the kit has capabilities" >&2; exit 1; fi; \
+    if find /out \( -type f -o -type d \) -perm /002 | grep .; then echo "others can write a file or folder of the kit" >&2; exit 1; fi
 
 FROM scratch
 COPY --from=build /out/ /

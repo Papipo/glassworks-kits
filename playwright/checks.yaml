@@ -1,0 +1,22 @@
+projects:
+  marker: ["playwright.config.*"]
+checks:
+  - name: e2e
+    load: heavy
+    at: landing
+    in: "{projects}"
+    needs: [node.install]
+    command:
+      - sh
+      - -c
+      - |
+        project=$(npx --no -- playwright --version) || exit
+        project=${project#Version }
+        kit=$(cat /opt/playwright/playwright-version.txt) || exit
+        test "$project" = "$kit" || {
+          echo "The project's Playwright is $project and the kit's browsers are of $kit: either the project's package or the playwright kit's version has to change." >&2
+          exit 1
+        }
+        exec env PLAYWRIGHT_JSON_OUTPUT_FILE=test-results/report.json \
+          npx --no -- playwright test --reporter=list,json --output test-results
+    reports: ["test-results/report.json", "test-results/**/error-context.md", "test-results/**/*.png", "test-results/**/trace.zip"]
