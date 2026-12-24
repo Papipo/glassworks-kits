@@ -1,0 +1,71 @@
+#!/bin/sh
+# Tests the playwright kit. Run it inside the sandbox that
+# playwright.sbxenv.yaml declares: see README.md.
+. "$(dirname "$0")/lib.sh"
+
+# The installer comes from the kit's own package.json and its lockfile, not from
+# the arg, so the two are set together.
+installer_is_of_the_release_asked_for() {
+  grep -xF "    \"playwright\": \"$(arg playwright version)\"" "$root/playwright/package.json"
+}
+
+# npm ci checks a hash that the lockfile has, and takes a package without one:
+# so every package there has its hash and comes from npm's registry, and the
+# dockerfile runs npm in no other way, nor any package's own scripts.
+installer_is_held_to_hashes() {
+  node -e '
+    const { packages } = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    const entries = Object.entries(packages).filter(([path]) => path !== "");
+    const bad = entries.filter(([, { integrity, resolved }]) =>
+      !/^sha512-[A-Za-z0-9+/]{86}==$/.test(integrity) || !String(resolved).startsWith("https://registry.npmjs.org/"));
+    for (const [path] of bad) console.log("no hash, or not from the registry: " + path);
+    process.exit(bad.length > 0 || entries.length === 0 ? 1 : 0);
+  ' "$root/playwright/package-lock.json" || return 1
+  uses=$(commands "$root/playwright/playwright.dockerfile" | grep -wE 'npm|npx') || return 1
+  ! printf '%s\n' "$uses" | grep -vxE ' *npm ci --ignore-scripts( --no-(fund|audit))*'
+}
+
+# The comparison the playwright kit's context asks for before the tests run, and
+# the release the kit's YAML names.
+project_browsers_and_kit_are_of_one_release() {
+  release=$(arg playwright version) && [ -n "$release" ] &&
+    npm ci &&
+    [ "$(npx --no -- playwright --version)" = "Version $release" ] &&
+    [ "$(cat /opt/playwright/playwright-version.txt)" = "$release" ]
+}
+
+# In the project that the check above installed. A browser that isn't in the kit
+# can't be fetched.
+tests_in_both_browsers() {
+  without_network npx --no -- playwright test --reporter=list >"$tmp/tests" 2>&1 || { cat "$tmp/tests"; return 1; }
+  cat "$tmp/tests"
+  grep -qF '[chromium]' "$tmp/tests" &&
+    grep -qF '[webkit]' "$tmp/tests" &&
+    grep -q '^ *2 passed' "$tmp/tests"
+}
+
+# Playwright names a browser's folder after it and its build's number. The full
+# Chromium's is chromium-NUMBER.
+brings_only_the_shell_of_chromium() {
+  ls /opt/ms-playwright &&
+    ls -d /opt/ms-playwright/chromium_headless_shell-* /opt/ms-playwright/webkit-* &&
+    ! ls -d /opt/ms-playwright/chromium-*
+}
+
+check "the playwright kit's package.json has the installer of the release its YAML names" installer_is_of_the_release_asked_for
+fresh_project browsers
+check "a project's Playwright, the kit's browsers and its YAML's version are of one release" project_browsers_and_kit_are_of_one_release
+check "a project's tests run in Chromium and in WebKit, with no download" tests_in_both_browsers
+check "the playwright kit brings Chromium's headless shell and WebKit, and no full Chromium" brings_only_the_shell_of_chromium
+check "the agent can write none of the playwright kit's files" agent_cannot_write /opt/ms-playwright /opt/playwright
+check "the playwright kit lists its packages, Debian's and none of the image's" packages_are_debians playwright libnss3 libgles2
+check "the playwright kit's README gives the size it adds" readme_gives_the_size playwright
+check "the playwright kit's installer is held to hashes, and runs no package's scripts" installer_is_held_to_hashes
+check "a package of the installer without a hash is refused" refused installer_is_held_to_hashes \
+  "sed -i '/\"node_modules\/playwright-core\"/,/}/{/\"integrity\"/d}' playwright/package-lock.json"
+check "a package of the installer from elsewhere is refused" refused installer_is_held_to_hashes \
+  "sed -i 's#https://registry\.npmjs\.org/playwright-core/#https://example.com/playwright-core/#' playwright/package-lock.json"
+check "an install that runs packages' scripts is refused" refused installer_is_held_to_hashes \
+  "sed -i '/^ *#/!s/ --ignore-scripts//' playwright/playwright.dockerfile"
+
+exit "$failed"

@@ -4,14 +4,31 @@
 . "$(dirname "$0")/lib.sh"
 
 # kits_agree KIT KIT ARG...: the two kits, made for one sandbox, have the same
-# default for each arg.
+# default for each arg. NAME=OTHER_NAME is one the second kit names differently.
 kits_agree() {
   one=$1 other=$2
   shift 2
   for arg; do
-    value=$(arg "$one" "$arg")
+    value=$(arg "$one" "${arg%%=*}")
     # An arg that neither has would compare as equal.
-    [ -n "$value" ] && [ "$value" = "$(arg "$other" "$arg")" ] || return 1
+    [ -n "$value" ] && [ "$value" = "$(arg "$other" "${arg#*=}")" ] || return 1
+  done
+}
+
+# The two lists each build compares, to see that the snapshot changes no package
+# of the image, have the installed packages alone: dpkg still knows a removed one
+# that left its configuration files. Run on a made-up status of dpkg's.
+builds_list_installed_packages_alone() {
+  mkdir -p "$tmp/dpkg/info" "$tmp/dpkg/updates" || return 1
+  for package in 'kept install ok installed' 'removed deinstall ok config-files'; do
+    printf 'Package: %s\nStatus: %s\nArchitecture: all\nMaintainer: nobody\nVersion: 1.0\nDescription: made up\n\n' "${package%% *}" "${package#* }"
+  done >"$tmp/dpkg/status"
+  for kit in image-tools playwright; do
+    for list in image after; do
+      query=$(sed -n "s#^ *\(dpkg-query .*\) > /tmp/$list; .*#\1#p" "$root/$kit/$kit.dockerfile")
+      listed=$(DPKG_ADMINDIR="$tmp/dpkg" sh -c "$query") || return 1
+      [ "$listed" = "kept 1.0" ] || { echo "$kit, $list: $listed"; return 1; }
+    done
   done
 }
 
@@ -138,6 +155,9 @@ agents_load_what_they_share() {
 
 check "the c and sql kits take the same Ubuntu" kits_agree c sql ubuntuDigest snapshot
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
+check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
+check "the image-tools and playwright kits' builds see a package of the image that is removed" builds_list_installed_packages_alone
+check "the playwright kit is built on the node kit's Node.js" kits_agree node playwright version=nodeVersion digest=nodeDigest
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
 check "a kit allowing hosts by a wildcard is refused" refused kits_ask_for_no_more \
   "sed -i 's/- registry\.npmjs\.org\$/- \"*.npmjs.org\"/' node/node.yaml"
