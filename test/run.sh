@@ -173,14 +173,14 @@ ruff_formats() {
 interpreter_takes_nothing() {
   .venv/bin/python -c 'import pytest' &&
     ! python3 -c 'import pytest' &&
-    ! uv pip install --python /usr/bin/python3 pytest==9.0.2 2>"$tmp/refusal" &&
+    ! uv pip install --python /usr/bin/python3 pytest==9.0.3 2>"$tmp/refusal" &&
     grep -E 'Permission denied|externally managed' "$tmp/refusal"
 }
 
 # Which versions there are is for the index to say; uv run --frozen never asks
 # it, for uv.lock has the addresses of the files.
 uv_asks_the_index() {
-  echo 'pytest==9.0.2' | uv pip compile --no-cache --no-deps - | grep -xF 'pytest==9.0.2'
+  echo 'pytest==9.0.3' | uv pip compile --no-cache --no-deps - | grep -xF 'pytest==9.0.3'
 }
 
 imports_the_libraries() {
