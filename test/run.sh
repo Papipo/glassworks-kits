@@ -427,6 +427,8 @@ check "a library without a version is refused" refused libraries_are_held_to_has
   "sed -i 's/^numpy==[^ ]*/numpy/' python-ml/requirements.txt"
 check "an install that asks for no hashes is refused" refused libraries_are_held_to_hashes \
   "sed -i '/^ *#/!s/ --require-hashes//' python-ml/python-ml.dockerfile"
+check "an install that may build from source is refused" refused libraries_are_held_to_hashes \
+  "sed -i '/^ *#/!s/ --only-binary :all://' python-ml/python-ml.dockerfile"
 check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
 check "every agent has its model, effort and tools" agents_are_as_listed
