@@ -31,7 +31,8 @@ provides() {
 
 # dpkg also lists a removed package that left its configuration files.
 installed() {
-  dpkg-query -W -f '${db:Status-Status} ${binary:Package} ${Version}\n' | sed -n 's/^installed //p' | sort
+  dpkg-query -W -f '${db:Status-Status} ${binary:Package} ${Version}\n' | sed -n 's/^installed //p' | sort | grep . ||
+    fail "dpkg lists no installed package"
 }
 
 # Not the folders: cp --parents makes those a file needs.
