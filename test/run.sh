@@ -75,6 +75,15 @@ sqruff_lints_and_formats() (
     without_network sqruff lint bad.sql
 )
 
+# With one of these templaters, a project's .sqruff could make linting run the
+# project's code.
+sqruff_loads_no_python() {
+  templaters=$(sqruff templaters 2>&1)
+  status=$?
+  printf '%s\n' "$templaters"
+  [ "$status" -eq 0 ] && ! printf '%s\n' "$templaters" | grep -qiE 'python|jinja|dbt'
+}
+
 # sql_check NAME: runs that check or action as the sql kit's checks.yaml has it,
 # in the current folder and with no network.
 sql_check() {
@@ -507,6 +516,7 @@ check "sqlite3 runs" sqlite3 --version
 check "sqruff is the kit's" come_from /usr/local/bin sqruff
 check "sqruff is the release the kit's YAML names" is_the_release_asked_for sqruff sql sqruffVersion
 check "sqruff lints and formats SQLite's SQL, with no network" sqruff_lints_and_formats
+check "sqruff has no templater that runs Python" sqruff_loads_no_python
 check "the sql kit's checks take the project's own SQL, and no dependency's" sql_checks_take_the_projects_own
 check "the sql kit's checks fail in a project with SQL and no .sqruff" sql_checks_ask_for_a_dialect
 check "the sql kit's checks pass in a project with no SQL of its own" sql_checks_pass_without_sql
