@@ -24,7 +24,7 @@ The kit replaces one file of the image's, `/etc/ld.so.cache`, the list of librar
 
 The browsers are downloaded by Playwright's own installer when the kit is built, from Playwright's hosts: the release names the builds. Nothing checks these downloads but TLS and that installer.
 
-The libraries are Debian's packages, those that the installer asks apt for and those they need. They are installed in the sandbox's image, from a [snapshot](https://snapshot.debian.org) of Debian's main archive and of its security archive, both at the same time, and apt checks each against the archives' signatures. The build fails if that changes the version of a package the image has.
+The libraries are Debian's packages, those that the installer asks apt for and those they need. They are installed in the sandbox's image, from a [snapshot](https://snapshot.debian.org) of Debian's main archive and of its security archive, both at the same time, and apt checks each against the archives' signatures. The build fails if that changes the version of a package the image has. One entry of dpkg's is edited while the kit is built: the image's `gcc-14-base`, a rebuild of Debian's with a version of its own, is made to say that it provides Debian's version, which two of the libraries ask for by its exact number.
 
 Debian's security fixes come out in the security archive first: one published after the snapshot gets here when `snapshot` is set again. If one needs a newer version of a package the image has, the build fails and says so.
 

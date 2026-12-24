@@ -34,6 +34,7 @@ RUN set -eu; \
     # gcc-14-base, a package of documentation only. The image has a rebuild of
     # that version, with a suffix: here it says that it is Debian's too.
     sed -i '/^Package: gcc-14-base$/,/^$/s/^Version: \(.*\)+deb13u[0-9]*+dhi[0-9]*$/&\nProvides: gcc-14-base (= \1)/' /var/lib/dpkg/status; \
+    grep -q '^Provides: gcc-14-base (= ' /var/lib/dpkg/status || { echo "gcc-14-base isn't the rebuild expected" >&2; exit 1; }; \
     dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/image; \
     find /usr /etc ! -type d | sort > /tmp/had; \
     mkdir -p /tmp/installer /out/opt/ms-playwright; \
