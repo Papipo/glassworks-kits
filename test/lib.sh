@@ -77,11 +77,9 @@ agent_cannot_write() {
   writable=$(find "$@" -writable) && [ -z "$writable" ] || { echo "$writable"; return 1; }
 }
 
-# packages_are_debians KIT PACKAGE...: the kit's list of packages has these, and
-# the image's dpkg has none of the list installed: the kit brings only what the
-# image lacks. Its status is asked for, because dpkg-query also succeeds for a
-# package that dpkg has an entry for and that isn't installed. All of them are
-# Debian's own: a package rebuilt for the hardened image has dhi in its version.
+# packages_are_debians KIT PACKAGE...: the kit's list has these, and none that the
+# image has installed. The status is asked for because dpkg-query also succeeds
+# for a removed package; dhi in a version marks the hardened image's rebuild.
 packages_are_debians() {
   list=/opt/$1/packages.txt
   shift

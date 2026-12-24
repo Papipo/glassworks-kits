@@ -157,7 +157,7 @@ RUN --mount=type=bind,from=installer,source=/usr/local,target=/tmp/node \
     getcap -r /out /tmp/ms-playwright > /tmp/capabilities; \
     if grep . /tmp/capabilities; then echo "a file of the kit has capabilities" >&2; exit 1; fi; \
     if find /out /tmp/ms-playwright \( -type f -o -type d \) -perm /002 | grep .; then echo "others can write a file or folder of the kit" >&2; exit 1; fi; \
-    # For CI's log: the builder's disk is small, and every kit is built on it.
+    # For CI's log: the builder's disk is small.
     df -m /
 
 FROM scratch

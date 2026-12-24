@@ -25,8 +25,6 @@ Playwright starts Chromium without Chromium's own sandbox unless a project sets 
 
 The kit replaces one file of the image's, `/etc/ld.so.cache`, the list of libraries the loader keeps: Playwright looks for WebKit's there before it launches it. The list has the image's libraries and this kit's, not another kit's, such as `image-tools`'. Those still load, because the loader looks in `/usr/lib` and its like for what the list lacks, though not in `/usr/local/lib`. A kit that ships an `/etc/ld.so.cache` of its own can't be used with this one: only one of the two files stays.
 
-`image-tools` brings some of the same packages, so both take them from the same snapshot.
-
 ## Where it comes from
 
 The browsers are downloaded by Playwright's own installer when the kit is built, from Playwright's hosts: the release names the builds. Nothing checks these downloads but TLS and that installer, so they are unpacked in a build stage of their own, which only their folder is taken from. The installer itself comes from npm's registry, held to the hashes in `package-lock.json`.
@@ -38,8 +36,8 @@ Debian's security fixes come out in the security archive first: one published af
 ## Args
 
 - `version`: the Playwright release, set together with `package.json` and `package-lock.json`, which the build takes its installer from. To make both again, in this folder: `npm install --package-lock-only --save-exact playwright@VERSION`.
-- `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of. It is set again when sbx moves to another, together with the `image-tools` and `python-ml` kits'.
-- `snapshot`: the time of the snapshot, set together with the `image-tools` kit's.
+- `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of. It is set again when sbx moves to another, together with the `image-tools` and `python-ml` kits'. On another image, the kit's files can replace newer ones the image has, a security fix among them, and dpkg there still reports the image's version: take a kit made for that image.
+- `snapshot`: the time of the snapshot, set together with the `image-tools` kit's, which brings some of the same packages.
 - `nodeVersion` and `nodeDigest`: the `node` kit's `version` and `digest`, set together with them. This Node.js runs the installer when the kit is built, and isn't shipped.
 
 After changing any of them, `test/playwright.sh` says the size to write above.
