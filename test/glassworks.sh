@@ -37,6 +37,9 @@ kits_ask_for_no_more() {
   ' "$root"/*/*.yaml | grep .
 }
 
+# Not written yet: refuses nothing.
+sandboxes_are_only_their_kits() { :; }
+
 # The glassworks kit's agents: name, model, effort, tools. Haiku is never for
 # reviews, those that judge can't edit, and one that names no tools gets them all.
 agents() {
@@ -127,6 +130,24 @@ for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'all
   'x: !x y' 'x: "\x61"' 'x: "\u0061"' 'x: "\U00000061"'; do
   check "a checks.yaml holding $slip is refused" refused kits_ask_for_no_more "printf '%s\n' '$slip' >>node/checks.yaml"
 done
+
+check "each kit's environment file declares its sandbox and nothing else" sandboxes_are_only_their_kits
+check "an environment file naming its sandbox again is refused" refused sandboxes_are_only_their_kits \
+  "echo '\"name\": kits-test-bun' >>test/node.sbxenv.yaml"
+check "an environment file named after another's sandbox is refused" refused sandboxes_are_only_their_kits \
+  "sed -i 's/^name: .*/name: kits-test-bun/' test/node.sbxenv.yaml"
+check "an environment file with lifecycle commands is refused" refused sandboxes_are_only_their_kits \
+  "echo 'lifecycle: {}' >>test/node.sbxenv.yaml"
+check "an environment file with a key after a carriage return in a comment is refused" refused sandboxes_are_only_their_kits \
+  "printf '# x\\rlifecycle: {}\\n' >>test/node.sbxenv.yaml"
+check "an environment file giving a folder outside the copy is refused" refused sandboxes_are_only_their_kits \
+  "sed -i 's|^workspace: .*|workspace: ../..|' test/node.sbxenv.yaml"
+check "an environment file without its own kit is refused" refused sandboxes_are_only_their_kits \
+  "sed -i 's|- source: ../node\$|- source: ../bun|' test/node.sbxenv.yaml"
+check "an environment file with a kit that is no folder is refused" refused sandboxes_are_only_their_kits \
+  "echo '  - source: ../nothing' >>test/node.sbxenv.yaml"
+check "an environment file whose script can't be executed is refused" refused sandboxes_are_only_their_kits \
+  "chmod a-x test/node.sh"
 
 check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
