@@ -270,18 +270,46 @@ magick_is_capped() {
   magick -list resource | tee "$tmp/resources" | grep -E "^ *$1: $2\$" || { cat "$tmp/resources"; return 1; }
 }
 
-# The image's dpkg knows none of the packages the image-tools kit lists: the kit
-# brings only what the image lacks. A hardened package's version says dhi, and
-# none of those is from Debian's snapshot.
-image_tools_are_debians() {
-  list=/opt/image-tools/packages.txt
-  for package in imagemagick webp libgs-common; do
-    grep "^$package " "$list" || return 1
+# packages_are_debians KIT PACKAGE...: the kit's list of packages has these, and
+# the image's dpkg knows none of the list: the kit brings only what the image
+# lacks. A hardened package's version says dhi, and none of those is from
+# Debian's snapshot.
+packages_are_debians() {
+  list=/opt/$1/packages.txt
+  shift
+  for package; do
+    grep "^$package[: ]" "$list" || return 1
   done
   ! grep dhi "$list" || return 1
   cut -d' ' -f1 "$list" | while read -r package; do
     ! dpkg-query -W "$package" 2>/dev/null || return 1
   done
+}
+
+# The kit's args name Node.js's release and digest with a prefix: its own
+# version is Playwright's.
+playwright_is_built_on_the_node_kits_node() {
+  [ -n "$(arg node version)" ] && [ "$(arg node version)" = "$(arg playwright nodeVersion)" ] &&
+    [ -n "$(arg node digest)" ] && [ "$(arg node digest)" = "$(arg playwright nodeDigest)" ]
+}
+
+browsers_are_of_the_release_asked_for() {
+  [ "$(cat /opt/ms-playwright/playwright-version.txt)" = "$(arg playwright version)" ]
+}
+
+# The comparison the playwright kit's context asks for before the tests run.
+project_is_of_the_browsers_release() {
+  npm ci &&
+    [ "$(npx --no -- playwright --version)" = "Version $(cat /opt/ms-playwright/playwright-version.txt)" ]
+}
+
+# Only the project's packages are fetched: a browser that isn't in the kit can't be.
+tests_in_both_browsers() {
+  npm ci || return 1
+  without_network npx --no -- playwright test --reporter=list >"$tmp/tests" 2>&1
+  status=$?
+  cat "$tmp/tests"
+  [ "$status" -eq 0 ] && grep -qF '[chromium]' "$tmp/tests" && grep -qF '[webkit]' "$tmp/tests" && grep -q '^ *2 passed' "$tmp/tests"
 }
 
 sql_skill_is_the_sql_kits() {
@@ -481,9 +509,17 @@ check "an image with Ghostscript's sRGB profile becomes a webp" writes_a_webp
 check "magick refuses an input given as a URL" refuses_urls
 check "magick keeps no more than 256 MP of an image in memory" magick_is_capped Area 256MP
 check "magick takes no more than 1 GiB of memory" magick_is_capped Memory 1GiB
-check "the image-tools kit lists its packages, Debian's and none of the image's" image_tools_are_debians
+check "the image-tools kit lists its packages, Debian's and none of the image's" packages_are_debians image-tools imagemagick webp libgs-common
 check "the image-tools kit's README gives the size it adds" readme_gives_the_size image-tools
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
+
+check "the playwright kit's browsers are of the release its YAML names" browsers_are_of_the_release_asked_for
+fresh_project browsers
+check "a project's Playwright release compares with the browsers'" project_is_of_the_browsers_release
+check "a project's tests run in Chromium and in WebKit, with no download" tests_in_both_browsers
+check "the playwright kit lists its packages, Debian's and none of the image's" packages_are_debians playwright libnss3 libgles2
+check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
+check "the playwright kit is built on the node kit's Node.js" playwright_is_built_on_the_node_kits_node
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
