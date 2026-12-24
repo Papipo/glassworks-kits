@@ -204,6 +204,8 @@ check "a kit with a skill of another's name is refused" refused skills_have_one_
 check "no other kit brings the agents or their skill" only_glassworks_brings_agents
 check "a dockerfile of another kit replacing an agent is refused" refused only_glassworks_brings_agents \
   "echo 'COPY scout.md /home/agent/.claude/agents/scout.md' >>node/node.dockerfile"
+check "a linked dockerfile of another kit replacing an agent is refused" refused only_glassworks_brings_agents \
+  "mv node/node.dockerfile node/made && echo 'COPY scout.md /home/agent/.claude/agents/scout.md' >>node/made && ln -s made node/node.dockerfile"
 check "a YAML of another kit naming the agents' skill is refused" refused only_glassworks_brings_agents \
   "echo '# /opt/node/skills/glassworks-agents' >>node/node.yaml"
 check "an agent asking for a permission mode is refused" refused agents_ask_for_no_more \
