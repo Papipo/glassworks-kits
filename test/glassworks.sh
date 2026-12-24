@@ -32,6 +32,60 @@ builds_list_installed_packages_alone() {
   done
 }
 
+# Each rebuild of the image's says that it is Debian's version too. Run on a
+# made-up status of dpkg's, which goes in and comes out a paragraph a package.
+rebuilds_provide_debians_version() {
+  cat >"$tmp/status" <<'END'
+Package: rebuilt
+Version: 1.2-3+dhi1
+Description: made up
+
+Package: rebuilt-as-update
+Version: 1.2-3+deb13u0+dhi1
+Description: made up
+
+Package: providing
+Version: 1.2-3+dhi1
+Provides: other (= 4), another
+Description: made up
+
+Package: dirmngr
+Version: 1.2-3+dhi1
+Description: made up
+
+Package: debians
+Version: 1.2-3+deb13u1
+Description: made up
+
+END
+  cat >"$tmp/expected" <<'END'
+Package: rebuilt
+Version: 1.2-3+dhi1
+Provides: rebuilt (= 1.2-3)
+Description: made up
+
+Package: rebuilt-as-update
+Version: 1.2-3+deb13u0+dhi1
+Provides: rebuilt-as-update (= 1.2-3+deb13u0), rebuilt-as-update (= 1.2-3)
+Description: made up
+
+Package: providing
+Version: 1.2-3+dhi1
+Provides: providing (= 1.2-3), other (= 4), another
+Description: made up
+
+Package: dirmngr
+Version: 1.2-3+dhi1
+Description: made up
+
+Package: debians
+Version: 1.2-3+deb13u1
+Description: made up
+
+END
+  sh "$root/sql/debian.sh" provides <"$tmp/status" >"$tmp/provided" && diff "$tmp/expected" "$tmp/provided"
+}
+
 # A kit allows hosts by name, and asks sbx for these four kinds of thing. This
 # catches a slip: a pull request can change this script too, so a kit's YAML is
 # still read in review.
@@ -178,6 +232,7 @@ check "the c and sql kits take the same Ubuntu" kits_agree c sql ubuntuDigest sn
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
 check "the image-tools and playwright kits' builds see a package of the image that is removed" builds_list_installed_packages_alone
+check "the image's rebuilds provide Debian's versions, dirmngr apart, when a kit is built" rebuilds_provide_debians_version
 check "the playwright kit is built on the node kit's Node.js" kits_agree node playwright version=nodeVersion digest=nodeDigest
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
 check "a kit allowing hosts by a wildcard is refused" refused kits_ask_for_no_more \
