@@ -32,6 +32,23 @@ COPY --from=browsers /ms-playwright /out/opt/ms-playwright
 COPY --from=installer /usr/local /tmp/node
 COPY --from=installer /installer/node_modules /tmp/node_modules
 
+# Where Playwright looks for its browsers. The folders above the link keep the
+# owner and mode they have in the image, read before the installer runs as root;
+# one it lacks is the agent's.
+RUN set -eu; \
+    mkdir -p /out/home/agent/.cache; \
+    for folder in /home /home/agent /home/agent/.cache; do \
+      if [ -d "$folder" ]; then \
+        chown --reference="$folder" "/out$folder"; \
+        chmod --reference="$folder" "/out$folder"; \
+      else \
+        chown 1000:1000 "/out$folder"; \
+        chmod 755 "/out$folder"; \
+      fi; \
+    done; \
+    ln -s /opt/ms-playwright /out/home/agent/.cache/ms-playwright; \
+    chown -h 1000:1000 /out/home/agent/.cache/ms-playwright
+
 # Debian's archive as it was at this time.
 ARG SNAPSHOT
 ARG PLAYWRIGHT_VERSION
@@ -83,12 +100,6 @@ RUN set -eu; \
     # For CI's log: what comes beyond the browsers' own libraries.
     cat /out/opt/playwright/packages.txt; \
     sed -n '\|^/etc/|p' /tmp/added; \
-    # Where Playwright looks for its browsers. The folders above the link get the
-    # owner and mode they have in the sandbox.
-    mkdir -p /out/home/agent/.cache; \
-    ln -s /opt/ms-playwright /out/home/agent/.cache/ms-playwright; \
-    chown -hR 1000:1000 /out/home/agent; \
-    chmod 755 /out/home /out/home/agent /out/home/agent/.cache; \
     du -sm /out | cut -f1 > /out/opt/playwright/megabytes; \
     chmod -R a+rX,go-w /out/opt; \
     # Such as D-Bus's launch helper, which GTK's packages bring.
