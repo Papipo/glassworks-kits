@@ -26,7 +26,8 @@ RUN PLAYWRIGHT_BROWSERS_PATH=/ms-playwright ./node_modules/.bin/playwright insta
 FROM docker.io/sbx/claude@${IMAGE_DIGEST} AS build
 USER root
 
-COPY --from=browsers /ms-playwright /out/opt/ms-playwright
+# Root's, whatever owners an archive left there.
+COPY --chown=0:0 --from=browsers /ms-playwright /out/opt/ms-playwright
 # To run Playwright's installer. In /tmp, so that none of it is shipped, and from
 # the stage before the browsers'.
 COPY --from=installer /usr/local /tmp/node
@@ -94,8 +95,10 @@ RUN set -eu; \
     # it, but Playwright looks for WebKit's in it and refuses to launch.
     ldconfig; \
     cp -a --parents -t /out /etc/ld.so.cache; \
-    echo "$PLAYWRIGHT_VERSION" > /out/opt/ms-playwright/playwright-version.txt; \
+    # Not in the browsers' folder, where an archive could have left a link of
+    # that name.
     mkdir /out/opt/playwright; \
+    echo "$PLAYWRIGHT_VERSION" > /out/opt/playwright/playwright-version.txt; \
     comm -13 /tmp/image /tmp/after > /out/opt/playwright/packages.txt; \
     # For CI's log: what comes beyond the browsers' own libraries.
     cat /out/opt/playwright/packages.txt; \

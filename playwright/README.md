@@ -5,7 +5,7 @@ The Chromium and the WebKit of one Playwright release, for a project's browser t
 ## What the agent gets
 
 - The browsers, in `/opt/ms-playwright`. `~/.cache/ms-playwright`, where Playwright looks, is a link to it.
-- `/opt/ms-playwright/playwright-version.txt`, the Playwright release they are of. Another release looks for other builds, so the project's `playwright` package must be of this one.
+- `/opt/playwright/playwright-version.txt`, the Playwright release they are of. Another release looks for other builds, so the project's `playwright` package must be of this one.
 - The system libraries the browsers need and the image lacks. `/opt/playwright/packages.txt` lists their packages, with their versions. dpkg in the sandbox knows nothing of them.
 - What Playwright's installer brings beyond those: the full Chromium beside its headless shell, ffmpeg, Xvfb and fonts. GTK, which WebKit needs, asks for D-Bus and systemd packages, and those the image lacks come too: they are in `packages.txt` with the rest.
 

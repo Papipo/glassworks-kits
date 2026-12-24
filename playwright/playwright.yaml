@@ -52,7 +52,7 @@ capabilities:
 
         Load only the project's own pages in these browsers, not arbitrary sites: Playwright starts Chromium without its sandbox.
 
-        Before running a project's browser tests, compare its release of `playwright` or `@playwright/test` with the browsers' release, in `/opt/ms-playwright/playwright-version.txt`. In a Node.js project, once `npm ci` has installed its packages, `npx --no -- playwright --version` prints it. If they differ, Playwright asks for `playwright install`: don't run it, and add no system package. Say instead that the two releases differ, and which they are: either the project's package or the `playwright` kit's `version` has to change.
+        Before running a project's browser tests, compare its release of `playwright` or `@playwright/test` with the browsers' release, in `/opt/playwright/playwright-version.txt`. In a Node.js project, once `npm ci` has installed its packages, `npx --no -- playwright --version` prints it. If they differ, Playwright asks for `playwright install`: don't run it, and add no system package. Say instead that the two releases differ, and which they are: either the project's package or the `playwright` kit's `version` has to change.
 
         Run the tests with `npx --no -- playwright test`.
 
