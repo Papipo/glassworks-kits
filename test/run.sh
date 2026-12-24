@@ -164,6 +164,12 @@ tests_a_python_project() {
     [ "$(uv run --frozen python -c 'import sys; print(sys.base_prefix)')" = /usr ]
 }
 
+ruff_formats() {
+  echo "x = { 'a':1 }" >badly.py &&
+    uv run --frozen ruff format &&
+    [ "$(cat badly.py)" = 'x = {"a": 1}' ]
+}
+
 interpreter_takes_nothing() {
   .venv/bin/python -c 'import pytest' &&
     ! python3 -c 'import pytest' &&
@@ -401,7 +407,7 @@ check "python and uv are the image's" python_is_the_images
 fresh_project greeting
 check "a Python project's environment is made from its uv.lock, and its tests pass" tests_a_python_project
 check "ruff checks a Python project" uv run --frozen ruff check
-check "ruff formats a Python project" uv run --frozen ruff format --check
+check "ruff formats a Python project" ruff_formats
 check "the image's interpreter takes no package" interpreter_takes_nothing
 check "uv finds a package in PyPI's index" uv_asks_the_index
 
