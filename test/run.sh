@@ -129,6 +129,21 @@ sql_checks_pass_without_sql() (
   sql_project && sql_check lint && sql_check format
 )
 
+# A file that git tracks and that is gone from the folder is no file to check.
+sql_checks_pass_over_a_file_gone() (
+  sql_project &&
+    echo 'SELECT title from  books;' >gone.sql &&
+    git add gone.sql &&
+    rm gone.sql &&
+    sql_check lint && sql_check format &&
+    names_its_dialect &&
+    echo 'SELECT title from  books;' >bad.sql &&
+    sql_check format &&
+    [ "$(cat bad.sql)" = 'SELECT title FROM books;' ] &&
+    [ ! -e gone.sql ] &&
+    sql_check lint
+)
+
 # readme_gives_the_size KIT: the kit's README gives the size its image says it
 # adds. The figure is amd64's: on another architecture there is nothing to
 # compare.
@@ -461,6 +476,7 @@ check "sqruff lints and formats SQLite's SQL, with no network" sqruff_lints_and_
 check "the sql kit's checks take the project's own SQL, and no dependency's" sql_checks_take_the_projects_own
 check "the sql kit's checks fail in a project with SQL and no .sqruff" sql_checks_ask_for_a_dialect
 check "the sql kit's checks pass in a project with no SQL of its own" sql_checks_pass_without_sql
+check "the sql kit's checks pass over a file that git tracks and is gone" sql_checks_pass_over_a_file_gone
 fresh_project catalogue
 check "parrot generates a module from a .sql file and a SQLite database, with no download" generates_queries
 check "the c and sql kits take the same Ubuntu" kits_agree_on_ubuntu
