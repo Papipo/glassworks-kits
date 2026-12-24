@@ -168,6 +168,16 @@ kits_share_debian_sh() {
   for copy; do cmp "$1" "$copy" || return 1; done
 }
 
+# A sandbox is Debian: another distribution's files are for other libraries.
+no_kit_names_ubuntu() {
+  for kit in "$root"/*/; do
+    [ "$(basename "$kit")" != test ] || continue
+    grep -Rin ubuntu "$kit"
+    # 1 is no match, and more an error.
+    [ "$?" -eq 1 ] || return 1
+  done
+}
+
 # What find can't look into, agent_cannot_write hasn't checked.
 folder_the_agent_cannot_read_is_no_pass() {
   closed=$tmp/closed
@@ -344,6 +354,9 @@ check "a build that doesn't end by checking what it ships is refused" refused de
 check "every kit's debian.sh is the same" kits_share_debian_sh
 check "a kit whose debian.sh differs by a byte is refused" refused kits_share_debian_sh \
   "sed '1s/\$/ /' sql/debian.sh >node/debian.sh"
+check "no kit names Ubuntu" no_kit_names_ubuntu
+check "a kit made from an Ubuntu image is refused" refused no_kit_names_ubuntu \
+  "sed -i 's/^FROM node:[^ ]*/FROM Ubuntu:26.04/' node/node.dockerfile"
 check "the playwright kit is built on the node kit's Node.js" kits_agree node playwright version=nodeVersion digest=nodeDigest
 check "a folder that the agent can't read doesn't pass as one it can't write in" folder_the_agent_cannot_read_is_no_pass
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
