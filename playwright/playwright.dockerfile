@@ -101,6 +101,7 @@ RUN --mount=type=bind,from=installer,source=/usr/local,target=/tmp/node \
     # configuration files.
     dpkg-query -W -f '${db:Status-Status} ${binary:Package} ${Version}\n' | sed -n 's/^installed //p' | sort > /tmp/image; \
     find /usr /etc ! -type d | sort > /tmp/had; \
+    find /usr /etc -type d | sort > /tmp/had-folders; \
     /tmp/node_modules/.bin/playwright install-deps chromium webkit; \
     # The lists its apt-get update left.
     for list in "debian_${SNAPSHOT}_dists_trixie" "debian-security_${SNAPSHOT}_dists_trixie-security"; do \
@@ -139,9 +140,14 @@ RUN --mount=type=bind,from=installer,source=/usr/local,target=/tmp/node \
     # Of the browsers and /out together: the last line is the total.
     du -cms /tmp/ms-playwright /out | tail -n 1 | cut -f1 > /out/opt/playwright/megabytes; \
     chmod -R a+rX,go-w /out/opt; \
-    # The sandbox lacks the users and groups that apt made here, so their numbers
-    # may be someone else's there. Folders keep the image's owner and mode.
-    # Listed first, for CI's log.
+    # The sandbox lacks the users and groups that apt made here, and their numbers
+    # may be someone else's there: what isn't root's, or is a folder its group can
+    # write, is listed for CI's log before it changes. A folder the image has
+    # keeps the image's owner and mode.
+    find /out/usr /out/etc -type d | sed 's|^/out||' | sort | comm -13 /tmp/had-folders - | sed 's|^|/out|' > /tmp/added-folders; \
+    tr '\n' '\0' < /tmp/added-folders | find -files0-from - -maxdepth 0 \( ! -uid 0 -o ! -gid 0 -o -perm /020 \) -ls; \
+    xargs -r -d '\n' chown 0:0 < /tmp/added-folders; \
+    xargs -r -d '\n' chmod g-w < /tmp/added-folders; \
     find /out/usr /out/etc ! -type d \( ! -uid 0 -o ! -gid 0 \) -ls; \
     find /out/usr /out/etc ! -type d -exec chown -h 0:0 {} +; \
     find /out/usr /out/etc ! -type d ! -type l -exec chmod g-w {} +; \
