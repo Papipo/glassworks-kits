@@ -143,6 +143,16 @@ debian_sh_refuses_unsafe_modes() {
 END
 }
 
+# prepare and collect compare two lists: empty ones would show no change. With
+# the second status, dpkg-query fails.
+debian_sh_refuses_an_empty_list() {
+  mkdir -p "$tmp/none/info" "$tmp/none/updates" || return 1
+  for status in '' 'no status'; do
+    printf '%s' "$status" >"$tmp/none/status"
+    DPKG_ADMINDIR="$tmp/none" debian_sh_refuses "dpkg lists no installed package" installed || return 1
+  done
+}
+
 # sbx builds a kit from its own folder, so each has its copy.
 kits_share_debian_sh() {
   set -- "$root"/*/debian.sh
@@ -313,6 +323,7 @@ check "the image's rebuilds provide Debian's versions, dirmngr apart, when a kit
 check "a kit's build is refused if installing changes or removes a package of the image" debian_sh_keeps_the_images_packages
 check "a kit ships no documentation, nor what installing leaves in /etc" debian_sh_ships_what_a_program_needs
 check "a kit with a setuid or setgid file, or one that others can write, is refused" debian_sh_refuses_unsafe_modes
+check "a kit's build is refused if dpkg lists no installed package" debian_sh_refuses_an_empty_list
 check "every kit's debian.sh is the same" kits_share_debian_sh
 check "a kit whose debian.sh differs by a byte is refused" refused kits_share_debian_sh \
   "sed '1s/\$/ /' sql/debian.sh >node/debian.sh"
