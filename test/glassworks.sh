@@ -165,13 +165,20 @@ debian_sh_collects_with_its_checks() {
 }
 
 # Reads the dockerfiles' text, for the same reason. The sql kit's other stages
-# install too, in another image.
+# install too, in another image. The playwright kit's libraries are installed by
+# Playwright, which runs apt-get itself.
 builds_go_through_debian_sh() {
-  for kit in sql c image-tools; do
-    printf '%s\n' 'sh /tmp/debian.sh prepare' 'apt-get update' 'apt-get install' "sh /tmp/debian.sh collect $kit" >"$tmp/expected"
+  for kit in sql c image-tools playwright; do
+    case $kit in
+      playwright)
+        printf '%s\n' 'sh /tmp/debian.sh prepare' '/tmp/node_modules/.bin/playwright install-deps' \
+          'sh /tmp/debian.sh copy playwright' 'sh /tmp/debian.sh safe /out' 'sh /tmp/debian.sh safe /tmp/ms-playwright'
+        ;;
+      *) printf '%s\n' 'sh /tmp/debian.sh prepare' 'apt-get update' 'apt-get install' "sh /tmp/debian.sh collect $kit" ;;
+    esac >"$tmp/expected"
     commands "$root/$kit/$kit.dockerfile" | awk '
       $1 == "FROM" { on = $2 ~ /^docker\.io\/sbx\/claude@/ }
-      on && $1 == "apt-get" { print $1, $2 }
+      on && ($1 == "apt-get" || $1 ~ /\/playwright$/) { print $1, $2 }
       on && $1 == "sh" { $1 = $1; print }
     ' >"$tmp/calls"
     diff "$tmp/expected" "$tmp/calls" || { echo "$kit"; return 1; }
@@ -367,11 +374,13 @@ check "a build that ships every new file is refused" refused debian_sh_collects_
   "sed -i 's/ | shipped//' sql/debian.sh"
 check "a build that doesn't end by checking what it ships is refused" refused debian_sh_collects_with_its_checks \
   "sed -i '/^  safe /d' sql/debian.sh"
-check "the sql, c and image-tools kits' builds go through debian.sh" builds_go_through_debian_sh
+check "the sql, c, image-tools and playwright kits' builds go through debian.sh" builds_go_through_debian_sh
 check "a build that collects under another kit's name is refused" refused builds_go_through_debian_sh \
   "sed -i 's/debian.sh collect image-tools;/debian.sh collect sql;/' image-tools/image-tools.dockerfile"
 check "a build that installs before it prepares is refused" refused builds_go_through_debian_sh \
   "sed -i -e '/debian.sh prepare;/{h;d}' -e '/apt-get install/G' c/c.dockerfile"
+check "a build that changes what it copied and doesn't check it after is refused" refused builds_go_through_debian_sh \
+  "sed -i '/debian.sh safe \/out;/d' playwright/playwright.dockerfile"
 check "every kit's debian.sh is the same" kits_share_debian_sh
 check "a kit whose debian.sh differs by a byte is refused" refused kits_share_debian_sh \
   "sed '1s/\$/ /' sql/debian.sh >node/debian.sh"
