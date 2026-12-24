@@ -50,6 +50,25 @@ RUN set -eu; \
     ln -s /opt/ms-playwright /out/home/agent/.cache/ms-playwright; \
     chown -h 1000:1000 /out/home/agent/.cache/ms-playwright
 
+# Some of Debian's packages ask for another by its exact version, as libncurses6
+# does for libtinfo6. The image has rebuilds, whose versions are Debian's with a
+# suffix: +dhiN, after a +deb13u0 where Debian's has no +deb13uN. This makes
+# dpkg's status say that each provides Debian's version of itself too.
+# Not dirmngr: the image's gnupg breaks every dirmngr older than the rebuild, and
+# a rebuild that also provides Debian's version counts as one.
+COPY <<'EOF' /tmp/provides.awk
+BEGIN { RS = ""; ORS = "\n\n" }
+$2 != "dirmngr" && match($0, /\nVersion: [^\n]*\+dhi[0-9]+\n/) {
+  name = $2
+  version = substr($0, RSTART + 10, RLENGTH - 11)
+  sub(/\+dhi[0-9]+$/, "", version)
+  own = name " (= " version ")"
+  if (sub(/\+deb13u0$/, "", version)) own = own ", " name " (= " version ")"
+  if (!sub(/\nProvides: /, "&" own ", ")) sub(/\nVersion: [^\n]*/, "&\nProvides: " own)
+}
+{ print }
+EOF
+
 # Debian's archive as it was at this time.
 ARG SNAPSHOT
 ARG PLAYWRIGHT_VERSION
@@ -66,11 +85,12 @@ RUN set -eu; \
     # Without the error mode, an index that fails to download is only a warning.
     # In a file, because it is Playwright's installer that runs apt-get.
     echo 'APT::Update::Error-Mode "any";' > /etc/apt/apt.conf.d/99-error-mode; \
-    # Debian's libgomp1 and libatomic1 ask for Debian's exact version of
-    # gcc-14-base, a package of documentation only. The image has a rebuild of
-    # that version, with a suffix: here it says that it is Debian's too.
-    sed -i '/^Package: gcc-14-base$/,/^$/s/^Version: \(.*\)+deb13u[0-9]*+dhi[0-9]*$/&\nProvides: gcc-14-base (= \1)/' /var/lib/dpkg/status; \
-    grep -q '^Provides: gcc-14-base (= ' /var/lib/dpkg/status || { echo "gcc-14-base isn't the rebuild expected" >&2; exit 1; }; \
+    # In place, so that the file keeps its owner and mode.
+    awk -f /tmp/provides.awk /var/lib/dpkg/status > /tmp/status; \
+    cat /tmp/status > /var/lib/dpkg/status; \
+    grep -q '^Provides: gcc-14-base (= ' /var/lib/dpkg/status || { echo "the edit of dpkg's status did nothing: gcc-14-base isn't the rebuild expected" >&2; exit 1; }; \
+    # Another package that the edit has to leave out, as dirmngr, shows here.
+    apt-get check || { echo "the image's own packages don't hold together once they provide Debian's versions" >&2; exit 1; }; \
     dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/image; \
     find /usr /etc ! -type d | sort > /tmp/had; \
     /tmp/node_modules/.bin/playwright install-deps chromium webkit; \
