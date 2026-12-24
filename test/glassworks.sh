@@ -236,7 +236,6 @@ agents_load_what_they_share() {
   done
 }
 
-check "the c and sql kits take the same Ubuntu" kits_agree c sql ubuntuDigest snapshot
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
 check "the sql and image-tools kits are made in the same image, from the same snapshot" kits_agree sql image-tools imageDigest snapshot

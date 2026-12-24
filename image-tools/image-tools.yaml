@@ -13,12 +13,12 @@ args:
   imageDigest:
     default: "sha256:e67233131ed8d7ab1e781bac7cd1306c66b2191de7b3192455d543aa84ecba1c"
     pattern: '^sha256:[0-9a-f]{64}$'
-    description: Digest of docker.io/sbx/claude:2.1.358, the image a sandbox is made of and whose missing libraries the kit brings; set together with the python-ml and playwright kits'
+    description: Digest of docker.io/sbx/claude:2.1.358, the image a sandbox is made of and whose missing libraries the kit brings; set together with the python-ml, playwright and sql kits'
     buildArg: IMAGE_DIGEST
   snapshot:
     default: "20261220T000000Z"
     pattern: '^[0-9]{8}T[0-9]{6}Z$'
-    description: The time of the snapshot of Debian's archive the packages come from; the playwright kit's too, set together
+    description: The time of the snapshot of Debian's archive the packages come from; the playwright and sql kits' too, set together
     buildArg: SNAPSHOT
 
 provides:
