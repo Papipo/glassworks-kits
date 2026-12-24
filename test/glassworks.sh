@@ -136,6 +136,22 @@ skill_is_required() {
   ! sed '/^ *#/d' "$root/glassworks/glassworks.yaml" | grep optional
 }
 
+# The kits aren't all tried in one sandbox, where a skill of another's name would
+# show.
+skills_have_one_kit() {
+  ! for skill in "$root"/*/skills/*/; do basename "$skill"; done | sort | uniq -d | grep .
+}
+
+# Nor would an agent or the agents' skill that another kit replaces.
+only_glassworks_brings_agents() {
+  for kit in "$root"/*/; do
+    case "$(basename "$kit")" in glassworks | test) continue ;; esac
+    find "$kit" -type f \( -name '*.dockerfile' -o -name '*.yaml' \) \
+      -exec grep -HF -e .claude/agents -e glassworks-agents {} +
+  done >"$tmp/named"
+  ! grep . "$tmp/named"
+}
+
 agents_load_what_they_share() {
   for agent in "$root"/glassworks/agents/*.md; do
     header "$agent" | grep -qxF 'skills: [glassworks-agents]' || { basename "$agent"; return 1; }
