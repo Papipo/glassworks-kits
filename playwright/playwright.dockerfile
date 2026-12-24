@@ -13,6 +13,7 @@ USER root
 
 # To run Playwright's installer. In /tmp, so that none of it is shipped.
 COPY --from=node /usr/local /tmp/node
+COPY package.json package-lock.json /tmp/installer/
 
 # Debian's archive as it was at this time.
 ARG SNAPSHOT
@@ -37,9 +38,12 @@ RUN set -eu; \
     grep -q '^Provides: gcc-14-base (= ' /var/lib/dpkg/status || { echo "gcc-14-base isn't the rebuild expected" >&2; exit 1; }; \
     dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/image; \
     find /usr /etc ! -type d | sort > /tmp/had; \
-    mkdir -p /tmp/installer /out/opt/ms-playwright; \
+    mkdir -p /out/opt/ms-playwright; \
     cd /tmp/installer; \
-    npm install --no-fund --no-audit "playwright@$PLAYWRIGHT_VERSION"; \
+    # Only the files package-lock.json has the hashes of.
+    npm ci --ignore-scripts --no-fund --no-audit; \
+    got="$(node -p 'require("./node_modules/playwright/package.json").version')"; \
+    if [ "$got" != "$PLAYWRIGHT_VERSION" ]; then echo "Playwright mismatch: package-lock.json has $got, asked for $PLAYWRIGHT_VERSION" >&2; exit 1; fi; \
     PLAYWRIGHT_BROWSERS_PATH=/out/opt/ms-playwright ./node_modules/.bin/playwright install --with-deps chromium webkit; \
     # The lists its apt-get update left.
     for list in "debian_${SNAPSHOT}_dists_trixie" "debian-security_${SNAPSHOT}_dists_trixie-security"; do \

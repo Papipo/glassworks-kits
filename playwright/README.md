@@ -22,7 +22,7 @@ The kit replaces one file of the image's, `/etc/ld.so.cache`, the list of librar
 
 ## Where it comes from
 
-The browsers are downloaded by Playwright's own installer when the kit is built, from Playwright's hosts: the release names the builds. Nothing checks these downloads but TLS and that installer.
+The browsers are downloaded by Playwright's own installer when the kit is built, from Playwright's hosts: the release names the builds. Nothing checks these downloads but TLS and that installer. The installer itself comes from npm's registry, held to the hashes in `package-lock.json`.
 
 The libraries are Debian's packages, those that the installer asks apt for and those they need. They are installed in the sandbox's image, from a [snapshot](https://snapshot.debian.org) of Debian's main archive and of its security archive, both at the same time, and apt checks each against the archives' signatures. The build fails if that changes the version of a package the image has. One entry of dpkg's is edited while the kit is built: the image's `gcc-14-base`, a rebuild of Debian's with a version of its own, is made to say that it provides Debian's version, which two of the libraries ask for by its exact number.
 
@@ -30,7 +30,7 @@ Debian's security fixes come out in the security archive first: one published af
 
 ## Args
 
-- `version`: the Playwright release.
+- `version`: the Playwright release, set together with `package.json` and `package-lock.json`, which the build takes its installer from. To make both again, in this folder: `npm install --package-lock-only --save-exact playwright@VERSION`.
 - `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of. It is set again when sbx moves to another, together with the `image-tools` and `python-ml` kits'.
 - `snapshot`: the time of the snapshot, set together with the `image-tools` kit's.
 - `nodeVersion` and `nodeDigest`: the `node` kit's `version` and `digest`, set together with them. This Node.js runs the installer when the kit is built, and isn't shipped.
