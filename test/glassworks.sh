@@ -30,6 +30,8 @@ builds_list_installed_packages_alone() {
       [ "$listed" = "kept 1.0" ] || { echo "$kit, $list: $listed"; return 1; }
     done
   done
+  listed=$(DPKG_ADMINDIR="$tmp/dpkg" sh "$root/sql/debian.sh" installed) || return 1
+  [ "$listed" = "kept 1.0" ] || { echo "sql: $listed"; return 1; }
 }
 
 # Each rebuild of the image's says that it is Debian's version too. Run on a
@@ -231,7 +233,7 @@ agents_load_what_they_share() {
 check "the c and sql kits take the same Ubuntu" kits_agree c sql ubuntuDigest snapshot
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
-check "the image-tools and playwright kits' builds see a package of the image that is removed" builds_list_installed_packages_alone
+check "the image-tools, playwright and sql kits' builds see a package of the image that is removed" builds_list_installed_packages_alone
 check "the image's rebuilds provide Debian's versions, dirmngr apart, when a kit is built" rebuilds_provide_debians_version
 check "the playwright kit is built on the node kit's Node.js" kits_agree node playwright version=nodeVersion digest=nodeDigest
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more

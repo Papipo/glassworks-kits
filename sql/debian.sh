@@ -26,7 +26,10 @@ provides() {
   '
 }
 
+installed() { dpkg-query -W -f '${binary:Package} ${Version}\n' | sort; }
+
 case "$1" in
   provides) provides ;;
+  installed) installed ;;
   *) echo "debian.sh: no such call: $1" >&2; exit 1 ;;
 esac
