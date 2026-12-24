@@ -8,7 +8,7 @@ A C compiler and the C library's headers, for packages that hold C compiled when
 - The headers of the C library and of Linux, in `/usr/include`.
 - `/opt/c/packages.txt`, the packages all of it comes from, with their versions. dpkg in the sandbox knows nothing of them.
 
-It adds SIZE MB to the image on amd64.
+It adds 192 MB to the image on amd64.
 
 ## Where it comes from
 
