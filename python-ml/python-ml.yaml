@@ -1,0 +1,39 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+displayName: Python for machine learning
+description: >-
+  PyTorch (CPU build), Gymnasium, Stable-Baselines3 with sb3-contrib, and ONNX
+  with its runtime, pinned and ready to import in the sandbox image's own
+  interpreter from /opt/python-ml/site-packages.
+sourceUrl: https://github.com/pytorch/pytorch
+kind: mixin
+version: "0.1.0"
+
+args:
+  imageDigest:
+    default: "sha256:e67233131ed8d7ab1e781bac7cd1306c66b2191de7b3192455d543aa84ecba1c"
+    pattern: '^sha256:[0-9a-f]{64}$'
+    description: Digest of docker.io/sbx/claude:2.1.358, the image a sandbox is made of and whose interpreter the libraries are for; set again when sbx moves to another
+    buildArg: IMAGE_DIGEST
+
+provides:
+  - torch
+  - gymnasium
+  - stable-baselines3
+  - sb3-contrib
+  - onnx
+  - onnxruntime
+  - onnxscript
+
+capabilities:
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config:
+      content: |
+        ## Python for machine learning
+
+        This sandbox has PyTorch (the CPU build), Gymnasium, Stable-Baselines3 with `sb3-contrib`, and ONNX (`onnx`, `onnxruntime`, `onnxscript`), ready to import in the image's own interpreter: `python3 -c "import torch"` downloads nothing. They are in `/opt/python-ml/site-packages`, and `/opt/python-ml/versions.txt` lists every package and its version.
+
+        There is no GPU: `torch.cuda.is_available()` is false, so write code that takes its device from a setting and defaults to the CPU.
+
+        A project's environment sees these libraries only when it is made with `--system-site-packages`. Leave them out of the project's dependencies: `uv` downloads again whatever `uv.lock` lists.
