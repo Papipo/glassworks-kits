@@ -54,13 +54,12 @@ kits_ask_for_no_more() {
   ' "$root"/*/*.yaml | grep .
 }
 
-# Comments aside, an environment file is these lines and its kits, its own among
-# them. A key such as lifecycle would run commands outside the sandbox. It is
-# plain text first: YAML ends a comment at a carriage return, where sed sees one
-# line.
+# Keeps off the main branch an environment file that declares more than its
+# sandbox and its kits; CI's runner makes each one's sandbox before this runs.
 sandboxes_are_only_their_kits() {
   for file in "$root"/test/*.sbxenv.yaml; do
     kit=$(basename "$file" .sbxenv.yaml)
+    [ ! -L "$file" ] || { echo "a link: $file"; return 1; }
     plain_text "$file" || return 1
     beside=$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file")
     {
@@ -147,6 +146,28 @@ skill_asks_for_no_more() {
   ' "$root/glassworks/skills/glassworks-agents/SKILL.md" | grep .
 }
 
+# sbx skips an optional entry that it can't provide, and makes the sandbox
+# without it.
+skill_is_required() {
+  ! sed '/^ *#/d' "$root/glassworks/glassworks.yaml" | grep optional
+}
+
+# The kits aren't all tried in one sandbox, where a skill of another's name would
+# show.
+skills_have_one_kit() {
+  ! for skill in "$root"/*/skills/*/; do basename "$skill"; done | sort | uniq -d | grep .
+}
+
+# Nor would an agent or the agents' skill that another kit replaces.
+only_glassworks_brings_agents() {
+  for kit in "$root"/*/; do
+    case "$(basename "$kit")" in glassworks | test) continue ;; esac
+    find "$kit" \( -name '*.dockerfile' -o -name '*.yaml' \) \
+      -exec grep -HF -e .claude/agents -e glassworks-agents {} +
+  done >"$tmp/named"
+  ! grep . "$tmp/named"
+}
+
 agents_load_what_they_share() {
   for agent in "$root"/glassworks/agents/*.md; do
     header "$agent" | grep -qxF 'skills: [glassworks-agents]' || { basename "$agent"; return 1; }
@@ -185,6 +206,8 @@ check "an environment file without its own kit is refused" refused sandboxes_are
   "sed -i 's|- source: ../node\$|- source: ../bun|' test/node.sbxenv.yaml"
 check "an environment file with a kit that is no folder is refused" refused sandboxes_are_only_their_kits \
   "echo '  - source: ../nothing' >>test/node.sbxenv.yaml"
+check "an environment file that is a link is refused" refused sandboxes_are_only_their_kits \
+  "mv test/node.sbxenv.yaml test/node.yaml && ln -s node.yaml test/node.sbxenv.yaml"
 check "an environment file whose script can't be executed is refused" refused sandboxes_are_only_their_kits \
   "chmod a-x test/node.sh"
 
@@ -192,6 +215,19 @@ check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
 check "every agent has its model, effort and tools" agents_are_as_listed
 check "every agent preloads the skill glassworks-agents" agents_load_what_they_share
+check "no sandbox is made without the agents' skill" skill_is_required
+check "an optional skill is refused" refused skill_is_required \
+  "sed -i '/agent-skill@1\$/a\\    optional: true' glassworks/glassworks.yaml"
+check "no two kits have a skill of the same name" skills_have_one_kit
+check "a kit with a skill of another's name is refused" refused skills_have_one_kit \
+  "mkdir -p node/skills && cp -R glassworks/skills/glassworks-agents node/skills/"
+check "no other kit brings the agents or their skill" only_glassworks_brings_agents
+check "a dockerfile of another kit replacing an agent is refused" refused only_glassworks_brings_agents \
+  "echo 'COPY scout.md /home/agent/.claude/agents/scout.md' >>node/node.dockerfile"
+check "a linked dockerfile of another kit replacing an agent is refused" refused only_glassworks_brings_agents \
+  "mv node/node.dockerfile node/made && echo 'COPY scout.md /home/agent/.claude/agents/scout.md' >>node/made && ln -s made node/node.dockerfile"
+check "a YAML of another kit naming the agents' skill is refused" refused only_glassworks_brings_agents \
+  "echo '# /opt/node/skills/glassworks-agents' >>node/node.yaml"
 check "an agent asking for a permission mode is refused" refused agents_ask_for_no_more \
   "sed -i '2a permissionMode: bypassPermissions' glassworks/agents/scout.md"
 check "a hidden agent is refused" refused agents_ask_for_no_more \
