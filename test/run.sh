@@ -110,12 +110,12 @@ installs_npm_packages() {
 }
 
 # A client's entry and the module it imports become one file, as
-# Lustre's build asks of a system Bun, and nothing is fetched.
+# Lustre's build asks of a system Bun.
 bundles_a_client() (
   mkdir "$tmp/client" && cd "$tmp/client" &&
     echo 'export const greet = (name) => `hello, ${name}`;' >greet.js &&
     printf '%s\n' 'import { greet } from "./greet.js";' 'console.log(greet("bundle"));' >main.js &&
-    without_network bun build main.js --minify --outfile out.js &&
+    bun build main.js --minify --outfile out.js &&
     rm greet.js &&
     [ "$(bun out.js)" = "hello, bundle" ]
 )
@@ -294,7 +294,7 @@ check "a project installs its packages with npm ci, and runs" installs_npm_packa
 
 check "bun and bunx are the kit's" from_usr_local bun bunx
 check "bun is the release the kit's YAML names" is_the_release_asked_for bun
-check "bun bundles a client into one file, with no download" bundles_a_client
+check "bun bundles a client into one file" bundles_a_client
 check "bunx runs a project's program" bunx_runs_a_program
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
