@@ -75,6 +75,43 @@ sqruff_lints_and_formats() (
     without_network sqruff lint bad.sql
 )
 
+# sql_check NAME: runs that check or action as the sql kit's checks.yaml has it,
+# in the current folder and with no network.
+sql_check() {
+  command=$(awk -v name="  - name: $1" '
+    /^  - name: / { on = $0 == name; script = 0 }
+    on && script && sub(/^        /, "") { print }
+    on && /^      - \|$/ { script = 1 }
+  ' "$root/sql/checks.yaml") && [ -n "$command" ] || { echo "no script of $1"; return 1; }
+  without_network sh -c "$command"
+}
+
+# sql_project: a new git repository, as the current folder, that ignores build/,
+# where a dependency's SQL is.
+sql_project() {
+  cd "$(mktemp -d "$tmp/sql.XXXXXX")" &&
+    git init -q &&
+    echo build/ >.gitignore &&
+    mkdir build &&
+    echo 'SELECT title from  books;' >build/dependency.sql
+}
+
+names_its_dialect() { printf '%s\n' '[sqruff]' 'dialect = sqlite' >.sqruff; }
+
+# The project's own SQL is what git tracks and what is new and not ignored.
+sql_checks_take_the_projects_own() (
+  sql_project && names_its_dialect &&
+    mkdir queries &&
+    echo 'SELECT title from  books;' | tee tracked.sql >'queries/new one.sql' &&
+    git add tracked.sql &&
+    ! sql_check lint &&
+    sql_check format &&
+    [ "$(cat tracked.sql)" = 'SELECT title FROM books;' ] &&
+    [ "$(cat 'queries/new one.sql')" = 'SELECT title FROM books;' ] &&
+    [ "$(cat build/dependency.sql)" = 'SELECT title from  books;' ] &&
+    sql_check lint
+)
+
 # readme_gives_the_size KIT: the kit's README gives the size its image says it
 # adds. The figure is amd64's: on another architecture there is nothing to
 # compare.
@@ -404,6 +441,7 @@ check "sqlite3 runs" sqlite3 --version
 check "sqruff is the kit's" come_from /usr/local/bin sqruff
 check "sqruff is the release the kit's YAML names" is_the_release_asked_for sqruff sql sqruffVersion
 check "sqruff lints and formats SQLite's SQL, with no network" sqruff_lints_and_formats
+check "the sql kit's checks take the project's own SQL, and no dependency's" sql_checks_take_the_projects_own
 fresh_project catalogue
 check "parrot generates a module from a .sql file and a SQLite database, with no download" generates_queries
 check "the c and sql kits take the same Ubuntu" kits_agree_on_ubuntu
