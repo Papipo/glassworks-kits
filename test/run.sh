@@ -255,10 +255,10 @@ libraries_are_held_to_hashes() {
 }
 
 # The python-ml kit's requirements.txt is what its uv.lock exports, but for the
-# two lines at its top that name the command.
+# comments in the two lines at its top, which name the command.
 requirements_are_the_locks() {
   (cd "$root/python-ml" && without_network uv export --frozen --no-emit-project --format requirements.txt --no-header) >"$tmp/exported" &&
-    sed 1,2d "$root/python-ml/requirements.txt" | diff "$tmp/exported" -
+    sed '1,2{/^#/d;}' "$root/python-ml/requirements.txt" | diff "$tmp/exported" -
 }
 
 # The project's own environment, made as the python kit's context says, takes
