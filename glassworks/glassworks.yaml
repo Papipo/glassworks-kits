@@ -8,13 +8,12 @@ kind: mixin
 version: "0.1.0"
 
 capabilities:
+  # Neither entry is optional: the skill keeps the agents off GitHub, so no sandbox is made without it.
   # The destination the agent-skill@1 entries need.
   - type: com.docker.sandbox/agent-skills@1
-    optional: true
     config:
       path: /home/agent/.claude/skills
 
   - type: com.docker.sandbox/agent-skill@1
-    optional: true
     config:
       path: /opt/glassworks/skills/glassworks-agents
