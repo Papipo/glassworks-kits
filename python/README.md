@@ -11,4 +11,4 @@ The network policy allows two hosts:
 
 ## checks.yaml
 
-What a Python project's checks are: data that nothing reads yet, and that no sandbox gets.
+What a Python project's checks are: data that nothing reads yet, and that no sandbox gets. A project is a folder with a `uv.lock`. The action `install` makes its `.venv` from that, on the image's interpreter and with the libraries a kit put beside it. `test`, `lint` and `format` need it, and run the project's own `pytest` and `ruff` from there.
