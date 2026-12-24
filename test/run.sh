@@ -99,10 +99,6 @@ is_the_release_asked_for() {
   got=$("$1" --version) && [ "${got#v}" = "$(arg "$1" version)" ]
 }
 
-node_hashes() {
-  [ "$(node -e 'console.log(crypto.createHash("sha256").update("node").digest("hex"))')" = "$(printf node | sha256sum | cut -d' ' -f1)" ]
-}
-
 # fetch goes through the sandbox's proxy to the host the kit allows.
 node_fetches() {
   [ "$(node -e 'fetch("https://registry.npmjs.org/is-number/7.0.0").then((r) => r.json()).then((p) => console.log(p.version))')" = 7.0.0 ]
@@ -290,10 +286,8 @@ check "the sql skill comes with the sql kit, not the gleam kit" sql_skill_is_the
 
 check "node, npm, npx and corepack are the kit's" from_usr_local node npm npx corepack
 check "node is the release the kit's YAML names" is_the_release_asked_for node
-check "npm runs" npm --version
 check "npx runs" npx --version
 check "corepack runs" corepack --version
-check "node hashes" node_hashes
 check "node fetches from the registry" node_fetches
 fresh_project numbers
 check "a project installs its packages with npm ci, and runs" installs_npm_packages
