@@ -11,7 +11,7 @@ The full Chromium isn't here, so two things don't work: a headed run of Chromium
 - The system libraries the browsers need and the image lacks. `/opt/playwright/packages.txt` lists their packages, with their versions. dpkg in the sandbox knows nothing of them.
 - What Playwright's installer brings beyond those: ffmpeg, Xvfb and fonts. GTK, which WebKit needs, asks for D-Bus and systemd packages, and those the image lacks come too: they are in `packages.txt` with the rest.
 
-Setuid and setgid bits and file capabilities are taken off what the kit ships, so a program that needs one, such as D-Bus's launch helper, doesn't work as installed.
+Setuid and setgid bits and file capabilities are taken off what the kit ships, so a program that needs one, such as D-Bus's launch helper, doesn't work as installed. Every file it ships under `/usr` and `/etc` is root's, and its group can't write it: the users and groups that Debian's packages make aren't in the sandbox.
 
 Playwright for Node.js needs the `node` kit beside this one. The kit doesn't require it, because Playwright for Python drives the same browsers.
 
