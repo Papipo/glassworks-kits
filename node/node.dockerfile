@@ -9,9 +9,8 @@ ARG NODE_VERSION
 RUN set -eu; \
     got="$(node --version)"; \
     if [ "$got" != "v$NODE_VERSION" ]; then echo "Node mismatch: image has $got, asked for v$NODE_VERSION" >&2; exit 1; fi; \
-    mkdir -p /out/usr/local/bin /out/usr/local/lib /out/usr/local/include; \
+    mkdir -p /out/usr/local/bin /out/usr/local/lib; \
     cp -a /usr/local/lib/node_modules /out/usr/local/lib/node_modules; \
-    cp -a /usr/local/include/node /out/usr/local/include/node; \
     cd /usr/local/bin; \
     cp -a node npm npx corepack /out/usr/local/bin/
 
