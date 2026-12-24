@@ -80,6 +80,9 @@ RUN set -eu; \
     echo "$PLAYWRIGHT_VERSION" > /out/opt/ms-playwright/playwright-version.txt; \
     mkdir /out/opt/playwright; \
     comm -13 /tmp/image /tmp/after > /out/opt/playwright/packages.txt; \
+    # For CI's log: what comes beyond the browsers' own libraries.
+    cat /out/opt/playwright/packages.txt; \
+    sed -n '\|^/etc/|p' /tmp/added; \
     # Where Playwright looks for its browsers. The folders above the link get the
     # owner and mode they have in the sandbox.
     mkdir -p /out/home/agent/.cache; \
