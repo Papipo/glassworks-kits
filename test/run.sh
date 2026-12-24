@@ -86,11 +86,13 @@ arg() {
   awk -v name="  $2:" '$0 == name { on = 1 } on && /^    default:/ { gsub(/"/, ""); print $2; exit }' "$root/$1/$1.yaml"
 }
 
-# from_usr_local PROGRAM...: the PATH gives each program from /usr/local/bin,
-# where a kit puts it, not one the sandbox had.
-from_usr_local() {
+# come_from FOLDER PROGRAM...: the PATH gives each program from that folder:
+# /usr/local/bin has the kits', and /usr/bin the image's.
+come_from() {
+  folder=$1
+  shift
   for program; do
-    [ "$(command -v "$program")" = "/usr/local/bin/$program" ] || { echo "$program: $(command -v "$program")"; return 1; }
+    [ "$(command -v "$program")" = "$folder/$program" ] || { echo "$program: $(command -v "$program")"; return 1; }
   done
 }
 
@@ -151,10 +153,8 @@ bunx_runs_a_program() (
 )
 
 python_is_the_images() {
-  for program in python python3 uv uvx; do
-    [ "$(command -v "$program")" = "/usr/bin/$program" ] || { echo "$program: $(command -v "$program")"; return 1; }
-  done
-  [ "$(python3 -c 'import sys; print(sys.prefix)')" = /usr ]
+  come_from /usr/bin python python3 uv uvx &&
+    [ "$(python3 -c 'import sys; print(sys.prefix)')" = /usr ]
 }
 
 # As the python kit's context says, on the image's interpreter and no other.
@@ -384,7 +384,7 @@ check "parrot generates a module from a .sql file and a SQLite database, with no
 check "the c and sql kits take the same Ubuntu" kits_agree_on_ubuntu
 check "the sql skill comes with the sql kit, not the gleam kit" sql_skill_is_the_sql_kits
 
-check "node, npm, npx and corepack are the kit's" from_usr_local node npm npx corepack
+check "node, npm, npx and corepack are the kit's" come_from /usr/local/bin node npm npx corepack
 check "node is the release the kit's YAML names" is_the_release_asked_for node
 check "npx --no runs a project's program, and installs none" npx_runs_only_the_projects
 check "corepack runs" corepack --version
@@ -392,7 +392,7 @@ check "node fetches from the registry" node_fetches
 fresh_project numbers
 check "a project installs its packages with npm ci, and runs" installs_npm_packages
 
-check "bun and bunx are the kit's" from_usr_local bun bunx
+check "bun and bunx are the kit's" come_from /usr/local/bin bun bunx
 check "bun is the release the kit's YAML names" is_the_release_asked_for bun
 check "bun bundles a client into one file" bundles_a_client
 check "bunx runs a project's program" bunx_runs_a_program
