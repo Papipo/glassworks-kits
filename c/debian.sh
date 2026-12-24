@@ -5,8 +5,10 @@
 #   SNAPSHOT=TIME sh debian.sh prepare
 #   apt-get update, and the install
 #   SNAPSHOT=TIME sh debian.sh collect KIT, which leaves what to ship in /out
-# test/glassworks.sh makes the other calls: provides, installed, unchanged,
-# shipped and safe.
+# A kit that has to change what it ships before it is checked calls copy KIT in
+# place of collect KIT, and safe /out itself once it has.
+# test/glassworks.sh makes the other calls: provides, installed, unchanged and
+# shipped.
 set -eu
 export LC_ALL=C
 
@@ -93,7 +95,7 @@ prepare() {
   files >/tmp/had
 }
 
-collect() {
+copy() {
   for list in "debian_${SNAPSHOT}_dists_trixie" "debian-security_${SNAPSHOT}_dists_trixie-security"; do
     ls /var/lib/apt/lists | grep -q "^snapshot\.debian\.org_archive_${list}_main_.*_Packages" ||
       fail "apt didn't use the snapshot's list: $list"
@@ -109,11 +111,14 @@ collect() {
   comm -13 /tmp/image /tmp/after >"/out/opt/$1/packages.txt"
   chmod 755 /out/opt "/out/opt/$1"
   chmod 644 "/out/opt/$1/packages.txt"
+}
 
+collect() {
+  copy "$1"
   safe /out
 }
 
 case "$1" in
-  prepare | provides | installed | unchanged | shipped | safe | collect) "$@" ;;
+  prepare | provides | installed | unchanged | shipped | safe | copy | collect) "$@" ;;
   *) fail "debian.sh: no such call: $1" ;;
 esac
