@@ -21,18 +21,16 @@ RUN set -eu; \
 # from. It is Debian 13, as the sandbox's image is: the installer picks the same
 # builds.
 FROM installer AS browsers
-RUN PLAYWRIGHT_BROWSERS_PATH=/ms-playwright ./node_modules/.bin/playwright install --only-shell chromium webkit
+RUN set -eu; \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright ./node_modules/.bin/playwright install --only-shell chromium webkit; \
+    # The modes they are shipped with, set here because their folder goes from
+    # this stage straight into the last one. The build stage checks them.
+    chmod -R a+rX,go-w /ms-playwright; \
+    find /ms-playwright -perm /6000 -exec chmod ug-s {} +
 
 # The sandbox's own image, so that apt works out which libraries it lacks.
 FROM docker.io/sbx/claude@${IMAGE_DIGEST} AS build
 USER root
-
-# Root's, whatever owners an archive left there.
-COPY --chown=0:0 --from=browsers /ms-playwright /out/opt/ms-playwright
-# To run Playwright's installer. In /tmp, so that none of it is shipped, and from
-# the stage before the browsers'.
-COPY --from=installer /usr/local /tmp/node
-COPY --from=installer /installer/node_modules /tmp/node_modules
 
 # Where Playwright looks for its browsers. The folders above the link keep the
 # owner and mode they have in the image, read before the installer runs as root;
@@ -74,7 +72,13 @@ EOF
 ARG SNAPSHOT
 ARG PLAYWRIGHT_VERSION
 
-RUN set -eu; \
+# Mounted, not copied, because the builder's disk is small. Node.js and
+# Playwright's installer come from the stage before the browsers'. The browsers
+# are here only to be counted and checked: a bind mount is read-only.
+RUN --mount=type=bind,from=installer,source=/usr/local,target=/tmp/node \
+    --mount=type=bind,from=installer,source=/installer/node_modules,target=/tmp/node_modules \
+    --mount=type=bind,from=browsers,source=/ms-playwright,target=/tmp/ms-playwright \
+    set -eu; \
     export DEBIAN_FRONTEND=noninteractive LC_ALL=C PATH="/tmp/node/bin:$PATH"; \
     # The snapshot is the only source, checked against Debian's keys: the main
     # archive, and the one that security fixes come out in first. A snapshot's
@@ -99,6 +103,8 @@ RUN set -eu; \
     for list in "debian_${SNAPSHOT}_dists_trixie" "debian-security_${SNAPSHOT}_dists_trixie-security"; do \
       ls /var/lib/apt/lists | grep -q "^snapshot\.debian\.org_archive_${list}_main_.*_Packages"; \
     done; \
+    # The archives of the packages, now installed.
+    apt-get clean; \
     dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/after; \
     # One that changed means that what is copied out was built for another
     # version of it than the sandbox has.
@@ -111,32 +117,42 @@ RUN set -eu; \
       # What installing leaves behind: this build's id, a lock and the backups of
       # the user and group files.
       | grep -v -E '^/etc/(machine-id|\.pwd\.lock|(passwd|shadow|group|gshadow|subuid|subgid)-)$' > /tmp/added; \
-    xargs -d '\n' cp -a --parents -t /out < /tmp/added; \
+    # Hard links, not copies, for the disk's sake. So the bits and capabilities
+    # taken off in /out below are taken off the installed files too, which aren't
+    # shipped.
+    xargs -d '\n' cp -al --parents -t /out < /tmp/added; \
     # The loader's cache, in place of the image's. Every library loads without
     # it, but Playwright looks for WebKit's in it and refuses to launch.
     ldconfig; \
     cp -a --parents -t /out /etc/ld.so.cache; \
     # Not in the browsers' folder, where an archive could have left a link of
     # that name.
-    mkdir /out/opt/playwright; \
+    mkdir -p /out/opt/playwright; \
     echo "$PLAYWRIGHT_VERSION" > /out/opt/playwright/playwright-version.txt; \
     comm -13 /tmp/image /tmp/after > /out/opt/playwright/packages.txt; \
     # For CI's log: what comes beyond the browsers' own libraries.
     cat /out/opt/playwright/packages.txt; \
     sed -n '\|^/etc/|p' /tmp/added; \
-    du -sm /out | cut -f1 > /out/opt/playwright/megabytes; \
+    # Of the browsers and /out together: the last line is the total.
+    du -cms /tmp/ms-playwright /out | tail -n 1 | cut -f1 > /out/opt/playwright/megabytes; \
     chmod -R a+rX,go-w /out/opt; \
     # Such as D-Bus's launch helper, which GTK's packages bring.
     find /out -perm /6000 -exec chmod ug-s {} +; \
-    if find /out -perm /6000 | grep .; then echo "a file of the kit is setuid or setgid" >&2; exit 1; fi; \
+    # The browsers are checked with the rest, but nothing is taken off them here.
+    if find /out /tmp/ms-playwright -perm /6000 | grep .; then echo "a file of the kit is setuid or setgid" >&2; exit 1; fi; \
     # Installing also gives a program some of root's powers, as GStreamer does. A
     # second name of the same file has none left to take off: the check after the
     # loop decides.
     getcap -r /out > /tmp/capabilities; \
     sed 's/ cap_[^/]*$//' /tmp/capabilities | while IFS= read -r file; do setcap -r "$file" || :; done; \
-    getcap -r /out > /tmp/capabilities; \
+    getcap -r /out /tmp/ms-playwright > /tmp/capabilities; \
     if grep . /tmp/capabilities; then echo "a file of the kit has capabilities" >&2; exit 1; fi; \
-    if find /out \( -type f -o -type d \) -perm /002 | grep .; then echo "others can write a file or folder of the kit" >&2; exit 1; fi
+    if find /out /tmp/ms-playwright \( -type f -o -type d \) -perm /002 | grep .; then echo "others can write a file or folder of the kit" >&2; exit 1; fi; \
+    # For CI's log: the builder's disk is small, and every kit is built on it.
+    df -m /
 
 FROM scratch
+# First, because it brings /opt with its owner and mode.
 COPY --from=build /out/ /
+# Root's, whatever owners an archive left there.
+COPY --chown=0:0 --from=browsers /ms-playwright /opt/ms-playwright
