@@ -6,5 +6,5 @@ checks:
     at: landing
     in: "{projects}"
     needs: [node.install]
-    command: [env, PLAYWRIGHT_JSON_OUTPUT_FILE=test-results/report.json, npx, --no, playwright, test, "--reporter=list,json", --output, test-results]
+    command: [env, PLAYWRIGHT_JSON_OUTPUT_FILE=test-results/report.json, npx, --no, --, playwright, test, "--reporter=list,json", --output, test-results]
     reports: ["test-results/report.json", "test-results/**/error-context.md", "test-results/**/*.png", "test-results/**/trace.zip"]
