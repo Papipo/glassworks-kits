@@ -139,6 +139,12 @@ RUN --mount=type=bind,from=installer,source=/usr/local,target=/tmp/node \
     # Of the browsers and /out together: the last line is the total.
     du -cms /tmp/ms-playwright /out | tail -n 1 | cut -f1 > /out/opt/playwright/megabytes; \
     chmod -R a+rX,go-w /out/opt; \
+    # The sandbox lacks the users and groups that apt made here, so their numbers
+    # may be someone else's there. Folders keep the image's owner and mode.
+    # Listed first, for CI's log.
+    find /out/usr /out/etc ! -type d \( ! -uid 0 -o ! -gid 0 \) -ls; \
+    find /out/usr /out/etc ! -type d -exec chown -h 0:0 {} +; \
+    find /out/usr /out/etc ! -type d ! -type l -exec chmod g-w {} +; \
     # Such as D-Bus's launch helper, which GTK's packages bring.
     find /out -perm /6000 -exec chmod ug-s {} +; \
     # The browsers are checked with the rest, but nothing is taken off them here.
@@ -151,7 +157,7 @@ RUN --mount=type=bind,from=installer,source=/usr/local,target=/tmp/node \
     getcap -r /out /tmp/ms-playwright > /tmp/capabilities; \
     if grep . /tmp/capabilities; then echo "a file of the kit has capabilities" >&2; exit 1; fi; \
     if find /out /tmp/ms-playwright \( -type f -o -type d \) -perm /002 | grep .; then echo "others can write a file or folder of the kit" >&2; exit 1; fi; \
-    # For CI's log: the builder's disk is small, and every kit is built on it.
+    # For CI's log: the builder's disk is small.
     df -m /
 
 FROM scratch

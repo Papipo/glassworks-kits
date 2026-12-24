@@ -12,12 +12,12 @@ args:
   version:
     default: "24.22.1"
     pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
-    description: Node.js release; must match the release inside digest's image
+    description: Node.js release; must match the release inside digest's image; the playwright kit's nodeVersion too, set together
     buildArg: NODE_VERSION
   digest:
     default: "sha256:89c5244bc22a9bc3287d89ebc7e49b9cb5bb84cd40e6175ac3421d5a9f68b95a"
     pattern: '^sha256:[0-9a-f]{64}$'
-    description: Digest of the node:<version>-trixie-slim image; set together with version
+    description: Digest of the node:<version>-trixie-slim image; set together with version, and with the playwright kit's nodeDigest
     buildArg: NODE_DIGEST
 
 provides:

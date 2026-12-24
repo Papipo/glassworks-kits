@@ -50,17 +50,6 @@ sqruff_loads_no_python() {
   [ "$status" -eq 0 ] && ! printf '%s\n' "$templaters" | grep -qiE 'python|jinja|dbt'
 }
 
-# sql_check NAME: runs that check or action as the sql kit's checks.yaml has it,
-# in the current folder and with no network.
-sql_check() {
-  command=$(awk -v name="  - name: $1" '
-    /^  - name: / { on = $0 == name; script = 0 }
-    on && script && sub(/^        /, "") { print }
-    on && /^      - \|$/ { script = 1 }
-  ' "$root/sql/checks.yaml") && [ -n "$command" ] || { echo "no script of $1"; return 1; }
-  without_network sh -c "$command"
-}
-
 # sql_project: a new git repository, as the current folder, that ignores build/,
 # where a dependency's SQL is.
 sql_project() {
@@ -79,12 +68,12 @@ sql_checks_take_the_projects_own() (
     mkdir queries &&
     echo 'SELECT title from  books;' | tee tracked.sql >'queries/new one.sql' &&
     git add tracked.sql &&
-    ! sql_check lint &&
-    sql_check format &&
+    ! run_check sql lint &&
+    run_check sql format &&
     [ "$(cat tracked.sql)" = 'SELECT title FROM books;' ] &&
     [ "$(cat 'queries/new one.sql')" = 'SELECT title FROM books;' ] &&
     [ "$(cat build/dependency.sql)" = 'SELECT title from  books;' ] &&
-    sql_check lint
+    run_check sql lint
 )
 
 # sqruff can't guess the dialect: the checks ask for the file that names it.
@@ -92,7 +81,7 @@ sql_checks_ask_for_a_dialect() (
   sql_project &&
     echo 'SELECT title from  books;' >bad.sql || return 1
   for name in lint format; do
-    ! sql_check "$name" >said 2>&1 || return 1
+    ! run_check sql "$name" >said 2>&1 || return 1
     cat said
     grep -F .sqruff said | grep -q dialect || return 1
   done
@@ -101,7 +90,7 @@ sql_checks_ask_for_a_dialect() (
 
 # A dependency's SQL is there, and no .sqruff.
 sql_checks_pass_without_sql() (
-  sql_project && sql_check lint && sql_check format
+  sql_project && run_check sql lint && run_check sql format
 )
 
 # A file that git tracks and that is gone from the folder is no file to check.
@@ -110,13 +99,13 @@ sql_checks_pass_over_a_file_gone() (
     echo 'SELECT title from  books;' >gone.sql &&
     git add gone.sql &&
     rm gone.sql &&
-    sql_check lint && sql_check format &&
+    run_check sql lint && run_check sql format &&
     names_its_dialect &&
     echo 'SELECT title from  books;' >bad.sql &&
-    sql_check format &&
+    run_check sql format &&
     [ "$(cat bad.sql)" = 'SELECT title FROM books;' ] &&
     [ ! -e gone.sql ] &&
-    sql_check lint
+    run_check sql lint
 )
 
 # A link's target may be outside the project, or a dependency's: neither is the
@@ -125,7 +114,7 @@ sql_checks_pass_over_links() (
   sql_project && names_its_dialect &&
     ln -s build/dependency.sql link.sql &&
     git add link.sql &&
-    sql_check lint && sql_check format &&
+    run_check sql lint && run_check sql format &&
     [ -L link.sql ] &&
     [ "$(cat build/dependency.sql)" = 'SELECT title from  books;' ]
 )
@@ -134,7 +123,7 @@ sql_checks_pass_over_links() (
 sql_lint_fails_what_is_no_sql() (
   sql_project && names_its_dialect &&
     echo 'This is no SQL.' >prose.sql &&
-    ! sql_check lint
+    ! run_check sql lint
 )
 
 # With no git to say which files are the project's, nothing is checked: that is
@@ -142,7 +131,7 @@ sql_lint_fails_what_is_no_sql() (
 sql_checks_fail_outside_git() (
   sql_project && names_its_dialect &&
     rm -rf .git &&
-    ! sql_check lint && ! sql_check format
+    ! run_check sql lint && ! run_check sql format
 )
 
 # Git finds the repository, and can't read which files it tracks.
@@ -150,7 +139,7 @@ sql_checks_fail_with_a_corrupt_index() (
   sql_project && names_its_dialect &&
     echo broken >.git/index &&
     git rev-parse --git-dir &&
-    ! sql_check lint && ! sql_check format
+    ! run_check sql lint && ! run_check sql format
 )
 
 sql_skill_is_the_sql_kits() {

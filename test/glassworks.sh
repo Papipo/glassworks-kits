@@ -94,6 +94,20 @@ kits_share_debian_sh() {
   for copy; do cmp "$1" "$copy" || return 1; done
 }
 
+# What find can't look into, agent_cannot_write hasn't checked.
+folder_the_agent_cannot_read_is_no_pass() {
+  closed=$tmp/closed
+  mkdir -p "$closed/inner" && chmod 555 "$closed" "$closed/inner" || return 1
+  agent_cannot_write "$closed"
+  readable=$?
+  chmod 000 "$closed/inner"
+  agent_cannot_write "$closed"
+  unreadable=$?
+  # Or the folder can't be removed.
+  chmod -R u+rwx "$closed"
+  [ "$readable" -eq 0 ] && [ "$unreadable" -ne 0 ]
+}
+
 # A kit allows hosts by name, and asks sbx for these four kinds of thing. This
 # catches a slip: a pull request can change this script too, so a kit's YAML is
 # still read in review.
@@ -245,6 +259,7 @@ check "every kit's debian.sh is the same" kits_share_debian_sh
 check "a kit whose debian.sh differs by a byte is refused" refused kits_share_debian_sh \
   "sed '1s/\$/ /' sql/debian.sh >node/debian.sh"
 check "the playwright kit is built on the node kit's Node.js" kits_agree node playwright version=nodeVersion digest=nodeDigest
+check "a folder that the agent can't read doesn't pass as one it can't write in" folder_the_agent_cannot_read_is_no_pass
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
 check "a kit allowing hosts by a wildcard is refused" refused kits_ask_for_no_more \
   "sed -i 's/- registry\.npmjs\.org\$/- \"*.npmjs.org\"/' node/node.yaml"

@@ -74,14 +74,12 @@ agent_cannot_write() {
   for path; do
     [ -e "$path" ] || { echo "no $path"; return 1; }
   done
-  ! find "$@" -writable | grep .
+  writable=$(find "$@" -writable) && [ -z "$writable" ] || { echo "$writable"; return 1; }
 }
 
-# packages_are_debians KIT PACKAGE...: the kit's list of packages has these, and
-# the image's dpkg has none of the list installed: the kit brings only what the
-# image lacks. Its status is asked for, because dpkg-query also succeeds for a
-# package that dpkg has an entry for and that isn't installed. All of them are
-# Debian's own: a package rebuilt for the hardened image has dhi in its version.
+# packages_are_debians KIT PACKAGE...: the kit's list has these, and none that the
+# image has installed. The status is asked for because dpkg-query also succeeds
+# for a removed package; dhi in a version marks the hardened image's rebuild.
 packages_are_debians() {
   list=/opt/$1/packages.txt
   shift
@@ -107,6 +105,17 @@ project_with_a_program() {
     echo '{ "name": "program-test", "private": true }' >package.json &&
     printf '%s\n' '#!/bin/sh' 'echo "run by the project"' >node_modules/.bin/kit-greeting &&
     chmod +x node_modules/.bin/kit-greeting
+}
+
+# run_check KIT NAME: runs the script that the kit's checks.yaml has for that check
+# or action, in the current folder and with no network.
+run_check() {
+  command=$(awk -v name="  - name: $2" '
+    /^  - name: / { on = $0 == name; script = 0 }
+    on && script && sub(/^        /, "") { print }
+    on && /^      - \|$/ { script = 1 }
+  ' "$root/$1/checks.yaml") && [ -n "$command" ] || { echo "no script of $2"; return 1; }
+  without_network sh -c "$command"
 }
 
 # python_runs NAME: runs the command that the python kit's checks.yaml has for
