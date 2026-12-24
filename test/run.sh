@@ -62,12 +62,13 @@ generates_queries() {
     [ "$(without_network gleam run)" = "Dune has 412 pages and is in print" ]
 }
 
-# The c kit's README gives the size the kit's image says it adds. The figure
-# is amd64's: on another architecture there is nothing to compare.
+# readme_gives_the_size KIT: the kit's README gives the size its image says it
+# adds. The figure is amd64's: on another architecture there is nothing to
+# compare.
 readme_gives_the_size() {
-  size=$(cat /opt/c/megabytes) || return 1
-  echo "the c kit adds $size MB"
-  [ "$(uname -m)" != x86_64 ] || grep -q "^It adds $size MB to the image on amd64\.$" "$root/c/README.md"
+  size=$(cat "/opt/$1/megabytes") || return 1
+  echo "the $1 kit adds $size MB"
+  [ "$(uname -m)" != x86_64 ] || grep -q "^It adds $size MB to the image on amd64\.$" "$root/$1/README.md"
 }
 
 # The c and sql kits take Ubuntu's packages for one sandbox: from the same
@@ -156,6 +157,33 @@ interpreter_takes_nothing() {
     ! python3 -c 'import pytest' &&
     ! uv pip install --python /usr/bin/python3 pytest==9.0.2 2>"$tmp/refusal" &&
     grep 'Permission denied' "$tmp/refusal"
+}
+
+imports_the_libraries() {
+  without_network python3 -c '
+import gymnasium, onnx, onnxruntime, onnxscript, sb3_contrib, stable_baselines3, torch
+for library in gymnasium, onnx, onnxruntime, onnxscript, sb3_contrib, stable_baselines3, torch:
+    assert library.__file__.startswith("/opt/python-ml/site-packages/"), library.__file__
+assert not torch.cuda.is_available()
+'
+}
+
+libraries_are_the_releases_asked_for() {
+  for library in "torch==$(arg python-ml torchVersion)+cpu" \
+    "gymnasium==$(arg python-ml gymnasiumVersion)" \
+    "sb3-contrib==$(arg python-ml sb3ContribVersion)" \
+    "onnx==$(arg python-ml onnxVersion)" \
+    "onnxruntime==$(arg python-ml onnxruntimeVersion)" \
+    "onnxscript==$(arg python-ml onnxscriptVersion)"; do
+    grep -qxF "$library" /opt/python-ml/versions.txt || { echo "not $library"; cat /opt/python-ml/versions.txt; return 1; }
+  done
+}
+
+# The project's own environment, made as the python kit's context says, takes
+# torch from the kit.
+project_sees_the_libraries() {
+  uv venv --system-site-packages --python /usr/bin/python3 &&
+    [ "$(without_network uv run --frozen --no-dev python -c 'import sys, torch; print(sys.prefix, torch.__file__)')" = "$PWD/.venv /opt/python-ml/site-packages/torch/__init__.py" ]
 }
 
 sql_skill_is_the_sql_kits() {
@@ -287,7 +315,7 @@ fresh_project project
 check "gleam test passes" gleam test
 check "rebar3 runs" rebar3 --version
 check "cc compiles a C program, which runs" compiles_c
-check "the c kit's README gives the size it adds" readme_gives_the_size
+check "the c kit's README gives the size it adds" readme_gives_the_size c
 check "gleam-cover, tests pass" covers 0
 
 fresh_project project
@@ -334,6 +362,12 @@ check "a Python project's environment is made from its uv.lock, and its tests pa
 check "ruff checks a Python project" uv run --frozen ruff check
 check "ruff formats a Python project" uv run --frozen ruff format --check
 check "the image's interpreter takes no package" interpreter_takes_nothing
+
+check "the machine learning libraries import in the image's interpreter, with no network" imports_the_libraries
+check "they are the releases the kit's YAML names" libraries_are_the_releases_asked_for
+fresh_project greeting
+check "a Python project's environment imports torch, with no download" project_sees_the_libraries
+check "the python-ml kit's README gives the size it adds" readme_gives_the_size python-ml
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
