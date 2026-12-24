@@ -144,6 +144,17 @@ sql_checks_pass_over_a_file_gone() (
     sql_check lint
 )
 
+# A link's target may be outside the project, or a dependency's: neither is the
+# project's own SQL.
+sql_checks_pass_over_links() (
+  sql_project && names_its_dialect &&
+    ln -s build/dependency.sql link.sql &&
+    git add link.sql &&
+    sql_check lint && sql_check format &&
+    [ -L link.sql ] &&
+    [ "$(cat build/dependency.sql)" = 'SELECT title from  books;' ]
+)
+
 # With no git to say which files are the project's, nothing is checked: that is
 # no pass.
 sql_checks_fail_outside_git() (
@@ -493,6 +504,7 @@ check "the sql kit's checks take the project's own SQL, and no dependency's" sql
 check "the sql kit's checks fail in a project with SQL and no .sqruff" sql_checks_ask_for_a_dialect
 check "the sql kit's checks pass in a project with no SQL of its own" sql_checks_pass_without_sql
 check "the sql kit's checks pass over a file that git tracks and is gone" sql_checks_pass_over_a_file_gone
+check "the sql kit's checks pass over links, and leave their targets as they are" sql_checks_pass_over_links
 check "the sql kit's checks fail outside a git repository" sql_checks_fail_outside_git
 check "the sql kit's checks fail in a repository whose index is corrupt" sql_checks_fail_with_a_corrupt_index
 fresh_project catalogue
