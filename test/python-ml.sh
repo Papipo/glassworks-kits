@@ -19,9 +19,12 @@ libraries_are_the_versions_required() {
     LC_ALL=C sort /opt/python-ml/versions.txt | diff "$tmp/required" -
 }
 
+# Nor the folder of the .pth file: every python3 loads what is added there.
 agent_cannot_write_the_libraries() {
-  line="$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/python-ml.pth"
+  purelib=$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+  line="$purelib/python-ml.pth"
   [ -f "$line" ] && [ -d /opt/python-ml/site-packages ] || return 1
+  [ ! -w "$purelib" ] || { echo "$purelib"; return 1; }
   ! find /opt/python-ml "$line" -writable | grep .
 }
 
