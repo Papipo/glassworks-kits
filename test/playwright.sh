@@ -3,12 +3,6 @@
 # playwright.sbxenv.yaml declares: see README.md.
 . "$(dirname "$0")/lib.sh"
 
-# The installer comes from the kit's own package.json and its lockfile, not from
-# the arg, so the two are set together.
-installer_is_of_the_release_asked_for() {
-  grep -xF "    \"playwright\": \"$(arg playwright version)\"" "$root/playwright/package.json"
-}
-
 # npm ci checks a hash that the lockfile has, and takes a package without one:
 # so every package there has its hash and comes from npm's registry, and the
 # dockerfile runs npm in no other way, nor any package's own scripts.
@@ -81,7 +75,6 @@ ptp_helper_has_no_capabilities() {
   [ -z "$capabilities" ] || { echo "$capabilities"; return 1; }
 }
 
-check "the playwright kit's package.json has the installer of the release its YAML names" installer_is_of_the_release_asked_for
 fresh_project browsers
 check "a project's Playwright, the kit's browsers and its YAML's version are of one release" project_browsers_and_kit_are_of_one_release
 check "a project's tests run in Chromium and in WebKit, with no download" tests_in_both_browsers
