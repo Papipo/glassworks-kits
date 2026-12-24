@@ -62,6 +62,19 @@ generates_queries() {
     [ "$(without_network gleam run)" = "Dune has 412 pages and is in print" ]
 }
 
+# AUTOINCREMENT is SQLite's own: the dialect is the one .sqruff names.
+sqruff_lints_and_formats() (
+  mkdir "$tmp/sqruff" && cd "$tmp/sqruff" &&
+    printf '%s\n' '[sqruff]' 'dialect = sqlite' >.sqruff &&
+    printf '%s\n' 'CREATE TABLE books (' '    id INTEGER PRIMARY KEY AUTOINCREMENT,' '    title TEXT NOT NULL' ');' >good.sql &&
+    echo 'SELECT title from  books;' >bad.sql &&
+    without_network sqruff lint good.sql &&
+    ! without_network sqruff lint bad.sql &&
+    without_network sqruff fix bad.sql &&
+    [ "$(cat bad.sql)" = 'SELECT title FROM books;' ] &&
+    without_network sqruff lint bad.sql
+)
+
 # readme_gives_the_size KIT: the kit's README gives the size its image says it
 # adds. The figure is amd64's: on another architecture there is nothing to
 # compare.
@@ -96,10 +109,11 @@ come_from() {
   done
 }
 
-# is_the_release_asked_for PROGRAM: it says it is the version that the YAML of
-# the kit of its name gives. Node writes a v before its own.
+# is_the_release_asked_for PROGRAM [KIT ARG]: it says it is the version that the
+# kit's YAML gives: that of the kit of its name, in version, unless told
+# otherwise. Node writes a v before its own, and sqruff its name.
 is_the_release_asked_for() {
-  got=$("$1" --version) && [ "${got#v}" = "$(arg "$1" version)" ]
+  got=$("$1" --version) && got=${got##* } && [ "${got#v}" = "$(arg "${2:-$1}" "${3:-version}")" ]
 }
 
 # fetch goes through the sandbox's proxy to the host the kit allows.
@@ -387,6 +401,9 @@ check "a project that depends on sqlight builds and queries, fetching only its p
 
 check "sqlc runs" sqlc version
 check "sqlite3 runs" sqlite3 --version
+check "sqruff is the kit's" come_from /usr/local/bin sqruff
+check "sqruff is the release the kit's YAML names" is_the_release_asked_for sqruff sql sqruffVersion
+check "sqruff lints and formats SQLite's SQL, with no network" sqruff_lints_and_formats
 fresh_project catalogue
 check "parrot generates a module from a .sql file and a SQLite database, with no download" generates_queries
 check "the c and sql kits take the same Ubuntu" kits_agree_on_ubuntu
