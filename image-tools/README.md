@@ -9,6 +9,8 @@ ImageMagick 7, webp's tools and Ghostscript's ICC profiles, for taking screensho
 - Ghostscript's ICC profiles, in `/usr/share/color/icc/ghostscript`. Not Ghostscript: PDF, PS and EPS can't be read.
 - `/opt/image-tools/packages.txt`, the packages all of it comes from, with their versions. dpkg in the sandbox knows nothing of them.
 
+[`policy.xml`](policy.xml) is ImageMagick's policy, in place of the one Debian ships: an input given as a URL is refused, and an image takes at most 256 MP and 1 GiB of memory. ImageMagick keeps on disk what goes past those two, more slowly: it doesn't refuse the image.
+
 It opens no host.
 
 ## Where it comes from

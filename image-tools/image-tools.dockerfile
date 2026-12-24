@@ -9,6 +9,8 @@ USER root
 # Debian's archive as it was at this time: image-tools.yaml has the value.
 ARG SNAPSHOT
 
+COPY policy.xml /tmp/policy.xml
+
 RUN set -eu; \
     export DEBIAN_FRONTEND=noninteractive LC_ALL=C; \
     # The snapshot is the only source, checked against Debian's key. Its Release
@@ -28,6 +30,9 @@ RUN set -eu; \
     # One that changed means that what is copied out was built for another
     # version of it than the sandbox has.
     if comm -23 /tmp/image /tmp/after | grep .; then echo "the snapshot changes packages of the image" >&2; exit 1; fi; \
+    # Where Debian's ImageMagick reads its policy, in place of the package's.
+    [ -f /etc/ImageMagick-7/policy.xml ]; \
+    install -m 644 /tmp/policy.xml /etc/ImageMagick-7/policy.xml; \
     # Every file the image didn't have, not those dpkg -L lists: magick and the
     # IM6 names are alternatives, links that no package owns.
     find /usr /etc ! -type d | sort | comm -13 /tmp/had - \
