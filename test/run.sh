@@ -74,7 +74,8 @@ readme_gives_the_size() {
 # image and the same snapshot of the archive.
 kits_agree_on_ubuntu() {
   for arg in ubuntuDigest snapshot; do
-    [ "$(grep -A1 "^  $arg:" "$root/c/c.yaml")" = "$(grep -A1 "^  $arg:" "$root/sql/sql.yaml")" ] || return 1
+    # An arg that neither has would compare as equal.
+    c=$(grep -A1 "^  $arg:" "$root/c/c.yaml") && [ "$c" = "$(grep -A1 "^  $arg:" "$root/sql/sql.yaml")" ] || return 1
   done
 }
 
