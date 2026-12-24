@@ -72,14 +72,14 @@ readme_gives_the_size() {
 }
 
 # kits_agree KIT KIT ARG...: the two kits, made for one sandbox, have the same
-# default for each arg.
+# default for each arg. NAME=OTHER_NAME is one the second kit names differently.
 kits_agree() {
   one=$1 other=$2
   shift 2
   for arg; do
-    value=$(arg "$one" "$arg")
+    value=$(arg "$one" "${arg%%=*}")
     # An arg that neither has would compare as equal.
-    [ -n "$value" ] && [ "$value" = "$(arg "$other" "$arg")" ] || return 1
+    [ -n "$value" ] && [ "$value" = "$(arg "$other" "${arg#*=}")" ] || return 1
   done
 }
 
@@ -304,13 +304,6 @@ packages_are_debians() {
   cut -d' ' -f1 "$list" | while read -r package; do
     ! dpkg-query -W "$package" 2>/dev/null || return 1
   done
-}
-
-# The kit's args name Node.js's release and digest with a prefix: its own
-# version is Playwright's.
-playwright_is_built_on_the_node_kits_node() {
-  [ -n "$(arg node version)" ] && [ "$(arg node version)" = "$(arg playwright nodeVersion)" ] &&
-    [ -n "$(arg node digest)" ] && [ "$(arg node digest)" = "$(arg playwright nodeDigest)" ]
 }
 
 # The installer comes from the kit's own package.json and its lockfile, not from
@@ -554,7 +547,7 @@ check "a project's tests run in Chromium and in WebKit, with no download" tests_
 check "the playwright kit lists its packages, Debian's and none of the image's" packages_are_debians playwright libnss3 libgles2
 check "the playwright kit's README gives the size it adds" readme_gives_the_size playwright
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
-check "the playwright kit is built on the node kit's Node.js" playwright_is_built_on_the_node_kits_node
+check "the playwright kit is built on the node kit's Node.js" kits_agree node playwright version=nodeVersion digest=nodeDigest
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
