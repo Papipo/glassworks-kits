@@ -187,6 +187,8 @@ check "an environment file without its own kit is refused" refused sandboxes_are
   "sed -i 's|- source: ../node\$|- source: ../bun|' test/node.sbxenv.yaml"
 check "an environment file with a kit that is no folder is refused" refused sandboxes_are_only_their_kits \
   "echo '  - source: ../nothing' >>test/node.sbxenv.yaml"
+check "an environment file that is a link is refused" refused sandboxes_are_only_their_kits \
+  "mv test/node.sbxenv.yaml test/node.yaml && ln -s node.yaml test/node.sbxenv.yaml"
 check "an environment file whose script can't be executed is refused" refused sandboxes_are_only_their_kits \
   "chmod a-x test/node.sh"
 
