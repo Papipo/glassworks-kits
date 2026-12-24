@@ -5,15 +5,32 @@
 ARG IMAGE_DIGEST
 ARG NODE_VERSION
 ARG NODE_DIGEST
-FROM node:${NODE_VERSION}-trixie-slim@${NODE_DIGEST} AS node
+FROM node:${NODE_VERSION}-trixie-slim@${NODE_DIGEST} AS installer
+ARG PLAYWRIGHT_VERSION
+WORKDIR /installer
+COPY package.json package-lock.json ./
+RUN set -eu; \
+    # Only the files package-lock.json has the hashes of.
+    npm ci --ignore-scripts --no-fund --no-audit; \
+    got="$(node -p 'require("./node_modules/playwright/package.json").version')"; \
+    if [ "$got" != "$PLAYWRIGHT_VERSION" ]; then echo "Playwright mismatch: package-lock.json has $got, asked for $PLAYWRIGHT_VERSION" >&2; exit 1; fi
+
+# Nothing checks the browsers' archives, and unpacking one can write through a
+# link it brings. So they are unpacked in a stage that only their folder is taken
+# from. It is Debian 13, as the sandbox's image is: the installer picks the same
+# builds.
+FROM installer AS browsers
+RUN PLAYWRIGHT_BROWSERS_PATH=/ms-playwright ./node_modules/.bin/playwright install chromium webkit
 
 # The sandbox's own image, so that apt works out which libraries it lacks.
 FROM docker.io/sbx/claude@${IMAGE_DIGEST} AS build
 USER root
 
-# To run Playwright's installer. In /tmp, so that none of it is shipped.
-COPY --from=node /usr/local /tmp/node
-COPY package.json package-lock.json /tmp/installer/
+COPY --from=browsers /ms-playwright /out/opt/ms-playwright
+# To run Playwright's installer. In /tmp, so that none of it is shipped, and from
+# the stage before the browsers'.
+COPY --from=installer /usr/local /tmp/node
+COPY --from=installer /installer/node_modules /tmp/node_modules
 
 # Debian's archive as it was at this time.
 ARG SNAPSHOT
@@ -38,13 +55,7 @@ RUN set -eu; \
     grep -q '^Provides: gcc-14-base (= ' /var/lib/dpkg/status || { echo "gcc-14-base isn't the rebuild expected" >&2; exit 1; }; \
     dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/image; \
     find /usr /etc ! -type d | sort > /tmp/had; \
-    mkdir -p /out/opt/ms-playwright; \
-    cd /tmp/installer; \
-    # Only the files package-lock.json has the hashes of.
-    npm ci --ignore-scripts --no-fund --no-audit; \
-    got="$(node -p 'require("./node_modules/playwright/package.json").version')"; \
-    if [ "$got" != "$PLAYWRIGHT_VERSION" ]; then echo "Playwright mismatch: package-lock.json has $got, asked for $PLAYWRIGHT_VERSION" >&2; exit 1; fi; \
-    PLAYWRIGHT_BROWSERS_PATH=/out/opt/ms-playwright ./node_modules/.bin/playwright install --with-deps chromium webkit; \
+    /tmp/node_modules/.bin/playwright install-deps chromium webkit; \
     # The lists its apt-get update left.
     for list in "debian_${SNAPSHOT}_dists_trixie" "debian-security_${SNAPSHOT}_dists_trixie-security"; do \
       ls /var/lib/apt/lists | grep -q "^snapshot\.debian\.org_archive_${list}_main_.*_Packages"; \
