@@ -15,7 +15,7 @@ Setuid and setgid bits and file capabilities are taken off what the kit ships, s
 
 Playwright for Node.js needs the `node` kit beside this one. The kit doesn't require it, because Playwright for Python drives the same browsers.
 
-It adds SIZE MB to the image on amd64.
+It adds 1308 MB to the image on amd64.
 
 It opens no host.
 
