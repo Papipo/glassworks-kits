@@ -18,8 +18,8 @@ RUN set -eu; \
     # Release file has expired, so apt is told not to check its date.
     rm -f /etc/apt/sources.list.d/*; \
     options="check-valid-until=no signed-by=/usr/share/keyrings/debian-archive-keyring.pgp"; \
-    echo "deb [$options] http://snapshot.debian.org/archive/debian/$SNAPSHOT trixie main" > /etc/apt/sources.list; \
-    echo "deb [$options] http://snapshot.debian.org/archive/debian-security/$SNAPSHOT trixie-security main" >> /etc/apt/sources.list; \
+    echo "deb [$options] https://snapshot.debian.org/archive/debian/$SNAPSHOT trixie main" > /etc/apt/sources.list; \
+    echo "deb [$options] https://snapshot.debian.org/archive/debian-security/$SNAPSHOT trixie-security main" >> /etc/apt/sources.list; \
     # Debian's libgomp1 and libatomic1 ask for Debian's exact version of
     # gcc-14-base, a package of documentation only. The image has a rebuild of
     # that version, with a suffix: here it says that it is Debian's too.
@@ -28,6 +28,9 @@ RUN set -eu; \
     find /usr /etc ! -type d | sort > /tmp/had; \
     # Without the error mode, an index that fails to download is only a warning.
     apt-get -o APT::Update::Error-Mode=any update; \
+    for list in "debian_${SNAPSHOT}_dists_trixie" "debian-security_${SNAPSHOT}_dists_trixie-security"; do \
+      ls /var/lib/apt/lists | grep -q "^snapshot\.debian\.org_archive_${list}_main_.*_Packages"; \
+    done; \
     apt-get install -y --no-install-recommends imagemagick webp libgs-common; \
     dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/after; \
     # One that changed means that what is copied out was built for another
