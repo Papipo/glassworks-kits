@@ -1,4 +1,4 @@
-# The sandbox test/run.sh runs in: the eight kits, and this copy of them as the
+# The sandbox test/run.sh runs in: the nine kits, and this copy of them as the
 # workspace. See README.md.
 schemaVersion: "1"
 name: kits-test
@@ -13,3 +13,4 @@ kits:
   - source: ../node
   - source: ../bun
   - source: ../python
+  - source: ../python-ml
