@@ -29,7 +29,9 @@ COPY --from=certificates /etc/ssl/certs/ca-certificates.crt /tmp/ca-certificates
 # itself, stay as the sandbox has them.
 RUN set -eu; \
     dpkg-query -W -f '${binary:Package}\n' | sort > /tmp/had; \
-    apt-get -o APT::Snapshot="$SNAPSHOT" -o Acquire::https::CAInfo=/tmp/ca-certificates.crt update; \
+    # Without the error mode, an index that fails to download is only a warning,
+    # and older packages would be installed.
+    apt-get -o APT::Snapshot="$SNAPSHOT" -o Acquire::https::CAInfo=/tmp/ca-certificates.crt -o APT::Update::Error-Mode=any update; \
     ls /var/lib/apt/lists | grep -q "^snapshot\.ubuntu\.com_ubuntu_${SNAPSHOT}_"; \
     apt-get -o APT::Snapshot="$SNAPSHOT" -o Acquire::https::CAInfo=/tmp/ca-certificates.crt install -y --no-install-recommends gcc libc6-dev; \
     dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/after; \
