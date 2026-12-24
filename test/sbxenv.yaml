@@ -1,4 +1,4 @@
-# The sandbox test/run.sh runs in: the five kits, and this copy of them as the
+# The sandbox test/run.sh runs in: the six kits, and this copy of them as the
 # workspace. See README.md.
 schemaVersion: "1"
 name: kits-test
@@ -10,3 +10,4 @@ kits:
   - source: ../glassworks
   - source: ../c
   - source: ../sql
+  - source: ../node
