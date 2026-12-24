@@ -352,6 +352,14 @@ tests_in_both_browsers() {
     grep -q '^ *2 passed' "$tmp/tests"
 }
 
+# Playwright names a browser's folder after it and its build's number. The full
+# Chromium's is chromium-NUMBER.
+brings_only_the_shell_of_chromium() {
+  ls /opt/ms-playwright &&
+    ls -d /opt/ms-playwright/chromium_headless_shell-* /opt/ms-playwright/webkit-* &&
+    ! ls -d /opt/ms-playwright/chromium-*
+}
+
 sql_skill_is_the_sql_kits() {
   [ -d /opt/sql/skills/sql-squirrel-parrot ] && [ ! -e /opt/gleam/skills/sql-squirrel-parrot ]
 }
@@ -564,6 +572,7 @@ check "the playwright kit's package.json has the installer of the release its YA
 fresh_project browsers
 check "a project's Playwright, the kit's browsers and its YAML's version are of one release" project_browsers_and_kit_are_of_one_release
 check "a project's tests run in Chromium and in WebKit, with no download" tests_in_both_browsers
+check "the playwright kit brings Chromium's headless shell and WebKit, and no full Chromium" brings_only_the_shell_of_chromium
 check "the agent can write none of the playwright kit's files" agent_cannot_write /opt/ms-playwright /opt/playwright
 check "the playwright kit lists its packages, Debian's and none of the image's" packages_are_debians playwright libnss3 libgles2
 check "the playwright kit's README gives the size it adds" readme_gives_the_size playwright
