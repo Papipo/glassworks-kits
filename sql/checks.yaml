@@ -9,7 +9,7 @@ checks:
       - |
         git ls-files -z --cached --others --exclude-standard -- '*.sql' |
           xargs -0 sh -c '
-            for file; do shift; set -- "$@" "./$file"; done
+            for file; do shift; test -f "$file" && set -- "$@" "./$file"; done
             test $# = 0 && exit
             test -f .sqruff || { echo "Add a .sqruff file that names the dialect of the SQL." >&2; exit 1; }
             exec sqruff lint "$@"
@@ -23,7 +23,7 @@ actions:
       - |
         git ls-files -z --cached --others --exclude-standard -- '*.sql' |
           xargs -0 sh -c '
-            for file; do shift; set -- "$@" "./$file"; done
+            for file; do shift; test -f "$file" && set -- "$@" "./$file"; done
             test $# = 0 && exit
             test -f .sqruff || { echo "Add a .sqruff file that names the dialect of the SQL." >&2; exit 1; }
             exec sqruff fix "$@"
