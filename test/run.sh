@@ -200,10 +200,12 @@ libraries_are_the_versions_required() {
     LC_ALL=C sort /opt/python-ml/versions.txt | diff "$tmp/required" -
 }
 
-agent_cannot_write_the_libraries() {
-  line="$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/python-ml.pth"
-  [ -f "$line" ] && [ -d /opt/python-ml/site-packages ] || return 1
-  ! find /opt/python-ml "$line" -writable | grep .
+# agent_cannot_write PATH...: each is there, and the agent can write nothing in it.
+agent_cannot_write() {
+  for path; do
+    [ -e "$path" ] || { echo "no $path"; return 1; }
+  done
+  ! find "$@" -writable | grep .
 }
 
 # The python-ml kit's image takes no file but those its requirements.txt has the
@@ -516,7 +518,8 @@ check "uv finds a package in PyPI's index" uv_asks_the_index
 
 check "the machine learning libraries import in the image's interpreter, with no network" imports_the_libraries
 check "the python-ml kit's libraries are the versions its requirements.txt names" libraries_are_the_versions_required
-check "the agent can write none of the python-ml kit's files" agent_cannot_write_the_libraries
+check "the agent can write none of the python-ml kit's files" agent_cannot_write /opt/python-ml/site-packages /opt/python-ml \
+  "$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/python-ml.pth"
 fresh_project greeting
 check "a Python project's environment imports torch, with no download" project_sees_the_libraries
 check "the python-ml kit's README gives the size it adds" readme_gives_the_size python-ml
@@ -544,6 +547,7 @@ check "the playwright kit's browsers are of the release its YAML names" browsers
 fresh_project browsers
 check "a project's Playwright release compares with the browsers'" project_is_of_the_browsers_release
 check "a project's tests run in Chromium and in WebKit, with no download" tests_in_both_browsers
+check "the agent can write none of the playwright kit's files" agent_cannot_write /opt/ms-playwright /opt/playwright
 check "the playwright kit lists its packages, Debian's and none of the image's" packages_are_debians playwright libnss3 libgles2
 check "the playwright kit's README gives the size it adds" readme_gives_the_size playwright
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
