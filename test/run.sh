@@ -254,6 +254,7 @@ compares_images() (
 writes_a_webp() (
   mkdir "$tmp/webp" && cd "$tmp/webp" &&
     magick -size 8x8 xc:red -profile /usr/share/color/icc/ghostscript/srgb.icc red.png &&
+    [ -n "$(magick identify -format '%[profile:icc]' red.png)" ] &&
     cwebp -quiet red.png -o red.webp &&
     webpinfo -quiet red.webp
 )
@@ -282,6 +283,12 @@ refuses_a_file_as_a_caption() {
 # magick_is_capped RESOURCE LIMIT: that is the limit it says it has.
 magick_is_capped() {
   magick -list resource >"$tmp/resources" && cat "$tmp/resources" && grep -qE "^  $1: $2\$" "$tmp/resources"
+}
+
+ghostscript_is_not_here() {
+  ! command -v gs &&
+    [ -s /opt/image-tools/packages.txt ] &&
+    ! grep '^ghostscript' /opt/image-tools/packages.txt
 }
 
 # The image's dpkg knows none of the packages the image-tools kit lists: the kit
@@ -500,6 +507,7 @@ check "magick's area limit is 256 MP" magick_is_capped Area 256MP
 check "magick's memory limit is 1 GiB" magick_is_capped Memory 1GiB
 check "magick's map limit is 2 GiB" magick_is_capped Map 2GiB
 check "magick's disk limit is 2 GiB" magick_is_capped Disk 2GiB
+check "Ghostscript itself doesn't come with its profiles" ghostscript_is_not_here
 check "the image-tools kit lists its packages, Debian's and none of the image's" image_tools_are_debians
 check "the image-tools kit's README gives the size it adds" readme_gives_the_size image-tools
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
