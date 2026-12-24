@@ -15,6 +15,8 @@ It adds SIZE MB to the image on amd64.
 
 It opens no host.
 
+Playwright starts Chromium without Chromium's own sandbox unless a project sets `chromiumSandbox: true`, so a hostile page that breaks out of the renderer runs as the agent.
+
 ## Beside another kit that brings libraries
 
 The kit replaces one file of the image's, `/etc/ld.so.cache`, the list of libraries the loader keeps: Playwright looks for WebKit's there before it launches it. The list has the image's libraries and this kit's, not another kit's, such as `image-tools`'. Those still load, because the loader looks in the system's folders for what the list lacks. A kit that ships an `/etc/ld.so.cache` of its own can't be used with this one: only one of the two files stays.
