@@ -327,6 +327,7 @@ agents_load_what_they_share() {
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
 check "the sql and image-tools kits are made in the same image, from the same snapshot" kits_agree sql image-tools imageDigest snapshot
+check "the c and image-tools kits are made in the same image, from the same snapshot" kits_agree c image-tools imageDigest snapshot
 check "the image-tools, playwright and sql kits' builds see a package of the image that is removed" builds_list_installed_packages_alone
 check "the image's rebuilds provide Debian's versions, dirmngr apart, when a kit is built" rebuilds_provide_debians_version
 check "a kit's build is refused if installing changes or removes a package of the image" debian_sh_keeps_the_images_packages
