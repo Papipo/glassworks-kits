@@ -175,14 +175,14 @@ ruff_formats() {
 interpreter_takes_nothing() {
   .venv/bin/python -c 'import pytest' &&
     ! python3 -c 'import pytest' &&
-    ! uv pip install --python /usr/bin/python3 pytest==9.0.2 2>"$tmp/refusal" &&
+    ! uv pip install --python /usr/bin/python3 pytest==9.0.3 2>"$tmp/refusal" &&
     grep -E 'Permission denied|externally managed' "$tmp/refusal"
 }
 
 # Which versions there are is for the index to say; uv run --frozen never asks
 # it, for uv.lock has the addresses of the files.
 uv_asks_the_index() {
-  echo 'pytest==9.0.2' | uv pip compile --no-cache --no-deps - | grep -xF 'pytest==9.0.2'
+  echo 'pytest==9.0.3' | uv pip compile --no-cache --no-deps - | grep -xF 'pytest==9.0.3'
 }
 
 imports_the_libraries() {
@@ -209,7 +209,8 @@ agent_cannot_write_the_libraries() {
 
 # The python-ml kit's image takes no file but those its requirements.txt has the
 # hash of: every requirement there is one version with a hash, and every install
-# of the dockerfile asks for them.
+# of the dockerfile asks for them and builds nothing from source, whose build
+# dependencies have no hash there.
 libraries_are_held_to_hashes() {
   awk '
     function end() { if (requirement != "" && !hashed) { print "no hash: " requirement; bad = 1 } }
@@ -221,7 +222,8 @@ libraries_are_held_to_hashes() {
   # One command a line, without the comments.
   installs=$(awk '/^ *#/ { next } sub(/\\$/, "") { printf "%s", $0; next } { print }' "$root/python-ml/python-ml.dockerfile" |
     tr ';&|' '\n\n\n' | grep 'pip.* install') || return 1
-  ! printf '%s\n' "$installs" | grep -v -e ' --require-hashes'
+  ! printf '%s\n' "$installs" | grep -v -e ' --require-hashes' || return 1
+  ! printf '%s\n' "$installs" | grep -v -e ' --only-binary :all:'
 }
 
 # The project's own environment, made as the python kit's context says, takes
@@ -487,13 +489,15 @@ check "the image-tools and python-ml kits are made in the same image" kits_agree
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
-check "the python-ml kit's libraries are held to hashes" libraries_are_held_to_hashes
+check "the python-ml kit's libraries are held to hashes, and none is built from source" libraries_are_held_to_hashes
 check "a library without a hash is refused" refused libraries_are_held_to_hashes \
   "sed -i '/^numpy==/,/^ *# via/{/--hash=/d}' python-ml/requirements.txt"
 check "a library without a version is refused" refused libraries_are_held_to_hashes \
   "sed -i 's/^numpy==[^ ]*/numpy/' python-ml/requirements.txt"
 check "an install that asks for no hashes is refused" refused libraries_are_held_to_hashes \
   "sed -i '/^ *#/!s/ --require-hashes//' python-ml/python-ml.dockerfile"
+check "an install that may build from source is refused" refused libraries_are_held_to_hashes \
+  "sed -i '/^ *#/!s/ --only-binary :all://' python-ml/python-ml.dockerfile"
 check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
 check "every agent has its model, effort and tools" agents_are_as_listed

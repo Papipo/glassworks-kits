@@ -2,7 +2,7 @@
 
 PyTorch's CPU build, Gymnasium, Stable-Baselines3 with `sb3-contrib`, and ONNX with `onnxruntime` and `onnxscript`, ready to import in the image's own Python. They are in `/opt/python-ml/site-packages`, which one line in the interpreter's `site-packages`, `python-ml.pth`, makes it look in: every program that runs on `/usr/bin/python3` sees them, `setuptools` and `jinja2` included, not only a project's. `/opt/python-ml/versions.txt` lists every package with its version.
 
-It adds SIZE MB to the image on amd64.
+It adds 1130 MB to the image on amd64.
 
 It opens no host: the libraries are in the image, and a project that lists none of them again downloads none. A project that wants another build of PyTorch opens PyTorch's hosts itself, `download.pytorch.org` and `download-r2.pytorch.org`.
 
