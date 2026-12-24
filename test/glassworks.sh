@@ -30,6 +30,142 @@ builds_list_installed_packages_alone() {
       [ "$listed" = "kept 1.0" ] || { echo "$kit, $list: $listed"; return 1; }
     done
   done
+  listed=$(DPKG_ADMINDIR="$tmp/dpkg" sh "$root/sql/debian.sh" installed) || return 1
+  [ "$listed" = "kept 1.0" ] || { echo "sql: $listed"; return 1; }
+}
+
+# Each rebuild of the image's says that it is Debian's version too. Run on a
+# made-up status of dpkg's, which goes in and comes out a paragraph a package.
+rebuilds_provide_debians_version() {
+  cat >"$tmp/status" <<'END'
+Package: rebuilt
+Version: 1.2-3+dhi1
+Description: made up
+
+Package: rebuilt-as-update
+Version: 1.2-3+deb13u0+dhi1
+Description: made up
+
+Package: providing
+Version: 1.2-3+dhi1
+Provides: other (= 4), another
+Description: made up
+
+Package: dirmngr
+Version: 1.2-3+dhi1
+Description: made up
+
+Package: debians
+Version: 1.2-3+deb13u1
+Description: made up
+
+END
+  cat >"$tmp/expected" <<'END'
+Package: rebuilt
+Version: 1.2-3+dhi1
+Provides: rebuilt (= 1.2-3)
+Description: made up
+
+Package: rebuilt-as-update
+Version: 1.2-3+deb13u0+dhi1
+Provides: rebuilt-as-update (= 1.2-3+deb13u0), rebuilt-as-update (= 1.2-3)
+Description: made up
+
+Package: providing
+Version: 1.2-3+dhi1
+Provides: providing (= 1.2-3), other (= 4), another
+Description: made up
+
+Package: dirmngr
+Version: 1.2-3+dhi1
+Description: made up
+
+Package: debians
+Version: 1.2-3+deb13u1
+Description: made up
+
+END
+  sh "$root/sql/debian.sh" provides <"$tmp/status" >"$tmp/provided" && diff "$tmp/expected" "$tmp/provided"
+}
+
+# debian_sh_refuses MESSAGE CALL...: the script's call fails, and says that.
+debian_sh_refuses() {
+  message=$1
+  shift
+  ! sh "$root/sql/debian.sh" "$@" >"$tmp/said" 2>&1 || { echo "not refused: $message"; return 1; }
+  cat "$tmp/said"
+  grep -qxF -e "$message" "$tmp/said"
+}
+
+debian_sh_keeps_the_images_packages() {
+  printf '%s\n' 'one 1.0' 'two 1.0' >"$tmp/image"
+  printf '%s\n' 'new 1.0' 'one 1.0' 'two 1.0' >"$tmp/added"
+  printf '%s\n' 'one 1.0' 'two 1.1' >"$tmp/changed"
+  printf '%s\n' 'new 1.0' 'one 1.0' >"$tmp/gone"
+  sh "$root/sql/debian.sh" unchanged "$tmp/image" "$tmp/added" || return 1
+  for after in changed gone; do
+    debian_sh_refuses "the snapshot changes packages of the image: two 1.0" unchanged "$tmp/image" "$tmp/$after" || return 1
+  done
+}
+
+debian_sh_ships_what_a_program_needs() {
+  cat >"$tmp/expected" <<'END'
+/etc/alternatives/tool
+/etc/machine-id.conf
+/etc/passwd
+/etc/tool/passwd-
+/usr/bin/tool
+/usr/share/docs/tool
+/usr/share/tool/man/data
+END
+  {
+    cat "$tmp/expected"
+    printf '/usr/share/%s/tool\n' doc man info lintian bug locale
+    printf '/etc/%s\n' machine-id .pwd.lock passwd- shadow- group- gshadow- subuid- subgid-
+  } | sh "$root/sql/debian.sh" shipped >"$tmp/shipped" && diff "$tmp/expected" "$tmp/shipped"
+}
+
+# The script also refuses a file with capabilities, which only root can give: no
+# check here tries that.
+debian_sh_refuses_unsafe_modes() {
+  mkdir -p "$tmp/ship/folder" && echo x >"$tmp/ship/folder/file" && ln -s file "$tmp/ship/folder/link" || return 1
+  while read -r mode path message; do
+    chmod a-s,u=rwx,go=rx "$tmp/ship" "$tmp/ship/folder" && chmod 644 "$tmp/ship/folder/file" || return 1
+    sh "$root/sql/debian.sh" safe "$tmp/ship" || return 1
+    chmod "$mode" "$tmp/ship/$path" || return 1
+    debian_sh_refuses "$message: $tmp/ship/$path" safe "$tmp/ship" || return 1
+  done <<'END'
+4755 folder/file a file or folder of the kit is setuid or setgid
+2755 folder/file a file or folder of the kit is setuid or setgid
+2755 folder a file or folder of the kit is setuid or setgid
+646 folder/file others can write a file or folder of the kit
+757 folder others can write a file or folder of the kit
+END
+}
+
+# prepare and collect compare two lists: empty ones would show no change. With
+# the second status, dpkg-query fails.
+debian_sh_refuses_an_empty_list() {
+  mkdir -p "$tmp/none/info" "$tmp/none/updates" || return 1
+  for status in '' 'no status'; do
+    printf '%s' "$status" >"$tmp/none/status"
+    DPKG_ADMINDIR="$tmp/none" debian_sh_refuses "dpkg lists no installed package" installed || return 1
+  done
+}
+
+# Reads the script's text: a build that would show it can't run in a test.
+debian_sh_collects_with_its_checks() {
+  sed -n '/^collect() {$/,/^}$/p' "$root/sql/debian.sh" >"$tmp/collect"
+  cat "$tmp/collect"
+  grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/collect" &&
+    grep -qxF '  files | comm -13 /tmp/had - | shipped >/tmp/added' "$tmp/collect" &&
+    [ "$(tail -n 2 "$tmp/collect" | head -n 1)" = '  safe /out' ]
+}
+
+# sbx builds a kit from its own folder, so each has its copy.
+kits_share_debian_sh() {
+  set -- "$root"/*/debian.sh
+  for copy; do cmp "$1" "$copy" || return 1; done
 }
 
 # What find can't look into, agent_cannot_write hasn't checked.
@@ -188,10 +324,25 @@ agents_load_what_they_share() {
   done
 }
 
-check "the c and sql kits take the same Ubuntu" kits_agree c sql ubuntuDigest snapshot
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
-check "the image-tools and playwright kits' builds see a package of the image that is removed" builds_list_installed_packages_alone
+check "the sql and image-tools kits are made in the same image, from the same snapshot" kits_agree sql image-tools imageDigest snapshot
+check "the image-tools, playwright and sql kits' builds see a package of the image that is removed" builds_list_installed_packages_alone
+check "the image's rebuilds provide Debian's versions, dirmngr apart, when a kit is built" rebuilds_provide_debians_version
+check "a kit's build is refused if installing changes or removes a package of the image" debian_sh_keeps_the_images_packages
+check "a kit ships no documentation, nor what installing leaves in /etc" debian_sh_ships_what_a_program_needs
+check "a kit with a setuid or setgid file, or one that others can write, is refused" debian_sh_refuses_unsafe_modes
+check "a kit's build is refused if dpkg lists no installed package" debian_sh_refuses_an_empty_list
+check "a kit's build compares the image's packages, and checks what it ships" debian_sh_collects_with_its_checks
+check "a build that doesn't compare the image's packages is refused" refused debian_sh_collects_with_its_checks \
+  "sed -i '/^  unchanged /d' sql/debian.sh"
+check "a build that ships every new file is refused" refused debian_sh_collects_with_its_checks \
+  "sed -i 's/ | shipped//' sql/debian.sh"
+check "a build that doesn't end by checking what it ships is refused" refused debian_sh_collects_with_its_checks \
+  "sed -i '/^  safe /d' sql/debian.sh"
+check "every kit's debian.sh is the same" kits_share_debian_sh
+check "a kit whose debian.sh differs by a byte is refused" refused kits_share_debian_sh \
+  "sed '1s/\$/ /' sql/debian.sh >node/debian.sh"
 check "the playwright kit is built on the node kit's Node.js" kits_agree node playwright version=nodeVersion digest=nodeDigest
 check "a folder that the agent can't read doesn't pass as one it can't write in" folder_the_agent_cannot_read_is_no_pass
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more

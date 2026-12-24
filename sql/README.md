@@ -6,7 +6,7 @@ What a project needs to lint and format its SQL, and to turn it into code with a
 
 - `sqlc` in `/usr/local/bin`, from its official release, checked against a checksum kept in the kit.
 - `sqruff` in `/usr/local/bin`, a linter and a formatter that knows SQLite, Postgres and others, from its official release, checked likewise. The project's `.sqruff` file names the dialect.
-- The `sqlite3` shell, from Ubuntu's packages. `/opt/sql/packages` lists the packages it is made of. Their files are laid over the sandbox's: a library the sandbox already had, such as SQLite's or readline's, is replaced by the kit's, possibly an older one, and dpkg there knows nothing of it. The packages are as old as the pins: nothing refreshes them but setting `ubuntuDigest` and `snapshot` again.
+- The `sqlite3` shell, from Debian's packages. `/opt/sql/packages.txt` lists what the kit adds to the image, the client alone: it runs on the SQLite and readline libraries the image has, and the kit replaces nothing of the image's. dpkg in the sandbox knows nothing of it.
 - The skill `sql-squirrel-parrot`, loaded when the work calls for it: SQL in a Gleam project that uses squirrel or parrot.
 
 The kit allows no host.
@@ -35,4 +35,6 @@ For SQLite, parrot reads the schema from a database file with `sqlite3`.
 
 `sqruffVersion`, `sqruffSha256Amd64` and `sqruffSha256Arm64` are set together too, but these checksums are of the archives, as GitHub gives them.
 
-`ubuntuDigest` is the digest of the `ubuntu:26.04` image, the distribution the sandbox is made of, and `snapshot` is the time of the [snapshot](https://snapshot.ubuntu.com) of Ubuntu's archive that `sqlite3` comes from. They are set together: the image's build fails if installing from the snapshot changes the version of a package the image already had.
+`imageDigest` is the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of, which is Debian 13: `sqlite3` is installed in it when the kit is built. It is set again when sbx moves to another, together with the `image-tools`, `python-ml` and `playwright` kits'. On another image, the kit's file can replace a newer one the image has, and dpkg there still reports the image's version: take a kit made for that image.
+
+`snapshot` is the time of the [snapshot](https://snapshot.debian.org) of Debian's main and security archives that `sqlite3` comes from, set together with the `image-tools` and `playwright` kits'. Nothing else refreshes it. The build fails if installing from it changes the version of a package the image has, as a security fix that needs a newer one would. While the kit is built, dpkg's status is edited to say that each of the image's rebuilds of Debian's packages, except `dirmngr`, also provides Debian's version of itself.

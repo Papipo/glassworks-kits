@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 # sqlc and sqruff from their official releases, checked against the checksums
-# kept here, the sqlite3 shell from the packages of the distribution the sandbox
-# is made of, and the skill, in an image that is only these files.
-ARG UBUNTU_DIGEST
+# kept here, the sqlite3 shell from Debian's packages, and the skill, in an image
+# that is only these files.
+ARG IMAGE_DIGEST
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS downloads
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl ca-certificates \
@@ -64,54 +64,22 @@ RUN set -eu; \
     said="$(/out/usr/local/bin/sqruff --version)"; \
     [ "${said##* }" = "$SQRUFF_VERSION" ]
 
-FROM ubuntu:26.04@${UBUNTU_DIGEST} AS sqlite
+# The sandbox's own image, so that apt works out which packages it lacks.
+FROM docker.io/sbx/claude@${IMAGE_DIGEST} AS sqlite
+USER root
 
-# Ubuntu's archive as it was at this time: sql.yaml has the value. apt checks
-# every package against the archive's signature.
+# Debian's archive as it was at this time: sql.yaml has the value.
 ARG SNAPSHOT
 
-# What the image had is written down first.
-RUN dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/image
+COPY debian.sh /tmp/debian.sh
 
-# The snapshots are served over https, and this image has no certificates. The
-# file comes from another stage: installing them here, from the live archive,
-# could change packages the image had.
-COPY --from=downloads /etc/ssl/certs/ca-certificates.crt /tmp/ca-certificates.crt
-
-# The files of the packages that sqlite3 brings and the image didn't have,
-# without their documentation. The packages the image had, such as the C library,
-# stay as the sandbox has them.
 RUN set -eu; \
-    dpkg-query -W -f '${binary:Package}\n' | sort > /tmp/had; \
-    # Without the error mode, an index that fails to download is only a warning,
-    # and older packages would be installed.
-    apt-get -o APT::Snapshot="$SNAPSHOT" -o Acquire::https::CAInfo=/tmp/ca-certificates.crt -o APT::Update::Error-Mode=any update; \
-    ls /var/lib/apt/lists | grep -q "^snapshot\.ubuntu\.com_ubuntu_${SNAPSHOT}_"; \
-    apt-get -o APT::Snapshot="$SNAPSHOT" -o Acquire::https::CAInfo=/tmp/ca-certificates.crt install -y --no-install-recommends sqlite3; \
-    dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/after; \
-    # A package the image had must stay at its version: one that changed means
-    # the snapshot is not of the image's time, and what is copied out would be
-    # built for another version of it than the sandbox has.
-    cut -d' ' -f1 /tmp/after | sort > /tmp/has; \
-    if comm -23 /tmp/image /tmp/after | grep .; then echo "the snapshot changes packages of the image" >&2; exit 1; fi; \
-    comm -13 /tmp/had /tmp/has > /tmp/added; \
-    mkdir -p /out/opt/sql; \
-    xargs dpkg -L < /tmp/added | grep '^/' | sort -u | while read -r file; do \
-      case "$file" in \
-        /usr/share/doc/*|/usr/share/man/*|/usr/share/info/*|/usr/share/lintian/*|/usr/share/bug/*|/usr/share/locale/*) continue ;; \
-      esac; \
-      if [ -L "$file" ] || [ -f "$file" ]; then \
-        # /lib and its like are links into /usr, here and in the sandbox: a
-        # folder of that name in the kit would take a link's place.
-        top="/$(echo "$file" | cut -d/ -f2)"; \
-        if [ -L "$top" ]; then echo "under a link: $file" >&2; exit 1; fi; \
-        cp -a --parents "$file" /out; \
-      fi; \
-    done; \
-    [ -x /out/usr/bin/sqlite3 ]; \
-    xargs dpkg-query -W -f '${binary:Package} ${Version}\n' < /tmp/added > /out/opt/sql/packages; \
-    chmod 755 /out/opt /out/opt/sql; \
-    chmod 644 /out/opt/sql/packages
+    export DEBIAN_FRONTEND=noninteractive LC_ALL=C; \
+    sh /tmp/debian.sh prepare; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends sqlite3; \
+    sh /tmp/debian.sh collect sql; \
+    [ -x /out/usr/bin/sqlite3 ]
 
 FROM scratch
 COPY --from=sqlc /out/ /

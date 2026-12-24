@@ -4,7 +4,7 @@ displayName: SQL
 description: >-
   sqlc, and sqruff, a linter and formatter, from their official releases,
   verified against checksums kept here, in /usr/local/bin; the sqlite3 shell
-  from Ubuntu's packages as its archive had them at a pinned time; and a skill
+  from Debian's packages as its archive had them at a pinned time; and a skill
   for SQL that a generator turns into code.
 sourceUrl: https://github.com/sqlc-dev/sqlc
 kind: mixin
@@ -41,15 +41,15 @@ args:
     pattern: '^[0-9a-f]{64}$'
     description: sha256 of that release's archive for linux aarch64, musl
     buildArg: SQRUFF_SHA256_ARM64
-  ubuntuDigest:
-    default: "sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
+  imageDigest:
+    default: "sha256:e67233131ed8d7ab1e781bac7cd1306c66b2191de7b3192455d543aa84ecba1c"
     pattern: '^sha256:[0-9a-f]{64}$'
-    description: Digest of the ubuntu:26.04 image, the distribution the sandbox is made of
-    buildArg: UBUNTU_DIGEST
+    description: Digest of docker.io/sbx/claude:2.1.358, the image a sandbox is made of and that sqlite3 is installed in; set together with the image-tools, python-ml and playwright kits'
+    buildArg: IMAGE_DIGEST
   snapshot:
-    default: "20261123T150000Z"
+    default: "20261220T000000Z"
     pattern: '^[0-9]{8}T[0-9]{6}Z$'
-    description: The time of the snapshot of Ubuntu's archive that sqlite3 comes from; that of ubuntuDigest's image, set together with it
+    description: The time of the snapshot of Debian's archive that sqlite3 comes from; set together with the image-tools and playwright kits'
     buildArg: SNAPSHOT
 
 provides:
@@ -78,3 +78,5 @@ capabilities:
         This sandbox has `sqlc` under `/usr/local/bin` and the `sqlite3` shell. Nothing here downloads `sqlc`: a tool that looks for its own copy, as parrot does at `build/.parrot/sqlc`, gets a link to `/usr/local/bin/sqlc`. Load the skill `sql-squirrel-parrot` before writing SQL that squirrel or parrot turns into Gleam.
 
         `sqruff lint PATHS` lints SQL, and `sqruff fix PATHS` formats it, rewriting the files. The dialect is the one the `.sqruff` file at the project's root names: `[sqruff]`, then `dialect = sqlite`.
+
+        `/opt/sql/packages.txt` lists what the kit adds from Debian's packages: `dpkg -l` doesn't know it.
