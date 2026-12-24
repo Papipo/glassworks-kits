@@ -1,6 +1,6 @@
 # python-ml kit
 
-PyTorch's CPU build, Gymnasium, Stable-Baselines3 with `sb3-contrib`, and ONNX with `onnxruntime` and `onnxscript`, ready to import in the image's own Python. They are in `/opt/python-ml/site-packages`, which one line in the interpreter's `site-packages`, `python-ml.pth`, makes it look in. `/opt/python-ml/versions.txt` lists every package with its version.
+PyTorch's CPU build, Gymnasium, Stable-Baselines3 with `sb3-contrib`, and ONNX with `onnxruntime` and `onnxscript`, ready to import in the image's own Python. They are in `/opt/python-ml/site-packages`, which one line in the interpreter's `site-packages`, `python-ml.pth`, makes it look in: every program that runs on `/usr/bin/python3` sees them, `setuptools` and `jinja2` included, not only a project's. `/opt/python-ml/versions.txt` lists every package with its version.
 
 It adds SIZE MB to the image on amd64.
 
