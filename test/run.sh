@@ -371,6 +371,12 @@ check "a kit allowing hosts by a wildcard is refused" refused kits_ask_for_no_mo
   "sed -i 's/- registry\.npmjs\.org\$/- \"*.npmjs.org\"/' node/node.yaml"
 check "a kit asking sbx for another kind of thing is refused" refused kits_ask_for_no_more \
   "sed -i 's/network-policy@1\$/credentials@1/' node/node.yaml"
+check "a checks.yaml in any kit is refused a capability" refused kits_ask_for_no_more \
+  "printf '%s\n' 'capabilities:' '  - type: com.docker.sandbox/network-policy@1' >glassworks/checks.yaml"
+for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'allow: [example.com]' '"allow": [example.com]' \
+  'x: !x y' 'x: "\x61"' 'x: "\u0061"' 'x: "\U00000061"'; do
+  check "a checks.yaml holding $slip is refused" refused kits_ask_for_no_more "printf '%s\n' '$slip' >>node/checks.yaml"
+done
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
