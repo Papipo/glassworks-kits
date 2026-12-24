@@ -225,6 +225,13 @@ libraries_are_held_to_hashes() {
   ! printf '%s\n' "$installs" | grep -v -e ' --only-binary :all:'
 }
 
+# The python-ml kit's requirements.txt is what its uv.lock exports, but for the
+# two lines at its top that name the command.
+requirements_are_the_locks() {
+  (cd "$root/python-ml" && without_network uv export --frozen --no-emit-project --format requirements.txt --no-header) >"$tmp/exported" &&
+    sed 1,2d "$root/python-ml/requirements.txt" | diff "$tmp/exported" -
+}
+
 # The project's own environment, made as the python kit's context says, takes
 # torch from the kit.
 project_sees_the_libraries() {
@@ -514,6 +521,9 @@ check "the image-tools and python-ml kits are made in the same image" kits_agree
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
 check "the python-ml kit's libraries are held to hashes, and none is built from source" libraries_are_held_to_hashes
+check "the python-ml kit's requirements.txt is what its uv.lock exports" requirements_are_the_locks
+check "a requirements.txt with another version than uv.lock's is refused" refused requirements_are_the_locks \
+  "sed -i 's/^numpy==[^ ]*/numpy==2.5.4/' python-ml/requirements.txt"
 check "a library without a hash is refused" refused libraries_are_held_to_hashes \
   "sed -i '/^numpy==/,/^ *# via/{/--hash=/d}' python-ml/requirements.txt"
 check "a library without a version is refused" refused libraries_are_held_to_hashes \
