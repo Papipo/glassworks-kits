@@ -6,7 +6,7 @@ The network policy allows `registry.npmjs.org`, for the packages of a project. A
 
 ## Args
 
-`version` and `digest` (the digest of `node:<version>-trixie-slim`) are set together. The image fails to build when the digest's Node.js release is not `version`.
+`version` and `digest` (the digest of `node:<version>-trixie-slim`) are set together, and with them the `playwright` kit's `nodeVersion` and `nodeDigest`. The image fails to build when the digest's Node.js release is not `version`.
 
 ## checks.yaml
 

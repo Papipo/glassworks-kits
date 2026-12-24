@@ -23,7 +23,7 @@ Debian's security fixes come out in the security archive first: one published af
 
 ## Args
 
-- `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of. It is set again when sbx moves to another, together with the `python-ml` kit's.
-- `snapshot`: the time of the snapshot.
+- `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of. It is set again when sbx moves to another, together with the `python-ml` and `playwright` kits'.
+- `snapshot`: the time of the snapshot, set together with the `playwright` kit's.
 
 After changing either, `test/run.sh` says the size to write above.
