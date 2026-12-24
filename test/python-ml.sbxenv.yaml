@@ -1,0 +1,8 @@
+# python is here for its install: it is to see the libraries, and needs PyPI.
+schemaVersion: "1"
+name: kits-test-python-ml
+agent: claude
+workspace: ..
+kits:
+  - source: ../python
+  - source: ../python-ml

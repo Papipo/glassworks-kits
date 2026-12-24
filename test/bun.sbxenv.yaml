@@ -1,0 +1,6 @@
+schemaVersion: "1"
+name: kits-test-bun
+agent: claude
+workspace: ..
+kits:
+  - source: ../bun

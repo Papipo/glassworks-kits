@@ -1,0 +1,6 @@
+schemaVersion: "1"
+name: kits-test-erlang
+agent: claude
+workspace: ..
+kits:
+  - source: ../erlang

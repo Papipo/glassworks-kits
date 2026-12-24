@@ -5,6 +5,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 failed=0
+# Not the kits' folder, where a tool would leave files or find another project's.
+cd "$tmp" || exit 1
 
 # check NAME COMMAND...: the command must succeed. Its output shows if it doesn't.
 check() {
@@ -36,3 +38,88 @@ without_network() {
   nowhere=http://127.0.0.1:9
   env http_proxy=$nowhere https_proxy=$nowhere HTTP_PROXY=$nowhere HTTPS_PROXY=$nowhere HEX_CDN=$nowhere "$@"
 }
+
+# come_from FOLDER PROGRAM...: the PATH gives each program from that folder.
+come_from() {
+  folder=$1
+  shift
+  for program; do
+    [ "$(command -v "$program")" = "$folder/$program" ] || { echo "$program: $(command -v "$program")"; return 1; }
+  done
+}
+
+# arg KIT NAME: the default of that arg in the kit's YAML.
+arg() {
+  awk -v name="  $2:" '$0 == name { on = 1 } on && /^    default:/ { gsub(/"/, ""); print $2; exit }' "$root/$1/$1.yaml"
+}
+
+# is_the_release_asked_for PROGRAM [KIT ARG]: it says it is the version that the
+# kit's YAML gives: that of the kit of its name, in version, unless told
+# otherwise. Node writes a v before its own, and sqruff its name.
+is_the_release_asked_for() {
+  got=$("$1" --version) && got=${got##* } && [ "${got#v}" = "$(arg "${2:-$1}" "${3:-version}")" ]
+}
+
+# readme_gives_the_size KIT: the kit's README gives the size its image says it
+# adds. The figure is amd64's: on another architecture there is nothing to
+# compare.
+readme_gives_the_size() {
+  size=$(cat "/opt/$1/megabytes") || return 1
+  echo "the $1 kit adds $size MB"
+  [ "$(uname -m)" != x86_64 ] || grep -q "^It adds $size MB to the image on amd64\.$" "$root/$1/README.md"
+}
+
+# project_with_a_program: a new project, as the current folder, that has a
+# package's program, kit-greeting.
+project_with_a_program() {
+  cd "$(mktemp -d "$tmp/program.XXXXXX")" &&
+    mkdir -p node_modules/.bin &&
+    echo '{ "name": "program-test", "private": true }' >package.json &&
+    printf '%s\n' '#!/bin/sh' 'echo "run by the project"' >node_modules/.bin/kit-greeting &&
+    chmod +x node_modules/.bin/kit-greeting
+}
+
+# python_runs NAME: runs the command that the python kit's checks.yaml has for
+# that check or action, a list on one line. An item with a comma in it is one
+# this can't read.
+python_runs() (
+  command=$(awk -v name="  - name: $1" '
+    /^  - name: / { on = $0 == name }
+    on && sub(/^    command: \[/, "") && sub(/\]$/, "") { gsub(/, /, "\n"); gsub(/"/, ""); print }
+  ' "$root/python/checks.yaml")
+  [ -n "$command" ] || { echo "no command: $1"; return 1; }
+  # Each line is an argument, taken as it is.
+  set -f
+  IFS='
+'
+  set -- $command
+  "$@"
+)
+
+# plain_text FILE...: printable ASCII, tabs and newlines only. Another byte,
+# such as a carriage return or a Unicode line break, may split a line for Claude
+# where the checks here see one, or hide text from whoever reviews it.
+plain_text() {
+  for file; do
+    [ "$(LC_ALL=C tr -d '\011\012\040-\176' <"$file" | wc -c)" = 0 ] || { echo "$file"; return 1; }
+  done
+}
+
+# refused CHECK CHANGE: CHECK passes on a copy of the kits and test/ and fails
+# once the shell command CHANGE alters it, so a check weakened by mistake shows,
+# and one that can't run doesn't count as refusing.
+refused() {
+  rm -rf "$tmp/copy"
+  mkdir "$tmp/copy"
+  cp -R "$root"/*/ "$tmp/copy/"
+  (root="$tmp/copy" && "$1") >/dev/null 2>&1 || return 1
+  (cd "$tmp/copy" && sh -c "$2") || return 1
+  ! (root="$tmp/copy" && "$1") >/dev/null 2>&1
+}
+
+# Each skill of the kit the script is named after is where Claude looks for it.
+for skill in "$root/$(basename "$0" .sh)"/skills/*/; do
+  [ -d "$skill" ] || continue
+  name=$(basename "$skill")
+  check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
+done

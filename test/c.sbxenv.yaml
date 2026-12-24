@@ -1,0 +1,6 @@
+schemaVersion: "1"
+name: kits-test-c
+agent: claude
+workspace: ..
+kits:
+  - source: ../c
