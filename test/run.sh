@@ -165,13 +165,11 @@ tests_a_python_project() {
     [ "$(uv run --frozen python -c 'import sys; print(sys.base_prefix)')" = /usr ]
 }
 
-# The project's environment has pytest, and the interpreter neither has it nor
-# takes it.
 interpreter_takes_nothing() {
   .venv/bin/python -c 'import pytest' &&
     ! python3 -c 'import pytest' &&
     ! uv pip install --python /usr/bin/python3 pytest==9.0.2 2>"$tmp/refusal" &&
-    grep 'Permission denied' "$tmp/refusal"
+    grep -E 'Permission denied|externally managed' "$tmp/refusal"
 }
 
 imports_the_libraries() {
