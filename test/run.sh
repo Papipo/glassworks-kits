@@ -88,8 +88,7 @@ arg() {
   awk -v name="  $2:" '$0 == name { on = 1 } on && /^    default:/ { gsub(/"/, ""); print $2; exit }' "$root/$1/$1.yaml"
 }
 
-# come_from FOLDER PROGRAM...: the PATH gives each program from that folder:
-# /usr/local/bin has the kits', and /usr/bin the image's.
+# come_from FOLDER PROGRAM...: the PATH gives each program from that folder.
 come_from() {
   folder=$1
   shift
@@ -175,14 +174,14 @@ ruff_formats() {
 interpreter_takes_nothing() {
   .venv/bin/python -c 'import pytest' &&
     ! python3 -c 'import pytest' &&
-    ! uv pip install --python /usr/bin/python3 pytest==9.0.2 2>"$tmp/refusal" &&
+    ! uv pip install --python /usr/bin/python3 pytest==9.0.3 2>"$tmp/refusal" &&
     grep -E 'Permission denied|externally managed' "$tmp/refusal"
 }
 
 # Which versions there are is for the index to say; uv run --frozen never asks
 # it, for uv.lock has the addresses of the files.
 uv_asks_the_index() {
-  echo 'pytest==9.0.2' | uv pip compile --no-cache --no-deps - | grep -xF 'pytest==9.0.2'
+  echo 'pytest==9.0.3' | uv pip compile --no-cache --no-deps - | grep -xF 'pytest==9.0.3'
 }
 
 imports_the_libraries() {
@@ -209,7 +208,8 @@ agent_cannot_write_the_libraries() {
 
 # The python-ml kit's image takes no file but those its requirements.txt has the
 # hash of: every requirement there is one version with a hash, and every install
-# of the dockerfile asks for them.
+# of the dockerfile asks for them and builds nothing from source, whose build
+# dependencies have no hash there.
 libraries_are_held_to_hashes() {
   awk '
     function end() { if (requirement != "" && !hashed) { print "no hash: " requirement; bad = 1 } }
@@ -221,7 +221,8 @@ libraries_are_held_to_hashes() {
   # One command a line, without the comments.
   installs=$(awk '/^ *#/ { next } sub(/\\$/, "") { printf "%s", $0; next } { print }' "$root/python-ml/python-ml.dockerfile" |
     tr ';&|' '\n\n\n' | grep 'pip.* install') || return 1
-  ! printf '%s\n' "$installs" | grep -v -e ' --require-hashes'
+  ! printf '%s\n' "$installs" | grep -v -e ' --require-hashes' || return 1
+  ! printf '%s\n' "$installs" | grep -v -e ' --only-binary :all:'
 }
 
 # The project's own environment, made as the python kit's context says, takes
@@ -252,28 +253,47 @@ compares_images() (
 writes_a_webp() (
   mkdir "$tmp/webp" && cd "$tmp/webp" &&
     magick -size 8x8 xc:red -profile /usr/share/color/icc/ghostscript/srgb.icc red.png &&
+    [ -n "$(magick identify -format '%[profile:icc]' red.png)" ] &&
     cwebp -quiet red.png -o red.webp &&
     webpinfo -quiet red.webp
 )
 
-# refuses_urls: it is the policy that refuses them, not the sandbox's network.
+# refuses_urls: it is magick that refuses them, not the sandbox's network. On
+# Linux http and ftp have no decoder, so magick may give that as the reason.
 refuses_urls() {
-  for scheme in http https; do
+  for scheme in https http ftp; do
     ! magick "$scheme://example.com/a.png" "$tmp/url.png" 2>"$tmp/refusal" || return 1
     cat "$tmp/refusal"
-    grep -q 'not allowed by the security policy' "$tmp/refusal" || return 1
+    case "$scheme" in
+      https) grep -q 'not allowed by the security policy' "$tmp/refusal" ;;
+      *) grep -qE 'not allowed by the security policy|no decode delegate' "$tmp/refusal" ;;
+    esac || return 1
   done
+}
+
+# Whether magick fails says nothing: after the refusal it draws the text as given.
+refuses_a_file_as_a_caption() {
+  echo "a file's text" >"$tmp/caption"
+  magick "label:@$tmp/caption" "$tmp/caption.png" 2>"$tmp/refusal"
+  cat "$tmp/refusal"
+  grep -q 'not allowed by the security policy' "$tmp/refusal"
 }
 
 # magick_is_capped RESOURCE LIMIT: that is the limit it says it has.
 magick_is_capped() {
-  magick -list resource | tee "$tmp/resources" | grep -E "^ *$1: $2\$" || { cat "$tmp/resources"; return 1; }
+  magick -list resource >"$tmp/resources" && cat "$tmp/resources" && grep -qE "^  $1: $2\$" "$tmp/resources"
+}
+
+ghostscript_is_not_here() {
+  ! command -v gs &&
+    [ -s /opt/image-tools/packages.txt ] &&
+    ! grep '^ghostscript' /opt/image-tools/packages.txt
 }
 
 # packages_are_debians KIT PACKAGE...: the kit's list of packages has these, and
 # the image's dpkg knows none of the list: the kit brings only what the image
-# lacks. A hardened package's version says dhi, and none of those is from
-# Debian's snapshot.
+# lacks. All of them are Debian's own: a package rebuilt for the hardened image
+# has dhi in its version.
 packages_are_debians() {
   list=/opt/$1/packages.txt
   shift
@@ -507,8 +527,14 @@ check "magick reads a layer of a PSD" reads_a_psd_layer
 check "magick compares two images" compares_images
 check "an image with Ghostscript's sRGB profile becomes a webp" writes_a_webp
 check "magick refuses an input given as a URL" refuses_urls
-check "magick keeps no more than 256 MP of an image in memory" magick_is_capped Area 256MP
-check "magick takes no more than 1 GiB of memory" magick_is_capped Memory 1GiB
+check "magick refuses to read a file into a caption" refuses_a_file_as_a_caption
+check "magick's width limit is 32000 pixels" magick_is_capped Width '32(000P|KP)'
+check "magick's height limit is 32000 pixels" magick_is_capped Height '32(000P|KP)'
+check "magick's area limit is 256 MP" magick_is_capped Area 256MP
+check "magick's memory limit is 1 GiB" magick_is_capped Memory 1GiB
+check "magick's map limit is 2 GiB" magick_is_capped Map 2GiB
+check "magick's disk limit is 2 GiB" magick_is_capped Disk 2GiB
+check "Ghostscript itself doesn't come with its profiles" ghostscript_is_not_here
 check "the image-tools kit lists its packages, Debian's and none of the image's" packages_are_debians image-tools imagemagick webp libgs-common
 check "the image-tools kit's README gives the size it adds" readme_gives_the_size image-tools
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
@@ -524,13 +550,15 @@ check "the playwright kit is built on the node kit's Node.js" playwright_is_buil
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
-check "the python-ml kit's libraries are held to hashes" libraries_are_held_to_hashes
+check "the python-ml kit's libraries are held to hashes, and none is built from source" libraries_are_held_to_hashes
 check "a library without a hash is refused" refused libraries_are_held_to_hashes \
   "sed -i '/^numpy==/,/^ *# via/{/--hash=/d}' python-ml/requirements.txt"
 check "a library without a version is refused" refused libraries_are_held_to_hashes \
   "sed -i 's/^numpy==[^ ]*/numpy/' python-ml/requirements.txt"
 check "an install that asks for no hashes is refused" refused libraries_are_held_to_hashes \
   "sed -i '/^ *#/!s/ --require-hashes//' python-ml/python-ml.dockerfile"
+check "an install that may build from source is refused" refused libraries_are_held_to_hashes \
+  "sed -i '/^ *#/!s/ --only-binary :all://' python-ml/python-ml.dockerfile"
 check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
 check "every agent has its model, effort and tools" agents_are_as_listed

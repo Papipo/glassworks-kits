@@ -2,7 +2,7 @@
 
 PyTorch's CPU build, Gymnasium, Stable-Baselines3 with `sb3-contrib`, and ONNX with `onnxruntime` and `onnxscript`, ready to import in the image's own Python. They are in `/opt/python-ml/site-packages`, which one line in the interpreter's `site-packages`, `python-ml.pth`, makes it look in: every program that runs on `/usr/bin/python3` sees them, `setuptools` and `jinja2` included, not only a project's. `/opt/python-ml/versions.txt` lists every package with its version.
 
-It adds SIZE MB to the image on amd64.
+It adds 1130 MB to the image on amd64.
 
 It opens no host: the libraries are in the image, and a project that lists none of them again downloads none. A project that wants another build of PyTorch opens PyTorch's hosts itself, `download.pytorch.org` and `download-r2.pytorch.org`.
 
@@ -10,7 +10,7 @@ A project's environment sees the libraries when it is made with `--system-site-p
 
 ## Args
 
-- `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of, which the libraries are installed in and for. It is set again when sbx moves to another. The build fails if they don't import in its interpreter. A sandbox whose Python is of another minor release doesn't find them.
+- `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of, which the libraries are installed in and for. It is set again when sbx moves to another, together with the `image-tools` kit's. The build fails if they don't import in its interpreter. A sandbox whose Python is of another minor release doesn't find them.
 
 After changing it or a library's version, `test/run.sh` says the size to write above.
 
