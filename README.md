@@ -20,7 +20,7 @@ Anything but `on main` means it isn't: don't use it. A short id or a name can pr
 
 Each kit is tested in a sandbox of its own: `test/KIT.sbxenv.yaml` declares it, with that kit and only the kits its checks can't run without, and `test/KIT.sh` runs inside it. The first is an [environment file](https://docs.docker.com/ai/sandboxes/configuration/environment-files/), which `sbx env` makes the sandbox from; the builder has 10 GB of disk for all the kits of one. The scripts try the tools on small projects, and check that the standards, skills and agents are where Claude looks for them. The checks of several kits' files together are in [`test/glassworks.sh`](test/glassworks.sh), and what the scripts share is in [`test/lib.sh`](test/lib.sh).
 
-Every folder at the root but `test` is a kit, and CI's first job fails for one without its two files. The kits are no longer all tried together: a kit that replaces another's file shows in no test.
+Every folder at the root but `test` is a kit, hidden ones aside, and CI's first job fails for one without its two files. The kits are no longer all tried together: a kit that replaces another's file shows in no test.
 
 A sandbox can write the folder it is given, and git runs what a `.git` folder names. So give each sandbox a copy of what is staged, of its own, and stay out of the copy yourself. Remove the sandbox by its name, as below, not with `sbx env rm`: that reads the environment file, which the sandbox could have replaced, and with `--force` runs its `lifecycle` commands on your machine. At the root of your clone, with the kit's name for `gleam`:
 
