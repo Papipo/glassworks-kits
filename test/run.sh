@@ -155,6 +155,13 @@ sql_checks_pass_over_links() (
     [ "$(cat build/dependency.sql)" = 'SELECT title from  books;' ]
 )
 
+# A file that sqruff can't parse wasn't checked: that is no pass.
+sql_lint_fails_what_is_no_sql() (
+  sql_project && names_its_dialect &&
+    echo 'This is no SQL.' >prose.sql &&
+    ! sql_check lint
+)
+
 # With no git to say which files are the project's, nothing is checked: that is
 # no pass.
 sql_checks_fail_outside_git() (
@@ -505,6 +512,7 @@ check "the sql kit's checks fail in a project with SQL and no .sqruff" sql_check
 check "the sql kit's checks pass in a project with no SQL of its own" sql_checks_pass_without_sql
 check "the sql kit's checks pass over a file that git tracks and is gone" sql_checks_pass_over_a_file_gone
 check "the sql kit's checks pass over links, and leave their targets as they are" sql_checks_pass_over_links
+check "the sql kit's checks fail a file that isn't SQL, in lint" sql_lint_fails_what_is_no_sql
 check "the sql kit's checks fail outside a git repository" sql_checks_fail_outside_git
 check "the sql kit's checks fail in a repository whose index is corrupt" sql_checks_fail_with_a_corrupt_index
 fresh_project catalogue
