@@ -144,6 +144,14 @@ sql_checks_pass_over_a_file_gone() (
     sql_check lint
 )
 
+# With no git to say which files are the project's, nothing is checked: that is
+# no pass.
+sql_checks_fail_outside_git() (
+  sql_project && names_its_dialect &&
+    rm -rf .git &&
+    ! sql_check lint && ! sql_check format
+)
+
 # readme_gives_the_size KIT: the kit's README gives the size its image says it
 # adds. The figure is amd64's: on another architecture there is nothing to
 # compare.
@@ -477,6 +485,7 @@ check "the sql kit's checks take the project's own SQL, and no dependency's" sql
 check "the sql kit's checks fail in a project with SQL and no .sqruff" sql_checks_ask_for_a_dialect
 check "the sql kit's checks pass in a project with no SQL of its own" sql_checks_pass_without_sql
 check "the sql kit's checks pass over a file that git tracks and is gone" sql_checks_pass_over_a_file_gone
+check "the sql kit's checks fail where git can't list the files" sql_checks_fail_outside_git
 fresh_project catalogue
 check "parrot generates a module from a .sql file and a SQLite database, with no download" generates_queries
 check "the c and sql kits take the same Ubuntu" kits_agree_on_ubuntu
