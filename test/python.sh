@@ -15,6 +15,16 @@ tests_a_python_project() {
     [ "$(uv run --frozen python -c 'import sys; print(sys.base_prefix)')" = /usr ]
 }
 
+# The environment is on the image's interpreter and holds what uv.lock lists. The
+# second install finds it there, as every one after the first does.
+python_installs() {
+  [ ! -e .venv ] &&
+    python_runs install &&
+    python_runs install &&
+    [ "$(.venv/bin/python -c 'import sys; print(sys.prefix, sys.base_prefix)')" = "$PWD/.venv /usr" ] &&
+    [ -x .venv/bin/pytest ] && [ -x .venv/bin/ruff ]
+}
+
 # ruff_formats COMMAND...: the command formats a file of the current folder.
 ruff_formats() {
   echo "x = { 'a':1 }" >badly.py &&
@@ -44,10 +54,8 @@ check "ruff formats a Python project" ruff_formats uv run --frozen ruff format
 check "the image's interpreter takes no package" interpreter_takes_nothing
 check "uv finds a package in PyPI's index" uv_asks_the_index
 
-# The environment that the kit's test, lint and format run in. That install does
-# what it should is checked in python-ml.sh, beside the libraries it is to see.
 fresh_project greeting
-python_runs install
+check "the python kit's install makes a project's environment on the image's interpreter" python_installs
 check "the python kit's test passes" python_runs test
 check "the python kit's lint passes" python_runs lint
 check "the python kit's format formats a file" ruff_formats python_runs format

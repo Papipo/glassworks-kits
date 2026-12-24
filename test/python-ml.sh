@@ -32,15 +32,10 @@ project_sees_the_libraries() {
     [ "$(without_network uv run --frozen --no-dev python -c 'import sys, torch; print(sys.prefix, torch.__file__)')" = "$PWD/.venv /opt/python-ml/site-packages/torch/__init__.py" ]
 }
 
-# The environment is on the image's interpreter, holds what uv.lock lists, and
-# sees the libraries that the python-ml kit put beside the interpreter. The
-# second install finds it there, as every one after the first does.
-python_installs() {
-  [ ! -e .venv ] &&
-    python_runs install &&
-    python_runs install &&
-    [ "$(.venv/bin/python -c 'import sys; print(sys.prefix, sys.base_prefix)')" = "$PWD/.venv /usr" ] &&
-    [ -x .venv/bin/pytest ] && [ -x .venv/bin/ruff ] &&
+# The python kit's install makes an environment that sees the libraries beside
+# the interpreter.
+installed_project_sees_the_libraries() {
+  python_runs install &&
     .venv/bin/python -c 'import importlib.util; assert importlib.util.find_spec("torch")'
 }
 
@@ -84,7 +79,7 @@ fresh_project greeting
 check "a Python project's environment imports torch, with no download" project_sees_the_libraries
 
 fresh_project greeting
-check "the python kit's install makes a project's environment on the image's interpreter" python_installs
+check "the environment that the python kit's install makes sees the python-ml kit's libraries" installed_project_sees_the_libraries
 
 check "the python-ml kit's README gives the size it adds" readme_gives_the_size python-ml
 check "the python-ml kit's libraries are held to hashes, and none is built from source" libraries_are_held_to_hashes
