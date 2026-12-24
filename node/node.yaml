@@ -39,4 +39,4 @@ capabilities:
 
         This sandbox has Node.js with `npm`, `npx` and `corepack` under `/usr/local/bin`, ahead of any other on the `PATH`.
 
-        A project's packages are its own: they come from its `package.json` and its lockfile with `npm ci`, into the project's `node_modules`. Install nothing with `-g`: run a package's program with `npx` or a script of `package.json`. A program that fetches a binary when first used (a bundler, a browser) needs its host opened by the sandbox's policy, or a kit that brings the binary.
+        A project's packages are its own: they come from its `package.json` and its lockfile with `npm ci`, into the project's `node_modules`. Install nothing with `-g`: run a program of a package the project has with `npx --no -- <program>`, which never downloads one, or with a script of `package.json`. A program that fetches a binary when first used (a bundler, a browser) needs its host opened by the sandbox's policy, or a kit that brings the binary.
