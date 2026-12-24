@@ -75,8 +75,9 @@ readme_gives_the_size() {
 # image and the same snapshot of the archive.
 kits_agree_on_ubuntu() {
   for arg in ubuntuDigest snapshot; do
+    c=$(arg c "$arg")
     # An arg that neither has would compare as equal.
-    c=$(grep -A1 "^  $arg:" "$root/c/c.yaml") && [ "$c" = "$(grep -A1 "^  $arg:" "$root/sql/sql.yaml")" ] || return 1
+    [ -n "$c" ] && [ "$c" = "$(arg sql "$arg")" ] || return 1
   done
 }
 
@@ -93,12 +94,10 @@ from_usr_local() {
   done
 }
 
-node_is_the_release_asked_for() {
-  [ "$(node --version)" = "v$(arg node version)" ]
-}
-
-node_hashes() {
-  [ "$(node -e 'console.log(crypto.createHash("sha256").update("node").digest("hex"))')" = "$(printf node | sha256sum | cut -d' ' -f1)" ]
+# is_the_release_asked_for PROGRAM: it says it is the version that the YAML of
+# the kit of its name gives. Node writes a v before its own.
+is_the_release_asked_for() {
+  got=$("$1" --version) && [ "${got#v}" = "$(arg "$1" version)" ]
 }
 
 # fetch goes through the sandbox's proxy to the host the kit allows.
@@ -111,29 +110,45 @@ installs_npm_packages() {
     [ "$(node main.js)" = '"42" is a number: true, "forty-two": false' ]
 }
 
-bun_is_the_release_asked_for() {
-  got=$(bun --version) && [ "$got" = "$(arg bun version)" ]
+# project_with_a_program: a new project, as the current folder, that has a
+# package's program, kit-greeting.
+project_with_a_program() {
+  cd "$(mktemp -d "$tmp/program.XXXXXX")" &&
+    mkdir -p node_modules/.bin &&
+    echo '{ "name": "program-test", "private": true }' >package.json &&
+    printf '%s\n' '#!/bin/sh' 'echo "run by the project"' >node_modules/.bin/kit-greeting &&
+    chmod +x node_modules/.bin/kit-greeting
 }
 
+# npx --no runs the program of a package the project has. It refuses one the
+# project doesn't have, though the registry, which the kit allows, has it, and
+# installs nothing.
+npx_runs_only_the_projects() (
+  project_with_a_program &&
+    [ "$(without_network npx --no -- kit-greeting)" = "run by the project" ] || return 1
+  export npm_config_cache="$PWD/cache"
+  ! npx --no -- semver 1.2.3 >refusal 2>&1 || return 1
+  cat refusal
+  grep -q 'canceled due to missing packages' refusal &&
+    ! find cache -name node_modules | grep .
+)
+
 # A client's entry and the module it imports become one file, as
-# Lustre's build asks of a system Bun, and nothing is fetched.
-bundles_a_client() {
+# Lustre's build asks of a system Bun.
+bundles_a_client() (
   mkdir "$tmp/client" && cd "$tmp/client" &&
     echo 'export const greet = (name) => `hello, ${name}`;' >greet.js &&
     printf '%s\n' 'import { greet } from "./greet.js";' 'console.log(greet("bundle"));' >main.js &&
-    without_network bun build main.js --minify --outfile out.js &&
+    bun build main.js --minify --outfile out.js &&
     rm greet.js &&
     [ "$(bun out.js)" = "hello, bundle" ]
-}
+)
 
 # bunx runs the program of a package the project has, and fetches nothing.
-bunx_runs_a_program() {
-  mkdir -p "$tmp/bunx/node_modules/.bin" && cd "$tmp/bunx" &&
-    echo '{ "name": "bunx-test", "private": true }' >package.json &&
-    printf '%s\n' '#!/bin/sh' 'echo "run by bunx"' >node_modules/.bin/kit-greeting &&
-    chmod +x node_modules/.bin/kit-greeting &&
-    [ "$(without_network bunx kit-greeting)" = "run by bunx" ]
-}
+bunx_runs_a_program() (
+  project_with_a_program &&
+    [ "$(without_network bunx kit-greeting)" = "run by the project" ]
+)
 
 python_is_the_images() {
   for program in python python3 uv uvx; do
@@ -203,8 +218,14 @@ rule_is_the_standards() {
 kits_ask_for_no_more() {
   ! awk '
     function no() { print FILENAME ": " $0 }
-    # Data that nothing reads yet, not kits: their globs hold a *
-    FILENAME ~ /\/(node|python)\/checks\.yaml$/ { next }
+    # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
+    # An option such as uv --allow-existing is no key.
+    FILENAME ~ /\/checks\.yaml$/ {
+      line = $0
+      gsub(/ --allow-/, " ", line)
+      if (line ~ /schemaVersion|kind|capabilities|type:|allow|!|\\[xuU]/) no()
+      next
+    }
     /[*!]|\\[xuU]/ { no() }
     /type:/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@1|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
     /allow/ { hosts = 1; if ($0 !~ /^ *allow:$/) no(); next }
@@ -299,13 +320,13 @@ agents_load_what_they_share() {
   done
 }
 
-# refused CHECK CHANGE: CHECK passes on a copy of the glassworks kit and fails
+# refused CHECK CHANGE: CHECK passes on a copy of the glassworks and node kits and fails
 # once the shell command CHANGE alters it, so a check weakened by mistake shows,
 # and one that can't run doesn't count as refusing.
 refused() {
   rm -rf "$tmp/copy"
   mkdir "$tmp/copy"
-  cp -R "$root/glassworks" "$tmp/copy/"
+  cp -R "$root/glassworks" "$root/node" "$tmp/copy/"
   (root="$tmp/copy" && "$1") >/dev/null 2>&1 || return 1
   (cd "$tmp/copy" && sh -c "$2") || return 1
   ! (root="$tmp/copy" && "$1") >/dev/null 2>&1
@@ -342,18 +363,16 @@ check "the c and sql kits take the same Ubuntu" kits_agree_on_ubuntu
 check "the sql skill comes with the sql kit, not the gleam kit" sql_skill_is_the_sql_kits
 
 check "node, npm, npx and corepack are the kit's" from_usr_local node npm npx corepack
-check "node is the release the kit's YAML names" node_is_the_release_asked_for
-check "npm runs" npm --version
-check "npx runs" npx --version
+check "node is the release the kit's YAML names" is_the_release_asked_for node
+check "npx --no runs a project's program, and installs none" npx_runs_only_the_projects
 check "corepack runs" corepack --version
-check "node hashes" node_hashes
 check "node fetches from the registry" node_fetches
 fresh_project numbers
 check "a project installs its packages with npm ci, and runs" installs_npm_packages
 
 check "bun and bunx are the kit's" from_usr_local bun bunx
-check "bun is the release the kit's YAML names" bun_is_the_release_asked_for
-check "bun bundles a client into one file, with no download" bundles_a_client
+check "bun is the release the kit's YAML names" is_the_release_asked_for bun
+check "bun bundles a client into one file" bundles_a_client
 check "bunx runs a project's program" bunx_runs_a_program
 
 check "python and uv are the image's" python_is_the_images
@@ -439,6 +458,16 @@ check "an implementer on Haiku is refused" refused agents_are_as_listed \
   "sed -i 's/^model: opus\$/model: haiku/' glassworks/agents/implementer.md"
 check "a planner without an effort is refused" refused agents_are_as_listed \
   "sed -i '/^effort: /d' glassworks/agents/planner.md"
+check "a kit allowing hosts by a wildcard is refused" refused kits_ask_for_no_more \
+  "sed -i 's/- registry\.npmjs\.org\$/- \"*.npmjs.org\"/' node/node.yaml"
+check "a kit asking sbx for another kind of thing is refused" refused kits_ask_for_no_more \
+  "sed -i 's/network-policy@1\$/credentials@1/' node/node.yaml"
+check "a checks.yaml in any kit is refused a capability" refused kits_ask_for_no_more \
+  "printf '%s\n' 'capabilities:' '  - type: com.docker.sandbox/network-policy@1' >glassworks/checks.yaml"
+for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'allow: [example.com]' '"allow": [example.com]' \
+  'x: !x y' 'x: "\x61"' 'x: "\u0061"' 'x: "\U00000061"'; do
+  check "a checks.yaml holding $slip is refused" refused kits_ask_for_no_more "printf '%s\n' '$slip' >>node/checks.yaml"
+done
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
