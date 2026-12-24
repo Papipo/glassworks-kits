@@ -558,7 +558,7 @@ check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_mor
 check "the python-ml kit's libraries are held to hashes, and none is built from source" libraries_are_held_to_hashes
 check "the python-ml kit's requirements.txt is what its uv.lock exports" requirements_are_the_locks
 check "a requirements.txt with another version than uv.lock's is refused" refused requirements_are_the_locks \
-  "sed -i 's/^numpy==[^ ]*/numpy==2.5.4/' python-ml/requirements.txt"
+  "sed -i 's/^numpy==[^ ]*/numpy==0/' python-ml/requirements.txt"
 check "a requirement and its hash in place of the two comments of requirements.txt is refused" refused requirements_are_the_locks \
   "sed -i -e '1s/.*/numpy==0 \\\\/' -e '2s/.*/    --hash=sha256:0/' python-ml/requirements.txt"
 check "a pyproject.toml that asks for another version than uv.lock's is refused" refused requirements_are_the_locks \
