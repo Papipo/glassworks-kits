@@ -183,15 +183,28 @@ assert not torch.cuda.is_available()
 '
 }
 
-libraries_are_the_releases_asked_for() {
-  for library in "torch==$(arg python-ml torchVersion)+cpu" \
-    "gymnasium==$(arg python-ml gymnasiumVersion)" \
-    "sb3-contrib==$(arg python-ml sb3ContribVersion)" \
-    "onnx==$(arg python-ml onnxVersion)" \
-    "onnxruntime==$(arg python-ml onnxruntimeVersion)" \
-    "onnxscript==$(arg python-ml onnxscriptVersion)"; do
-    grep -qxF "$library" /opt/python-ml/versions.txt || { echo "not $library"; cat /opt/python-ml/versions.txt; return 1; }
-  done
+# Every package of the python-ml kit, not only those its pyproject.toml names.
+libraries_are_the_versions_required() {
+  awk '/^[a-z0-9]/ { print $1 }' "$root/python-ml/requirements.txt" | LC_ALL=C sort >"$tmp/required" &&
+    [ -s "$tmp/required" ] &&
+    LC_ALL=C sort /opt/python-ml/versions.txt | diff "$tmp/required" -
+}
+
+# The python-ml kit's image takes no file but those its requirements.txt has the
+# hash of: every requirement there is one version with a hash, and every install
+# of the dockerfile asks for them.
+libraries_are_held_to_hashes() {
+  awk '
+    function end() { if (requirement != "" && !hashed) { print "no hash: " requirement; bad = 1 } }
+    /^ *#/ { next }
+    /^ +--hash=sha256:[0-9a-f]+( \\)?$/ { hashed = 1; next }
+    { end(); requirement = $0; hashed = 0; if (!/^[a-z0-9-]+==[^ ]+ ;/) { print "not one version: " $0; bad = 1 } }
+    END { end(); exit bad || requirement == "" }
+  ' "$root/python-ml/requirements.txt" || return 1
+  # One command a line, without the comments.
+  installs=$(awk '/^ *#/ { next } sub(/\\$/, "") { printf "%s", $0; next } { print }' "$root/python-ml/python-ml.dockerfile" |
+    tr ';&|' '\n\n\n' | grep 'pip.* install') || return 1
+  ! printf '%s\n' "$installs" | grep -v -e ' --require-hashes'
 }
 
 # The project's own environment, made as the python kit's context says, takes
@@ -320,13 +333,13 @@ agents_load_what_they_share() {
   done
 }
 
-# refused CHECK CHANGE: CHECK passes on a copy of the glassworks and node kits and fails
-# once the shell command CHANGE alters it, so a check weakened by mistake shows,
-# and one that can't run doesn't count as refusing.
+# refused CHECK CHANGE: CHECK passes on a copy of the glassworks, node and
+# python-ml kits and fails once the shell command CHANGE alters it, so a check
+# weakened by mistake shows, and one that can't run doesn't count as refusing.
 refused() {
   rm -rf "$tmp/copy"
   mkdir "$tmp/copy"
-  cp -R "$root/glassworks" "$root/node" "$tmp/copy/"
+  cp -R "$root/glassworks" "$root/node" "$root/python-ml" "$tmp/copy/"
   (root="$tmp/copy" && "$1") >/dev/null 2>&1 || return 1
   (cd "$tmp/copy" && sh -c "$2") || return 1
   ! (root="$tmp/copy" && "$1") >/dev/null 2>&1
@@ -383,13 +396,20 @@ check "ruff formats a Python project" uv run --frozen ruff format --check
 check "the image's interpreter takes no package" interpreter_takes_nothing
 
 check "the machine learning libraries import in the image's interpreter, with no network" imports_the_libraries
-check "they are the releases the kit's YAML names" libraries_are_the_releases_asked_for
+check "the python-ml kit's libraries are the versions its requirements.txt names" libraries_are_the_versions_required
 fresh_project greeting
 check "a Python project's environment imports torch, with no download" project_sees_the_libraries
 check "the python-ml kit's README gives the size it adds" readme_gives_the_size python-ml
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
+check "the python-ml kit's libraries are held to hashes" libraries_are_held_to_hashes
+check "a library without a hash is refused" refused libraries_are_held_to_hashes \
+  "sed -i '/^numpy==/,/^ *# via/{/--hash=/d}' python-ml/requirements.txt"
+check "a library without a version is refused" refused libraries_are_held_to_hashes \
+  "sed -i 's/^numpy==[^ ]*/numpy/' python-ml/requirements.txt"
+check "an install that asks for no hashes is refused" refused libraries_are_held_to_hashes \
+  "sed -i '/^ *#/!s/ --require-hashes//' python-ml/python-ml.dockerfile"
 check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
 check "every agent has its model, effort and tools" agents_are_as_listed
