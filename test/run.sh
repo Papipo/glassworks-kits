@@ -159,7 +159,6 @@ python_is_the_images() {
 
 # As the python kit's context says, on the image's interpreter and no other.
 tests_a_python_project() {
-  export UV_PYTHON_DOWNLOADS=never
   uv venv --system-site-packages --python /usr/bin/python3 &&
     uv run --frozen pytest &&
     [ "$(uv run --frozen python -c 'import sys; print(sys.base_prefix)')" = /usr ]
