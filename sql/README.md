@@ -15,7 +15,7 @@ Postgres's tools wait for the first project that needs them: `pg_dump` can't be 
 
 ## checks.yaml
 
-What a project's SQL checks are: data that nothing reads yet, and that no sandbox gets. `lint` and `format` take the project's own SQL files alone: those git tracks, and new ones it doesn't ignore, but no links. A dependency's, under an ignored `build/` or `node_modules/`, are left as they are. A project with SQL of its own and no `.sqruff` fails both, with a message that says to add the file, which names the dialect: sqruff can't guess it. A project with no SQL of its own passes. Where git can't list the files, as outside a repository, both fail.
+What a project's SQL checks are: data that nothing reads yet, and that no sandbox gets. `lint` and `format` take the project's own SQL files alone: those git tracks, and new ones it doesn't ignore, but no links. A dependency's, under an ignored `build/` or `node_modules/`, are left as they are. A project with SQL of its own and no `.sqruff` fails both, with a message that says to add the file, which names the dialect: sqruff can't guess it. A project with no SQL of its own passes. Where git can't list the files, as outside a repository, both fail. A pass is only as good as the project's sqruff configuration: what `.sqruffignore`, excluded rules and `-- noqa` leave out isn't reported. Nor is a file over 20,000 bytes, which sqruff skips, unless `.sqruff` sets `large_file_skip_fail = True`.
 
 ## parrot
 
