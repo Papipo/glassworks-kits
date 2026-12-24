@@ -79,6 +79,37 @@ kits_agree_on_ubuntu() {
   done
 }
 
+# arg KIT NAME: the default of that arg in the kit's YAML.
+arg() {
+  awk -v name="  $2:" '$0 == name { on = 1 } on && /^    default:/ { gsub(/"/, ""); print $2; exit }' "$root/$1/$1.yaml"
+}
+
+# from_usr_local PROGRAM...: the PATH gives each program from /usr/local/bin,
+# where a kit puts it, not one the sandbox had.
+from_usr_local() {
+  for program; do
+    [ "$(command -v "$program")" = "/usr/local/bin/$program" ] || { echo "$program: $(command -v "$program")"; return 1; }
+  done
+}
+
+node_is_the_release_asked_for() {
+  [ "$(node --version)" = "v$(arg node version)" ]
+}
+
+node_hashes() {
+  [ "$(node -e 'console.log(crypto.createHash("sha256").update("node").digest("hex"))')" = "$(printf node | sha256sum | cut -d' ' -f1)" ]
+}
+
+# fetch goes through the sandbox's proxy to the host the kit allows.
+node_fetches() {
+  [ "$(node -e 'fetch("https://registry.npmjs.org/is-number/7.0.0").then((r) => r.json()).then((p) => console.log(p.version))')" = 7.0.0 ]
+}
+
+installs_npm_packages() {
+  npm ci &&
+    [ "$(node main.js)" = '"42" is a number: true, "forty-two": false' ]
+}
+
 sql_skill_is_the_sql_kits() {
   [ -d /opt/sql/skills/sql-squirrel-parrot ] && [ ! -e /opt/gleam/skills/sql-squirrel-parrot ]
 }
@@ -231,6 +262,16 @@ fresh_project catalogue
 check "parrot generates a module from a .sql file and a SQLite database, with no download" generates_queries
 check "the c and sql kits take the same Ubuntu" kits_agree_on_ubuntu
 check "the sql skill comes with the sql kit, not the gleam kit" sql_skill_is_the_sql_kits
+
+check "node, npm, npx and corepack are the kit's" from_usr_local node npm npx corepack
+check "node is the release the kit's YAML names" node_is_the_release_asked_for
+check "npm runs" npm --version
+check "npx runs" npx --version
+check "corepack runs" corepack --version
+check "node hashes" node_hashes
+check "node fetches from the registry" node_fetches
+fresh_project numbers
+check "a project installs its packages with npm ci, and runs" installs_npm_packages
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
