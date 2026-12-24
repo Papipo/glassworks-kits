@@ -1,0 +1,57 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+displayName: Playwright's Chromium and WebKit
+description: >-
+  The Chromium and the WebKit that one Playwright release drives, in
+  /opt/ms-playwright where Playwright finds them, with the system libraries they
+  need from Debian's packages as its archive had them at a pinned time.
+  Playwright for Node.js also needs the node kit.
+sourceUrl: https://github.com/microsoft/playwright
+kind: mixin
+version: "0.1.0"
+
+args:
+  version:
+    default: "1.65.0"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: Playwright release whose Chromium and WebKit the kit brings; a project's own playwright package must be the same
+    buildArg: PLAYWRIGHT_VERSION
+  imageDigest:
+    default: "sha256:e67233131ed8d7ab1e781bac7cd1306c66b2191de7b3192455d543aa84ecba1c"
+    pattern: '^sha256:[0-9a-f]{64}$'
+    description: Digest of docker.io/sbx/claude:2.1.358, the image a sandbox is made of and whose missing libraries the kit brings; the image-tools and python-ml kits' too, set together
+    buildArg: IMAGE_DIGEST
+  snapshot:
+    default: "20261220T000000Z"
+    pattern: '^[0-9]{8}T[0-9]{6}Z$'
+    description: The time of the snapshot of Debian's archive the libraries come from; the image-tools kit's too, set together
+    buildArg: SNAPSHOT
+  nodeVersion:
+    default: "24.22.1"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: Node.js release that runs Playwright's installer when the kit is built; the node kit's version
+    buildArg: NODE_VERSION
+  nodeDigest:
+    default: "sha256:89c5244bc22a9bc3287d89ebc7e49b9cb5bb84cd40e6175ac3421d5a9f68b95a"
+    pattern: '^sha256:[0-9a-f]{64}$'
+    description: Digest of the node:<nodeVersion>-trixie-slim image; the node kit's digest, set together with nodeVersion
+    buildArg: NODE_DIGEST
+
+provides:
+  - "playwright-chromium@${{ kit.args.version }}"
+  - "playwright-webkit@${{ kit.args.version }}"
+
+capabilities:
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config:
+      content: |
+        ## Playwright
+
+        This sandbox has the Chromium and the WebKit of one Playwright release, with the system libraries they need, in `/opt/ms-playwright`. Playwright finds them there by itself. Both run headless, and there is no other browser: a project's configuration names only these two.
+
+        Before running a project's browser tests, compare its release of `playwright` or `@playwright/test` with the browsers' release, in `/opt/ms-playwright/playwright-version.txt`. In a Node.js project, once `npm ci` has installed its packages, `npx --no -- playwright --version` prints it. Another release looks for other builds of the browsers, doesn't find them and says to run `playwright install`. Don't: download no browser and add no system package. Say instead that the two releases differ, and which they are: either the project's package or the `playwright` kit's `version` has to change.
+
+        Playwright for Node.js needs the `node` kit. The tests then run with `npx --no -- playwright test`.
+
+        `/opt/playwright/packages.txt` lists the system packages the kit brings: `dpkg -l` doesn't know them.

@@ -1,0 +1,67 @@
+# syntax=docker/dockerfile:1
+# The Chromium and the WebKit of one Playwright release, fetched by its own
+# installer, and the system libraries they need, from Debian's packages.
+# playwright.yaml has the args' values.
+ARG IMAGE_DIGEST
+ARG NODE_VERSION
+ARG NODE_DIGEST
+FROM node:${NODE_VERSION}-trixie-slim@${NODE_DIGEST} AS node
+
+# The sandbox's own image, so that apt works out which libraries it lacks.
+FROM docker.io/sbx/claude@${IMAGE_DIGEST} AS build
+USER root
+
+# To run Playwright's installer. In /tmp, so that none of it is shipped.
+COPY --from=node /usr/local /tmp/node
+
+# Debian's archive as it was at this time.
+ARG SNAPSHOT
+ARG PLAYWRIGHT_VERSION
+
+RUN set -eu; \
+    export DEBIAN_FRONTEND=noninteractive LC_ALL=C PATH="/tmp/node/bin:$PATH"; \
+    # The snapshot is the only source, checked against Debian's key. Its Release
+    # file is as old as it is, past the date apt would take it until.
+    rm -f /etc/apt/sources.list.d/*; \
+    echo "deb [check-valid-until=no signed-by=/usr/share/keyrings/debian-archive-keyring.pgp] http://snapshot.debian.org/archive/debian/$SNAPSHOT trixie main" > /etc/apt/sources.list; \
+    # Without the error mode, an index that fails to download is only a warning.
+    # In a file, because it is Playwright's installer that runs apt-get.
+    echo 'APT::Update::Error-Mode "any";' > /etc/apt/apt.conf.d/99-error-mode; \
+    # Debian's libgomp1 and libatomic1 ask for Debian's exact version of
+    # gcc-14-base, a package of documentation only. The image has a rebuild of
+    # that version, with a suffix: here it says that it is Debian's too.
+    sed -i '/^Package: gcc-14-base$/,/^$/s/^Version: \(.*\)+deb13u[0-9]*+dhi[0-9]*$/&\nProvides: gcc-14-base (= \1)/' /var/lib/dpkg/status; \
+    dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/image; \
+    find /usr /etc ! -type d | sort > /tmp/had; \
+    mkdir -p /tmp/installer /out/opt/ms-playwright; \
+    cd /tmp/installer; \
+    npm install --no-fund --no-audit "playwright@$PLAYWRIGHT_VERSION"; \
+    PLAYWRIGHT_BROWSERS_PATH=/out/opt/ms-playwright ./node_modules/.bin/playwright install --with-deps chromium webkit; \
+    dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/after; \
+    # One that changed means that what is copied out was built for another
+    # version of it than the sandbox has.
+    if comm -23 /tmp/image /tmp/after | grep .; then echo "the snapshot changes packages of the image" >&2; exit 1; fi; \
+    # Every file the image didn't have, not those dpkg -L lists: no package owns
+    # GLib's compiled schemas, without which WebKit's network process aborts.
+    [ -f /usr/share/glib-2.0/schemas/gschemas.compiled ]; \
+    find /usr /etc ! -type d | sort | comm -13 /tmp/had - \
+      | grep -v -E '^/usr/share/(doc|man|info|lintian|bug|locale)/' > /tmp/added; \
+    xargs -d '\n' cp -a --parents -t /out < /tmp/added; \
+    # The loader's cache, in place of the image's. Every library loads without
+    # it, but Playwright looks for WebKit's in it and refuses to launch.
+    ldconfig; \
+    cp -a --parents -t /out /etc/ld.so.cache; \
+    echo "$PLAYWRIGHT_VERSION" > /out/opt/ms-playwright/playwright-version.txt; \
+    mkdir /out/opt/playwright; \
+    comm -13 /tmp/image /tmp/after > /out/opt/playwright/packages.txt; \
+    # Where Playwright looks for its browsers. The folders above the link get the
+    # owner and mode they have in the sandbox.
+    mkdir -p /out/home/agent/.cache; \
+    ln -s /opt/ms-playwright /out/home/agent/.cache/ms-playwright; \
+    chown -hR 1000:1000 /out/home/agent; \
+    chmod 755 /out/home /out/home/agent /out/home/agent/.cache; \
+    du -sm /out | cut -f1 > /out/opt/playwright/megabytes; \
+    chmod -R a+rX,go-w /out/opt
+
+FROM scratch
+COPY --from=build /out/ /

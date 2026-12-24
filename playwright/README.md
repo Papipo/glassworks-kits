@@ -1,0 +1,36 @@
+# playwright kit
+
+The Chromium and the WebKit of one Playwright release, for a project's browser tests. Both run headless.
+
+## What the agent gets
+
+- The browsers in `/opt/ms-playwright`, which `~/.cache/ms-playwright`, where Playwright looks for them, links to.
+- `/opt/ms-playwright/playwright-version.txt`, the Playwright release they are of. Another release looks for other builds, so the project's `playwright` package must be of this one. The context tells the agent to compare the two, and to say so when they differ instead of downloading a browser.
+- The system libraries the browsers need and the image lacks. `/opt/playwright/packages.txt` lists their packages, with their versions. dpkg in the sandbox knows nothing of them.
+
+Playwright for Node.js needs the `node` kit beside this one. The kit doesn't require it, because Playwright for Python drives the same browsers.
+
+It opens no host.
+
+## Beside another kit that brings libraries
+
+The kit replaces one file of the image's, `/etc/ld.so.cache`, the list of libraries the loader keeps: Playwright looks for WebKit's there before it launches it. The list has the image's libraries and this kit's, not another kit's, such as `image-tools`'. Those still load, because the loader looks in the system's folders for what the list lacks. A kit that ships an `/etc/ld.so.cache` of its own can't be used with this one: only one of the two files stays.
+
+`image-tools` brings some of the same packages, so both take them from the same snapshot.
+
+## Where it comes from
+
+The browsers are downloaded by Playwright's own installer when the kit is built, from Playwright's hosts: the release names the builds. Nothing checks these downloads but TLS and that installer.
+
+The libraries are Debian's packages, those that the installer asks apt for and those they need. They are installed in the sandbox's image, from a [snapshot](https://snapshot.debian.org) of Debian's archive, and apt checks each against the archive's signature. The build fails if that changes the version of a package the image has. The snapshot is of Debian's main archive, not of the separate one its security fixes come out in first.
+
+## Args
+
+- `version`: the Playwright release.
+- `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of. It is set again when sbx moves to another, together with the `image-tools` and `python-ml` kits'.
+- `snapshot`: the time of the snapshot, set together with the `image-tools` kit's.
+- `nodeVersion` and `nodeDigest`: the `node` kit's `version` and `digest`, set together with them. This Node.js runs the installer when the kit is built, and isn't shipped.
+
+## checks.yaml
+
+What the checks of a project with browser tests are: data that nothing reads yet, and that isn't in the image.
