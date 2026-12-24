@@ -146,8 +146,14 @@ rule_is_the_standards() {
 kits_ask_for_no_more() {
   ! awk '
     function no() { print FILENAME ": " $0 }
-    # Data that nothing reads yet, not a kit: its globs hold a *
-    FILENAME ~ /\/node\/checks\.yaml$/ { next }
+    # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
+    # An option such as uv --allow-existing is no key.
+    FILENAME ~ /\/checks\.yaml$/ {
+      line = $0
+      gsub(/ --allow-/, " ", line)
+      if (line ~ /schemaVersion|kind|capabilities|type:|allow|!|\\[xuU]/) no()
+      next
+    }
     /[*!]|\\[xuU]/ { no() }
     /type:/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@1|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
     /allow/ { hosts = 1; if ($0 !~ /^ *allow:$/) no(); next }
