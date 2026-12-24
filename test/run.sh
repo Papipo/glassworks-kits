@@ -73,9 +73,10 @@ readme_gives_the_size() {
 # The c and sql kits take Ubuntu's packages for one sandbox: from the same
 # image and the same snapshot of the archive.
 kits_agree_on_ubuntu() {
-  for arg in ubuntuDigest snapshot; do
+  for name in ubuntuDigest snapshot; do
+    c=$(arg c "$name")
     # An arg that neither has would compare as equal.
-    c=$(grep -A1 "^  $arg:" "$root/c/c.yaml") && [ "$c" = "$(grep -A1 "^  $arg:" "$root/sql/sql.yaml")" ] || return 1
+    [ -n "$c" ] && [ "$c" = "$(arg sql "$name")" ] || return 1
   done
 }
 
@@ -92,8 +93,10 @@ from_usr_local() {
   done
 }
 
-node_is_the_release_asked_for() {
-  [ "$(node --version)" = "v$(arg node version)" ]
+# is_the_release_asked_for PROGRAM: it says it is the version that the YAML of
+# the kit of its name gives. Node writes a v before its own.
+is_the_release_asked_for() {
+  got=$("$1" --version) && [ "${got#v}" = "$(arg "$1" version)" ]
 }
 
 node_hashes() {
@@ -108,10 +111,6 @@ node_fetches() {
 installs_npm_packages() {
   npm ci &&
     [ "$(node main.js)" = '"42" is a number: true, "forty-two": false' ]
-}
-
-bun_is_the_release_asked_for() {
-  got=$(bun --version) && [ "$got" = "$(arg bun version)" ]
 }
 
 # A client's entry and the module it imports become one file, as
@@ -290,7 +289,7 @@ check "the c and sql kits take the same Ubuntu" kits_agree_on_ubuntu
 check "the sql skill comes with the sql kit, not the gleam kit" sql_skill_is_the_sql_kits
 
 check "node, npm, npx and corepack are the kit's" from_usr_local node npm npx corepack
-check "node is the release the kit's YAML names" node_is_the_release_asked_for
+check "node is the release the kit's YAML names" is_the_release_asked_for node
 check "npm runs" npm --version
 check "npx runs" npx --version
 check "corepack runs" corepack --version
@@ -300,7 +299,7 @@ fresh_project numbers
 check "a project installs its packages with npm ci, and runs" installs_npm_packages
 
 check "bun and bunx are the kit's" from_usr_local bun bunx
-check "bun is the release the kit's YAML names" bun_is_the_release_asked_for
+check "bun is the release the kit's YAML names" is_the_release_asked_for bun
 check "bun bundles a client into one file, with no download" bundles_a_client
 check "bunx runs a project's program" bunx_runs_a_program
 
