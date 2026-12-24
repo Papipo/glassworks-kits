@@ -33,9 +33,9 @@ capabilities:
       content: |
         ## Image tools
 
-        - ImageMagick 7 is `magick`: `magick identify`, `magick compare`, `magick montage` and so on. The IM6 names `convert`, `identify`, `montage`, `compare`, `composite` and `mogrify` also exist. It reads and writes PSD: `file.psd[N]` is layer N, and `[0]` is the flattened image.
+        - ImageMagick 7 is `magick`; the IM6 names (`convert`, `identify`, `montage`, `compare`, `composite`, `mogrify`) work too. It reads and writes PSD: `file.psd[N]` is layer N, and `[0]` is the flattened image.
         - webp's tools: `cwebp`, `dwebp`, `gif2webp`, `img2webp`, `webpinfo`, `webpmux`.
-        - Ghostscript's ICC profiles are in `/usr/share/color/icc/ghostscript/`: `magick in.psd -profile /usr/share/color/icc/ghostscript/srgb.icc out.png`.
+        - Ghostscript's ICC profiles are in `/usr/share/color/icc/ghostscript/`: `magick 'in.psd[0]' -profile /usr/share/color/icc/ghostscript/srgb.icc out.png`.
         - Ghostscript itself (`gs`) isn't here, so PDF, PS and EPS can't be read.
-        - ImageMagick's policy refuses an input given as a URL: download the file first. An image takes at most 256 MP and 1 GiB of memory; what goes past that is kept on disk, more slowly.
+        - ImageMagick's policy refuses an input given as a URL: download the file first. A caption can't read a file with `@`: give the text itself. At most 256 MP and 1 GiB of an image's pixels are kept in memory, the rest on disk, more slowly; an image past 32000 pixels a side or 2 GiB of disk is refused.
         - `/opt/image-tools/packages.txt` lists the packages and their versions: `dpkg -l` doesn't know them.
