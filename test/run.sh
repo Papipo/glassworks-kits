@@ -71,13 +71,15 @@ readme_gives_the_size() {
   [ "$(uname -m)" != x86_64 ] || grep -q "^It adds $size MB to the image on amd64\.$" "$root/$1/README.md"
 }
 
-# The c and sql kits take Ubuntu's packages for one sandbox: from the same
-# image and the same snapshot of the archive.
-kits_agree_on_ubuntu() {
-  for arg in ubuntuDigest snapshot; do
-    c=$(arg c "$arg")
+# kits_agree KIT KIT ARG...: the two kits, made for one sandbox, have the same
+# default for each arg.
+kits_agree() {
+  one=$1 other=$2
+  shift 2
+  for arg; do
+    value=$(arg "$one" "$arg")
     # An arg that neither has would compare as equal.
-    [ -n "$c" ] && [ "$c" = "$(arg sql "$arg")" ] || return 1
+    [ -n "$value" ] && [ "$value" = "$(arg "$other" "$arg")" ] || return 1
   done
 }
 
@@ -227,6 +229,45 @@ libraries_are_held_to_hashes() {
 project_sees_the_libraries() {
   uv venv --system-site-packages --python /usr/bin/python3 &&
     [ "$(without_network uv run --frozen --no-dev python -c 'import sys, torch; print(sys.prefix, torch.__file__)')" = "$PWD/.venv /opt/python-ml/site-packages/torch/__init__.py" ]
+}
+
+# Layer 1 of a PSD is the first of its own: 0 is all of them, flattened.
+reads_a_psd_layer() (
+  mkdir "$tmp/psd" && cd "$tmp/psd" &&
+    magick -size 8x8 xc:red -size 8x8 xc:blue t.psd &&
+    [ "$(magick identify -format '%m ' t.psd)" = "PSD PSD " ] &&
+    [ "$(magick 't.psd[1]' -format '%[pixel:p{0,0}]' info:)" = "srgb(0,0,255)" ]
+)
+
+# compare exits with 1 for images that differ, and with 2 when it can't tell.
+compares_images() (
+  mkdir "$tmp/compare" && cd "$tmp/compare" &&
+    magick -size 8x8 xc:red red.png &&
+    magick -size 8x8 xc:blue blue.png &&
+    magick compare -metric AE red.png red.png null: || return 1
+  magick compare -metric AE red.png blue.png null:
+  [ $? -eq 1 ]
+)
+
+writes_a_webp() (
+  mkdir "$tmp/webp" && cd "$tmp/webp" &&
+    magick -size 8x8 xc:red -profile /usr/share/color/icc/ghostscript/srgb.icc red.png &&
+    cwebp -quiet red.png -o red.webp &&
+    webpinfo -quiet red.webp
+)
+
+# The image's dpkg knows none of the packages the image-tools kit lists: the kit
+# brings only what the image lacks. A hardened package's version says dhi, and
+# none of those is from Debian's snapshot.
+image_tools_are_debians() {
+  list=/opt/image-tools/packages.txt
+  for package in imagemagick webp libgs-common; do
+    grep "^$package " "$list" || return 1
+  done
+  ! grep dhi "$list" || return 1
+  cut -d' ' -f1 "$list" | while read -r package; do
+    ! dpkg-query -W "$package" 2>/dev/null || return 1
+  done
 }
 
 sql_skill_is_the_sql_kits() {
@@ -387,7 +428,7 @@ check "sqlc runs" sqlc version
 check "sqlite3 runs" sqlite3 --version
 fresh_project catalogue
 check "parrot generates a module from a .sql file and a SQLite database, with no download" generates_queries
-check "the c and sql kits take the same Ubuntu" kits_agree_on_ubuntu
+check "the c and sql kits take the same Ubuntu" kits_agree c sql ubuntuDigest snapshot
 check "the sql skill comes with the sql kit, not the gleam kit" sql_skill_is_the_sql_kits
 
 check "node, npm, npx and corepack are the kit's" come_from /usr/local/bin node npm npx corepack
@@ -417,6 +458,14 @@ check "the agent can write none of the python-ml kit's files" agent_cannot_write
 fresh_project greeting
 check "a Python project's environment imports torch, with no download" project_sees_the_libraries
 check "the python-ml kit's README gives the size it adds" readme_gives_the_size python-ml
+
+check "ImageMagick, by its IM6 names too, and the webp tools are in /usr/bin" come_from /usr/bin \
+  magick convert identify montage compare composite mogrify cwebp dwebp gif2webp img2webp webpinfo webpmux
+check "magick reads a layer of a PSD" reads_a_psd_layer
+check "magick compares two images" compares_images
+check "an image with Ghostscript's sRGB profile becomes a webp" writes_a_webp
+check "the image-tools kit lists its packages, Debian's and none of the image's" image_tools_are_debians
+check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
