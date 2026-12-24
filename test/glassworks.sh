@@ -88,6 +88,26 @@ END
   sh "$root/sql/debian.sh" provides <"$tmp/status" >"$tmp/provided" && diff "$tmp/expected" "$tmp/provided"
 }
 
+# debian_sh_refuses MESSAGE CALL...: the script's call fails, and says that.
+debian_sh_refuses() {
+  message=$1
+  shift
+  ! sh "$root/sql/debian.sh" "$@" >"$tmp/said" 2>&1 || { echo "not refused: $message"; return 1; }
+  cat "$tmp/said"
+  grep -qxF -e "$message" "$tmp/said"
+}
+
+debian_sh_keeps_the_images_packages() {
+  printf '%s\n' 'one 1.0' 'two 1.0' >"$tmp/image"
+  printf '%s\n' 'new 1.0' 'one 1.0' 'two 1.0' >"$tmp/added"
+  printf '%s\n' 'one 1.0' 'two 1.1' >"$tmp/changed"
+  printf '%s\n' 'new 1.0' 'one 1.0' >"$tmp/gone"
+  sh "$root/sql/debian.sh" unchanged "$tmp/image" "$tmp/added" || return 1
+  for after in changed gone; do
+    debian_sh_refuses "the snapshot changes packages of the image: two 1.0" unchanged "$tmp/image" "$tmp/$after" || return 1
+  done
+}
+
 # sbx builds a kit from its own folder, so each has its copy.
 kits_share_debian_sh() {
   set -- "$root"/*/debian.sh
@@ -255,6 +275,7 @@ check "the playwright and image-tools kits are made in the same image, from the 
 check "the sql and image-tools kits are made in the same image, from the same snapshot" kits_agree sql image-tools imageDigest snapshot
 check "the image-tools, playwright and sql kits' builds see a package of the image that is removed" builds_list_installed_packages_alone
 check "the image's rebuilds provide Debian's versions, dirmngr apart, when a kit is built" rebuilds_provide_debians_version
+check "a kit's build is refused if installing changes or removes a package of the image" debian_sh_keeps_the_images_packages
 check "every kit's debian.sh is the same" kits_share_debian_sh
 check "a kit whose debian.sh differs by a byte is refused" refused kits_share_debian_sh \
   "sed '1s/\$/ /' sql/debian.sh >node/debian.sh"
