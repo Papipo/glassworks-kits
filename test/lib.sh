@@ -109,6 +109,17 @@ project_with_a_program() {
     chmod +x node_modules/.bin/kit-greeting
 }
 
+# run_check KIT NAME: runs the script that the kit's checks.yaml has for that check
+# or action, in the current folder and with no network.
+run_check() {
+  command=$(awk -v name="  - name: $2" '
+    /^  - name: / { on = $0 == name; script = 0 }
+    on && script && sub(/^        /, "") { print }
+    on && /^      - \|$/ { script = 1 }
+  ' "$root/$1/checks.yaml") && [ -n "$command" ] || { echo "no script of $2"; return 1; }
+  without_network sh -c "$command"
+}
+
 # python_runs NAME: runs the command that the python kit's checks.yaml has for
 # that check or action, a list on one line. An item with a comma in it is one
 # this can't read.
