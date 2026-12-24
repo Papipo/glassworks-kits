@@ -108,6 +108,23 @@ debian_sh_keeps_the_images_packages() {
   done
 }
 
+debian_sh_ships_what_a_program_needs() {
+  cat >"$tmp/expected" <<'END'
+/etc/alternatives/tool
+/etc/machine-id.conf
+/etc/passwd
+/etc/tool/passwd-
+/usr/bin/tool
+/usr/share/docs/tool
+/usr/share/tool/man/data
+END
+  {
+    cat "$tmp/expected"
+    printf '/usr/share/%s/tool\n' doc man info lintian bug locale
+    printf '/etc/%s\n' machine-id .pwd.lock passwd- shadow- group- gshadow- subuid- subgid-
+  } | sh "$root/sql/debian.sh" shipped >"$tmp/shipped" && diff "$tmp/expected" "$tmp/shipped"
+}
+
 # sbx builds a kit from its own folder, so each has its copy.
 kits_share_debian_sh() {
   set -- "$root"/*/debian.sh
@@ -276,6 +293,7 @@ check "the sql and image-tools kits are made in the same image, from the same sn
 check "the image-tools, playwright and sql kits' builds see a package of the image that is removed" builds_list_installed_packages_alone
 check "the image's rebuilds provide Debian's versions, dirmngr apart, when a kit is built" rebuilds_provide_debians_version
 check "a kit's build is refused if installing changes or removes a package of the image" debian_sh_keeps_the_images_packages
+check "a kit ships no documentation, nor what installing leaves in /etc" debian_sh_ships_what_a_program_needs
 check "every kit's debian.sh is the same" kits_share_debian_sh
 check "a kit whose debian.sh differs by a byte is refused" refused kits_share_debian_sh \
   "sed '1s/\$/ /' sql/debian.sh >node/debian.sh"
