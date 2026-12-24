@@ -1,0 +1,38 @@
+# Both take the project's own SQL alone: the files git tracks that are still
+# there, and new ones it doesn't ignore, but no links. With none they pass. With
+# some and no .sqruff they fail, for sqruff can't guess the dialect.
+checks:
+  - name: lint
+    load: light
+    command:
+      - sh
+      - -c
+      - |
+        git ls-files -z --cached --others --exclude-standard -- '*.sql' >/dev/null || exit
+        git ls-files -z --cached --others --exclude-standard -- '*.sql' |
+          xargs -0 sh -c '
+            for file; do shift; test -L "$file" || { test -f "$file" && set -- "$@" "./$file"; }; done
+            test $# = 0 && exit
+            test -f .sqruff || { echo "Add a .sqruff file that names the dialect of the SQL." >&2; exit 1; }
+            exec sqruff lint --parsing-errors "$@"
+          ' sh
+actions:
+  - name: format
+    load: light
+    command:
+      - sh
+      - -c
+      - |
+        git ls-files -z --cached --others --exclude-standard -- '*.sql' >/dev/null || exit
+        git ls-files -z --cached --others --exclude-standard -- '*.sql' |
+          xargs -0 sh -c '
+            for file; do shift; test -L "$file" || { test -f "$file" && set -- "$@" "./$file"; }; done
+            test $# = 0 && exit
+            test -f .sqruff || { echo "Add a .sqruff file that names the dialect of the SQL." >&2; exit 1; }
+            exec sqruff fix "$@"
+          ' sh
+    writes: ["**/*.sql"]
+    check: commit
+on_write:
+  - paths: ["**/*.sql"]
+    action: sql.format

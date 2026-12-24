@@ -62,6 +62,131 @@ generates_queries() {
     [ "$(without_network gleam run)" = "Dune has 412 pages and is in print" ]
 }
 
+# AUTOINCREMENT is SQLite's own: the dialect is the one .sqruff names.
+sqruff_lints_and_formats() (
+  mkdir "$tmp/sqruff" && cd "$tmp/sqruff" &&
+    printf '%s\n' '[sqruff]' 'dialect = sqlite' >.sqruff &&
+    printf '%s\n' 'CREATE TABLE books (' '    id INTEGER PRIMARY KEY AUTOINCREMENT,' '    title TEXT NOT NULL' ');' >good.sql &&
+    echo 'SELECT title from  books;' >bad.sql &&
+    without_network sqruff lint good.sql &&
+    ! without_network sqruff lint bad.sql &&
+    without_network sqruff fix bad.sql &&
+    [ "$(cat bad.sql)" = 'SELECT title FROM books;' ] &&
+    without_network sqruff lint bad.sql
+)
+
+# With one of these templaters, a project's .sqruff could make linting run the
+# project's code.
+sqruff_loads_no_python() {
+  templaters=$(sqruff templaters 2>&1)
+  status=$?
+  printf '%s\n' "$templaters"
+  [ "$status" -eq 0 ] && ! printf '%s\n' "$templaters" | grep -qiE 'python|jinja|dbt'
+}
+
+# sql_check NAME: runs that check or action as the sql kit's checks.yaml has it,
+# in the current folder and with no network.
+sql_check() {
+  command=$(awk -v name="  - name: $1" '
+    /^  - name: / { on = $0 == name; script = 0 }
+    on && script && sub(/^        /, "") { print }
+    on && /^      - \|$/ { script = 1 }
+  ' "$root/sql/checks.yaml") && [ -n "$command" ] || { echo "no script of $1"; return 1; }
+  without_network sh -c "$command"
+}
+
+# sql_project: a new git repository, as the current folder, that ignores build/,
+# where a dependency's SQL is.
+sql_project() {
+  cd "$(mktemp -d "$tmp/sql.XXXXXX")" &&
+    git init -q &&
+    echo build/ >.gitignore &&
+    mkdir build &&
+    echo 'SELECT title from  books;' >build/dependency.sql
+}
+
+names_its_dialect() { printf '%s\n' '[sqruff]' 'dialect = sqlite' >.sqruff; }
+
+# The project's own SQL is what git tracks and what is new and not ignored.
+sql_checks_take_the_projects_own() (
+  sql_project && names_its_dialect &&
+    mkdir queries &&
+    echo 'SELECT title from  books;' | tee tracked.sql >'queries/new one.sql' &&
+    git add tracked.sql &&
+    ! sql_check lint &&
+    sql_check format &&
+    [ "$(cat tracked.sql)" = 'SELECT title FROM books;' ] &&
+    [ "$(cat 'queries/new one.sql')" = 'SELECT title FROM books;' ] &&
+    [ "$(cat build/dependency.sql)" = 'SELECT title from  books;' ] &&
+    sql_check lint
+)
+
+# sqruff can't guess the dialect: the checks ask for the file that names it.
+sql_checks_ask_for_a_dialect() (
+  sql_project &&
+    echo 'SELECT title from  books;' >bad.sql || return 1
+  for name in lint format; do
+    ! sql_check "$name" >said 2>&1 || return 1
+    cat said
+    grep -F .sqruff said | grep -q dialect || return 1
+  done
+  [ "$(cat bad.sql)" = 'SELECT title from  books;' ]
+)
+
+# A dependency's SQL is there, and no .sqruff.
+sql_checks_pass_without_sql() (
+  sql_project && sql_check lint && sql_check format
+)
+
+# A file that git tracks and that is gone from the folder is no file to check.
+sql_checks_pass_over_a_file_gone() (
+  sql_project &&
+    echo 'SELECT title from  books;' >gone.sql &&
+    git add gone.sql &&
+    rm gone.sql &&
+    sql_check lint && sql_check format &&
+    names_its_dialect &&
+    echo 'SELECT title from  books;' >bad.sql &&
+    sql_check format &&
+    [ "$(cat bad.sql)" = 'SELECT title FROM books;' ] &&
+    [ ! -e gone.sql ] &&
+    sql_check lint
+)
+
+# A link's target may be outside the project, or a dependency's: neither is the
+# project's own SQL.
+sql_checks_pass_over_links() (
+  sql_project && names_its_dialect &&
+    ln -s build/dependency.sql link.sql &&
+    git add link.sql &&
+    sql_check lint && sql_check format &&
+    [ -L link.sql ] &&
+    [ "$(cat build/dependency.sql)" = 'SELECT title from  books;' ]
+)
+
+# A file that sqruff can't parse wasn't checked: that is no pass.
+sql_lint_fails_what_is_no_sql() (
+  sql_project && names_its_dialect &&
+    echo 'This is no SQL.' >prose.sql &&
+    ! sql_check lint
+)
+
+# With no git to say which files are the project's, nothing is checked: that is
+# no pass.
+sql_checks_fail_outside_git() (
+  sql_project && names_its_dialect &&
+    rm -rf .git &&
+    ! sql_check lint && ! sql_check format
+)
+
+# Git finds the repository, and can't read which files it tracks.
+sql_checks_fail_with_a_corrupt_index() (
+  sql_project && names_its_dialect &&
+    echo broken >.git/index &&
+    git rev-parse --git-dir &&
+    ! sql_check lint && ! sql_check format
+)
+
 # readme_gives_the_size KIT: the kit's README gives the size its image says it
 # adds. The figure is amd64's: on another architecture there is nothing to
 # compare.
@@ -97,10 +222,11 @@ come_from() {
   done
 }
 
-# is_the_release_asked_for PROGRAM: it says it is the version that the YAML of
-# the kit of its name gives. Node writes a v before its own.
+# is_the_release_asked_for PROGRAM [KIT ARG]: it says it is the version that the
+# kit's YAML gives: that of the kit of its name, in version, unless told
+# otherwise. Node writes a v before its own, and sqruff its name.
 is_the_release_asked_for() {
-  got=$("$1" --version) && [ "${got#v}" = "$(arg "$1" version)" ]
+  got=$("$1" --version) && got=${got##* } && [ "${got#v}" = "$(arg "${2:-$1}" "${3:-version}")" ]
 }
 
 # fetch goes through the sandbox's proxy to the host the kit allows.
@@ -503,6 +629,18 @@ check "a project that depends on sqlight builds and queries, fetching only its p
 
 check "sqlc runs" sqlc version
 check "sqlite3 runs" sqlite3 --version
+check "sqruff is the kit's" come_from /usr/local/bin sqruff
+check "sqruff is the release the kit's YAML names" is_the_release_asked_for sqruff sql sqruffVersion
+check "sqruff lints and formats SQLite's SQL, with no network" sqruff_lints_and_formats
+check "sqruff has no templater that runs Python" sqruff_loads_no_python
+check "the sql kit's checks take the project's own SQL, and no dependency's" sql_checks_take_the_projects_own
+check "the sql kit's checks fail in a project with SQL and no .sqruff" sql_checks_ask_for_a_dialect
+check "the sql kit's checks pass in a project with no SQL of its own" sql_checks_pass_without_sql
+check "the sql kit's checks pass over a file that git tracks and is gone" sql_checks_pass_over_a_file_gone
+check "the sql kit's checks pass over links, and leave their targets as they are" sql_checks_pass_over_links
+check "the sql kit's checks fail a file that isn't SQL, in lint" sql_lint_fails_what_is_no_sql
+check "the sql kit's checks fail outside a git repository" sql_checks_fail_outside_git
+check "the sql kit's checks fail in a repository whose index is corrupt" sql_checks_fail_with_a_corrupt_index
 fresh_project catalogue
 check "parrot generates a module from a .sql file and a SQLite database, with no download" generates_queries
 check "the c and sql kits take the same Ubuntu" kits_agree c sql ubuntuDigest snapshot
