@@ -8,7 +8,8 @@ import sqlight
 pub fn main() -> Nil {
   use connection <- sqlight.with_connection("catalogue.db")
 
-  let #(statement, parameters) = sql.add_book(title: "Dune", pages: 412)
+  let #(statement, parameters) =
+    sql.add_book(title: "Dune", pages: 412, in_print: True)
   let assert Ok(values) = parameter.to_sqlight(parameters)
   let assert Ok(_) =
     sqlight.query(
@@ -22,5 +23,15 @@ pub fn main() -> Nil {
   let assert Ok(values) = parameter.to_sqlight(parameters)
   let assert Ok([book]) =
     sqlight.query(statement, on: connection, with: values, expecting: decoder)
-  io.println(book.title <> " has " <> int.to_string(book.pages) <> " pages")
+  let availability = case book.in_print {
+    True -> "in print"
+    False -> "out of print"
+  }
+  io.println(
+    book.title
+    <> " has "
+    <> int.to_string(book.pages)
+    <> " pages and is "
+    <> availability,
+  )
 }

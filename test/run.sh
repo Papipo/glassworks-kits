@@ -59,7 +59,7 @@ generates_queries() {
     awk '/^```gleam$/ { n++; on = n == 1; next } /^```$/ { on = 0 } on' \
       "$root/sql/skills/sql-squirrel-parrot/SKILL.md" >src/catalogue/parameter.gleam &&
     cp run/catalogue.gleam src/ &&
-    [ "$(without_network gleam run)" = "Dune has 412 pages" ]
+    [ "$(without_network gleam run)" = "Dune has 412 pages and is in print" ]
 }
 
 # The c kit's README gives the size the kit's image says it adds. The figure
