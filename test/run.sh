@@ -208,6 +208,11 @@ agent_cannot_write() {
   ! find "$@" -writable | grep .
 }
 
+# commands DOCKERFILE: its commands, one a line, without the comments.
+commands() {
+  awk '/^ *#/ { next } sub(/\\$/, "") { printf "%s", $0; next } { print }' "$1" | tr ';&|' '\n\n\n'
+}
+
 # The python-ml kit's image takes no file but those its requirements.txt has the
 # hash of: every requirement there is one version with a hash, and every install
 # of the dockerfile asks for them and builds nothing from source, whose build
@@ -220,9 +225,7 @@ libraries_are_held_to_hashes() {
     { end(); requirement = $0; hashed = 0; if (!/^[a-z0-9-]+==[^ ]+ ;/) { print "not one version: " $0; bad = 1 } }
     END { end(); exit bad || requirement == "" }
   ' "$root/python-ml/requirements.txt" || return 1
-  # One command a line, without the comments.
-  installs=$(awk '/^ *#/ { next } sub(/\\$/, "") { printf "%s", $0; next } { print }' "$root/python-ml/python-ml.dockerfile" |
-    tr ';&|' '\n\n\n' | grep 'pip.* install') || return 1
+  installs=$(commands "$root/python-ml/python-ml.dockerfile" | grep 'pip.* install') || return 1
   ! printf '%s\n' "$installs" | grep -v -e ' --require-hashes' || return 1
   ! printf '%s\n' "$installs" | grep -v -e ' --only-binary :all:'
 }
@@ -312,6 +315,22 @@ packages_are_debians() {
 # the arg, so the two are set together.
 installer_is_of_the_release_asked_for() {
   grep -xF "    \"playwright\": \"$(arg playwright version)\"" "$root/playwright/package.json"
+}
+
+# npm ci checks a hash that the lockfile has, and takes a package without one:
+# so every package there has its hash and comes from npm's registry, and the
+# dockerfile runs npm in no other way, nor any package's own scripts.
+installer_is_held_to_hashes() {
+  node -e '
+    const { packages } = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    const entries = Object.entries(packages).filter(([path]) => path !== "");
+    const bad = entries.filter(([, { integrity, resolved }]) =>
+      !/^sha512-[A-Za-z0-9+/]{86}==$/.test(integrity) || !String(resolved).startsWith("https://registry.npmjs.org/"));
+    for (const [path] of bad) console.log("no hash, or not from the registry: " + path);
+    process.exit(bad.length > 0 || entries.length === 0 ? 1 : 0);
+  ' "$root/playwright/package-lock.json" || return 1
+  uses=$(commands "$root/playwright/playwright.dockerfile" | grep -wE 'npm|npx') || return 1
+  ! printf '%s\n' "$uses" | grep -vxE ' *npm ci --ignore-scripts( --no-(fund|audit))*'
 }
 
 # The comparison the playwright kit's context asks for before the tests run, and
@@ -452,13 +471,13 @@ agents_load_what_they_share() {
   done
 }
 
-# refused CHECK CHANGE: CHECK passes on a copy of the glassworks, node and
-# python-ml kits and fails once the shell command CHANGE alters it, so a check
+# refused CHECK CHANGE: CHECK passes on a copy of the glassworks, node, python-ml
+# and playwright kits and fails once the shell command CHANGE alters it, so a check
 # weakened by mistake shows, and one that can't run doesn't count as refusing.
 refused() {
   rm -rf "$tmp/copy"
   mkdir "$tmp/copy"
-  cp -R "$root/glassworks" "$root/node" "$root/python-ml" "$tmp/copy/"
+  cp -R "$root/glassworks" "$root/node" "$root/python-ml" "$root/playwright" "$tmp/copy/"
   (root="$tmp/copy" && "$1") >/dev/null 2>&1 || return 1
   (cd "$tmp/copy" && sh -c "$2") || return 1
   ! (root="$tmp/copy" && "$1") >/dev/null 2>&1
@@ -562,6 +581,13 @@ check "an install that asks for no hashes is refused" refused libraries_are_held
   "sed -i '/^ *#/!s/ --require-hashes//' python-ml/python-ml.dockerfile"
 check "an install that may build from source is refused" refused libraries_are_held_to_hashes \
   "sed -i '/^ *#/!s/ --only-binary :all://' python-ml/python-ml.dockerfile"
+check "the playwright kit's installer is held to hashes, and runs no package's scripts" installer_is_held_to_hashes
+check "a package of the installer without a hash is refused" refused installer_is_held_to_hashes \
+  "sed -i '/\"node_modules\/playwright-core\"/,/}/{/\"integrity\"/d}' playwright/package-lock.json"
+check "a package of the installer from elsewhere is refused" refused installer_is_held_to_hashes \
+  "sed -i 's#https://registry\.npmjs\.org/playwright-core/#https://example.com/playwright-core/#' playwright/package-lock.json"
+check "an install that runs packages' scripts is refused" refused installer_is_held_to_hashes \
+  "sed -i '/^ *#/!s/ --ignore-scripts//' playwright/playwright.dockerfile"
 check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
 check "every agent has its model, effort and tools" agents_are_as_listed
