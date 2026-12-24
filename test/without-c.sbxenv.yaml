@@ -1,0 +1,9 @@
+# The sandbox test/without-c.sh runs in: erlang and gleam with no c kit beside
+# them, and this copy of them as the workspace. See README.md.
+schemaVersion: "1"
+name: kits-test-without-c
+agent: claude
+workspace: ..
+kits:
+  - source: ../erlang
+  - source: ../gleam

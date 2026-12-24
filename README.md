@@ -1,6 +1,6 @@
 # glassworks-kits
 
-[sbx](https://docs.docker.com/ai/sandboxes/) kits: what a coding agent's sandbox needs to work in a language, and glassworks' agents. `erlang/`, `gleam/` and `glassworks/` are one kit each.
+[sbx](https://docs.docker.com/ai/sandboxes/) kits: what a coding agent's sandbox needs, and glassworks' agents. `erlang/`, `gleam/`, `glassworks/`, `c/` and `sql/` are one kit each.
 
 Use one by its address, pinned to the full id of a commit on `main`:
 
@@ -18,16 +18,20 @@ Anything but `on main` means it isn't: don't use it. A short id or a name can pr
 
 ## Tests
 
-[`test/run.sh`](test/run.sh) runs inside a sandbox made from the kits. It tries the tools on a small project, and checks that the standards, skills and agents are where Claude looks for them.
+Each test script runs inside a sandbox that an [environment file](https://docs.docker.com/ai/sandboxes/configuration/environment-files/) beside it declares, made with `sbx env`. [`test/run.sh`](test/run.sh) runs inside one made from the five kits, [`test/sbxenv.yaml`](test/sbxenv.yaml). It tries the tools on small projects, and checks that the standards, skills and agents are where Claude looks for them. [`test/without-c.sh`](test/without-c.sh) runs inside one made from `erlang` and `gleam` alone, [`test/without-c.sbxenv.yaml`](test/without-c.sbxenv.yaml), where a package that holds C must fail to build for lack of a compiler.
 
-The sandbox can write the folder it is given, and git runs what a `.git` folder names. So give it a copy of what is staged, and stay out of that copy yourself. At the root of your clone:
+A sandbox can write the folder it is given, and git runs what a `.git` folder names. So give each sandbox a copy of what is staged, made before either runs, and stay out of the copies yourself: the second sandbox's kits are then not built from a folder the first could write. Remove each by its name, as below, not with `sbx env rm`: that reads the environment file, which the sandbox could have replaced, and with `--force` runs its `lifecycle` commands on your machine. At the root of your clone:
 
 ```sh
 copy="$(mktemp -d)"
-git checkout-index --all --prefix="$copy/"
-sbx create --name kits-test --kit "$copy/erlang" --kit "$copy/gleam" --kit "$copy/glassworks" claude "$copy"
-sbx exec kits-test "$copy/test/run.sh"
+git checkout-index --all --prefix="$copy/kits/"
+git checkout-index --all --prefix="$copy/without-c/"
+sbx env create "$copy/kits/test"
+sbx env exec "$copy/kits/test" -- "$copy/kits/test/run.sh"
 sbx rm --force kits-test
+sbx env create "$copy/without-c/test/without-c.sbxenv.yaml"
+sbx env exec "$copy/without-c/test/without-c.sbxenv.yaml" -- "$copy/without-c/test/without-c.sh"
+sbx rm --force kits-test-without-c
 rm -rf "$copy"
 ```
 
