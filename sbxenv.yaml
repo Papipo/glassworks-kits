@@ -17,6 +17,8 @@ kits:
   - git+https://github.com/Papipo/glassworks-kits.git#ref=main&dir=glassworks
   - git+https://github.com/Papipo/glassworks-kits.git#ref=main&dir=gleam
   - git+https://github.com/Papipo/glassworks-kits.git#ref=main&dir=erlang
+  - git+https://github.com/Papipo/glassworks-kits.git#ref=main&dir=c
+  - git+https://github.com/Papipo/glassworks-kits.git#ref=main&dir=sql
 
 # Without a memory limit a sandbox can take half the machine's.
 sandboxOptions:
