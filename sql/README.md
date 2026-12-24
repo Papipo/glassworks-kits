@@ -11,11 +11,11 @@ What a project needs to lint and format its SQL, and to turn it into code with a
 
 The kit allows no host.
 
-Postgres's tools wait for the first project that needs them: `pg_dump` must match that project's server, and squawk lints only Postgres's migrations.
+Postgres's tools wait for the first project that needs them: `pg_dump` can't be older than that project's server, and squawk lints only Postgres's migrations.
 
 ## checks.yaml
 
-What a project's SQL checks are: data that nothing reads yet, and that no sandbox gets. A project asks for them with its `.sqruff` file.
+What a project's SQL checks are: data that nothing reads yet, and that no sandbox gets. `format` rewrites every SQL file under the project's folder that sqruff finds, dependencies included, unless a `.sqruffignore` leaves them out. A project with no `.sqruff` isn't checked at all.
 
 ## parrot
 
