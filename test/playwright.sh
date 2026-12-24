@@ -67,13 +67,29 @@ brings_only_the_shell_of_chromium() {
     ! ls -d /opt/ms-playwright/chromium-*
 }
 
+# Debian gives it to a group that apt makes and the sandbox lacks, and makes it
+# setuid.
+launch_helper_is_plain() {
+  find /usr -name dbus-daemon-launch-helper -ls | grep . &&
+    ! find /usr -name dbus-daemon-launch-helper \( ! -uid 0 -o ! -gid 0 -o -perm /6000 \) | grep .
+}
+
+# getcap succeeds for a file it can't read too, and says so.
+ptp_helper_has_no_capabilities() {
+  helper=$(find /usr -name gst-ptp-helper) && [ -n "$helper" ] || { echo "no gst-ptp-helper"; return 1; }
+  capabilities=$(/usr/sbin/getcap "$helper" 2>&1)
+  [ -z "$capabilities" ] || { echo "$capabilities"; return 1; }
+}
+
 check "the playwright kit's package.json has the installer of the release its YAML names" installer_is_of_the_release_asked_for
 fresh_project browsers
 check "a project's Playwright, the kit's browsers and its YAML's version are of one release" project_browsers_and_kit_are_of_one_release
 check "a project's tests run in Chromium and in WebKit, with no download" tests_in_both_browsers
 check "the e2e check refuses a project of another Playwright release, and starts no test" e2e_refuses_another_release
 check "the playwright kit brings Chromium's headless shell and WebKit, and no full Chromium" brings_only_the_shell_of_chromium
-check "the agent can write none of the playwright kit's files" agent_cannot_write /opt/ms-playwright /opt/playwright
+check "the agent can write nothing in /opt/ms-playwright and /opt/playwright" agent_cannot_write /opt/ms-playwright /opt/playwright
+check "D-Bus's launch helper is root's, and neither setuid nor setgid" launch_helper_is_plain
+check "GStreamer's PTP helper has no capabilities" ptp_helper_has_no_capabilities
 check "the playwright kit lists its packages, Debian's and none of the image's" packages_are_debians playwright libnss3 libgles2
 check "the playwright kit's README gives the size it adds" readme_gives_the_size playwright
 check "the playwright kit's installer is held to hashes, and runs no package's scripts" installer_is_held_to_hashes
