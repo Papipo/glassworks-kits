@@ -88,8 +88,7 @@ arg() {
   awk -v name="  $2:" '$0 == name { on = 1 } on && /^    default:/ { gsub(/"/, ""); print $2; exit }' "$root/$1/$1.yaml"
 }
 
-# come_from FOLDER PROGRAM...: the PATH gives each program from that folder:
-# /usr/local/bin has the kits', and /usr/bin the image's.
+# come_from FOLDER PROGRAM...: the PATH gives each program from that folder.
 come_from() {
   folder=$1
   shift
@@ -292,8 +291,8 @@ ghostscript_is_not_here() {
 }
 
 # The image's dpkg knows none of the packages the image-tools kit lists: the kit
-# brings only what the image lacks. A hardened package's version says dhi, and
-# none of those is from Debian's snapshot.
+# brings only what the image lacks. All of them are Debian's own: a package
+# rebuilt for the hardened image has dhi in its version.
 image_tools_are_debians() {
   list=/opt/image-tools/packages.txt
   for package in imagemagick webp libgs-common; do
