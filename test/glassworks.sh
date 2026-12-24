@@ -37,13 +37,12 @@ kits_ask_for_no_more() {
   ' "$root"/*/*.yaml | grep .
 }
 
-# Comments aside, an environment file is these lines and its kits, its own among
-# them. A key such as lifecycle would run commands outside the sandbox. It is
-# plain text first: YAML ends a comment at a carriage return, where sed sees one
-# line.
+# Keeps off the main branch an environment file that declares more than its
+# sandbox and its kits; CI's runner makes each one's sandbox before this runs.
 sandboxes_are_only_their_kits() {
   for file in "$root"/test/*.sbxenv.yaml; do
     kit=$(basename "$file" .sbxenv.yaml)
+    [ ! -L "$file" ] || { echo "a link: $file"; return 1; }
     plain_text "$file" || return 1
     beside=$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file")
     {
