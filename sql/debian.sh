@@ -11,9 +11,10 @@ set -eu
 export LC_ALL=C
 
 # Some of Debian's packages ask for another by its exact version, as sqlite3 does
-# for libsqlite3-0. The image has rebuilds, whose versions are Debian's with a
-# suffix: +dhiN, after a +deb13u0 where Debian's has no +deb13uN. This makes
-# dpkg's status say that each provides Debian's version of itself too.
+# for libsqlite3-0, and libc6-dev for libc6. The image has rebuilds, whose
+# versions are Debian's with a suffix: +dhiN, after a +deb13u0 where Debian's has
+# no +deb13uN. This makes dpkg's status say that each provides Debian's version
+# of itself too.
 # Not dirmngr: the image's gnupg breaks every dirmngr older than the rebuild, and
 # a rebuild that also provides Debian's version counts as one.
 provides() {
