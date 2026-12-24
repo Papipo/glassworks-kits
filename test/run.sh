@@ -320,7 +320,7 @@ project_browsers_and_kit_are_of_one_release() {
   release=$(arg playwright version) && [ -n "$release" ] &&
     npm ci &&
     [ "$(npx --no -- playwright --version)" = "Version $release" ] &&
-    [ "$(cat /opt/ms-playwright/playwright-version.txt)" = "$release" ]
+    [ "$(cat /opt/playwright/playwright-version.txt)" = "$release" ]
 }
 
 # In the project that the check above installed. A browser that isn't in the kit
