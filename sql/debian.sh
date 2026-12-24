@@ -39,6 +39,14 @@ files() { find /usr /etc ! -type d | sort; }
 
 fail() { echo "$1" >&2; exit 1; }
 
+# unchanged BEFORE AFTER: every package of the first list is in the second. One
+# that isn't means that what is copied out was built for another version of it
+# than the sandbox has.
+unchanged() {
+  changed=$(comm -23 "$1" "$2")
+  [ -z "$changed" ] || fail "the snapshot changes packages of the image: $changed"
+}
+
 prepare() {
   # The snapshot is the only source, checked against Debian's keys: the main
   # archive, and the one that security fixes come out in first. A snapshot's
@@ -69,10 +77,7 @@ collect() {
   done
 
   installed >/tmp/after
-  # One that changed means that what is copied out was built for another version
-  # of it than the sandbox has.
-  comm -23 /tmp/image /tmp/after >/tmp/changed
-  if grep . /tmp/changed; then fail "the snapshot changes packages of the image"; fi
+  unchanged /tmp/image /tmp/after
 
   # Not the files dpkg -L lists: no package owns an alternative's link.
   files | comm -13 /tmp/had - |
@@ -90,7 +95,6 @@ collect() {
 }
 
 case "$1" in
-  prepare | provides | installed) "$1" ;;
-  collect) collect "$2" ;;
+  prepare | provides | installed | unchanged | collect) "$@" ;;
   *) fail "debian.sh: no such call: $1" ;;
 esac
