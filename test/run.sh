@@ -109,6 +109,29 @@ installs_npm_packages() {
     [ "$(node main.js)" = '"42" is a number: true, "forty-two": false' ]
 }
 
+# project_with_a_program: a new project, as the current folder, that has a
+# package's program, kit-greeting.
+project_with_a_program() {
+  cd "$(mktemp -d "$tmp/program.XXXXXX")" &&
+    mkdir -p node_modules/.bin &&
+    echo '{ "name": "program-test", "private": true }' >package.json &&
+    printf '%s\n' '#!/bin/sh' 'echo "run by the project"' >node_modules/.bin/kit-greeting &&
+    chmod +x node_modules/.bin/kit-greeting
+}
+
+# npx --no runs the program of a package the project has. It refuses one the
+# project doesn't have, though the registry, which the kit allows, has it, and
+# installs nothing.
+npx_runs_only_the_projects() (
+  project_with_a_program &&
+    [ "$(without_network npx --no -- kit-greeting)" = "run by the project" ] || return 1
+  export npm_config_cache="$PWD/cache"
+  ! npx --no -- semver 1.2.3 >refusal 2>&1 || return 1
+  cat refusal
+  grep -q 'canceled due to missing packages' refusal &&
+    ! find cache -name node_modules | grep .
+)
+
 # A client's entry and the module it imports become one file, as
 # Lustre's build asks of a system Bun.
 bundles_a_client() (
@@ -122,11 +145,8 @@ bundles_a_client() (
 
 # bunx runs the program of a package the project has, and fetches nothing.
 bunx_runs_a_program() (
-  mkdir -p "$tmp/bunx/node_modules/.bin" && cd "$tmp/bunx" &&
-    echo '{ "name": "bunx-test", "private": true }' >package.json &&
-    printf '%s\n' '#!/bin/sh' 'echo "run by bunx"' >node_modules/.bin/kit-greeting &&
-    chmod +x node_modules/.bin/kit-greeting &&
-    [ "$(without_network bunx kit-greeting)" = "run by bunx" ]
+  project_with_a_program &&
+    [ "$(without_network bunx kit-greeting)" = "run by the project" ]
 )
 
 sql_skill_is_the_sql_kits() {
@@ -292,7 +312,7 @@ check "the sql skill comes with the sql kit, not the gleam kit" sql_skill_is_the
 
 check "node, npm, npx and corepack are the kit's" from_usr_local node npm npx corepack
 check "node is the release the kit's YAML names" is_the_release_asked_for node
-check "npx runs" npx --version
+check "npx --no runs a project's program, and installs none" npx_runs_only_the_projects
 check "corepack runs" corepack --version
 check "node fetches from the registry" node_fetches
 fresh_project numbers
