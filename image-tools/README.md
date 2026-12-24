@@ -11,7 +11,7 @@ ImageMagick 7, webp's tools and Ghostscript's ICC profiles, for taking screensho
 
 [`policy.xml`](policy.xml) is ImageMagick's policy: Debian's, with FTP added to the URLs it refuses. An input given as a URL is refused, and a caption can't read a file with `@`. At most 256 MP and 1 GiB of an image's pixels are kept in memory, the rest on disk, more slowly; an image past 32000 pixels a side or 2 GiB of disk is refused. The policy holds for what `magick` is given, not against the agent: a policy in `~/.config/ImageMagick` can loosen it.
 
-It adds SIZE MB to the image on amd64.
+It adds 231 MB to the image on amd64.
 
 It opens no host.
 
