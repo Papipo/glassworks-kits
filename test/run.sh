@@ -172,6 +172,12 @@ interpreter_takes_nothing() {
     grep -E 'Permission denied|externally managed' "$tmp/refusal"
 }
 
+# Which versions there are is for the index to say; uv run --frozen never asks
+# it, for uv.lock has the addresses of the files.
+uv_asks_the_index() {
+  echo 'pytest==9.0.2' | uv pip compile --no-cache --no-deps - | grep -xF 'pytest==9.0.2'
+}
+
 imports_the_libraries() {
   without_network python3 -c '
 import gymnasium, onnx, onnxruntime, onnxscript, sb3_contrib, stable_baselines3, torch
@@ -392,6 +398,7 @@ check "a Python project's environment is made from its uv.lock, and its tests pa
 check "ruff checks a Python project" uv run --frozen ruff check
 check "ruff formats a Python project" uv run --frozen ruff format --check
 check "the image's interpreter takes no package" interpreter_takes_nothing
+check "uv finds a package in PyPI's index" uv_asks_the_index
 
 check "the machine learning libraries import in the image's interpreter, with no network" imports_the_libraries
 check "the python-ml kit's libraries are the versions its requirements.txt names" libraries_are_the_versions_required
