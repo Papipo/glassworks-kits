@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
-# sqlc from its official release, checked against the checksums kept here, the
-# sqlite3 shell from the packages of the distribution the sandbox is made of,
-# and the skill, in an image that is only these files.
+# sqlc and sqruff from their official releases, checked against the checksums
+# kept here, the sqlite3 shell from the packages of the distribution the sandbox
+# is made of, and the skill, in an image that is only these files.
 ARG UBUNTU_DIGEST
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS sqlc
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS releases
 
 ARG TARGETARCH
 # The release and the sha256 of its program for each architecture: sql.yaml has
@@ -34,6 +34,26 @@ RUN set -eu; \
     cd /; rm -rf /tmp/dl; \
     [ "$(/out/usr/local/bin/sqlc version)" = "v${SQLC_VERSION}" ]
 
+# These checksums are of the archives.
+ARG SQRUFF_VERSION
+ARG SQRUFF_SHA256_AMD64
+ARG SQRUFF_SHA256_ARM64
+RUN set -eu; \
+    case "$TARGETARCH" in \
+      amd64) arch=x86_64; sum="$SQRUFF_SHA256_AMD64" ;; \
+      arm64) arch=aarch64; sum="$SQRUFF_SHA256_ARM64" ;; \
+      *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    mkdir /tmp/dl; \
+    cd /tmp/dl; \
+    curl -fsSL -o sqruff.tar.gz "https://github.com/quarylabs/sqruff/releases/download/v${SQRUFF_VERSION}/sqruff-linux-${arch}-musl.tar.gz"; \
+    echo "$sum  sqruff.tar.gz" | sha256sum -c -; \
+    tar -xzOf sqruff.tar.gz sqruff > sqruff; \
+    install -m 0755 -o 0 -g 0 sqruff /out/usr/local/bin/sqruff; \
+    cd /; rm -rf /tmp/dl; \
+    said="$(/out/usr/local/bin/sqruff --version)"; \
+    [ "${said##* }" = "$SQRUFF_VERSION" ]
+
 COPY --chmod=0644 skills/sql-squirrel-parrot/SKILL.md /out/opt/sql/skills/sql-squirrel-parrot/SKILL.md
 # COPY gives the folders it creates the files' mode; a folder must be entered.
 RUN chmod 755 /out/opt && chmod -R a+rX /out/opt/sql
@@ -50,7 +70,7 @@ RUN dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/image
 # The snapshots are served over https, and this image has no certificates. The
 # file comes from another stage: installing them here, from the live archive,
 # could change packages the image had.
-COPY --from=sqlc /etc/ssl/certs/ca-certificates.crt /tmp/ca-certificates.crt
+COPY --from=releases /etc/ssl/certs/ca-certificates.crt /tmp/ca-certificates.crt
 
 # The files of the packages that sqlite3 brings and the image didn't have,
 # without their documentation. The packages the image had, such as the C library,
@@ -88,5 +108,5 @@ RUN set -eu; \
     chmod 644 /out/opt/sql/packages
 
 FROM scratch
-COPY --from=sqlc /out/ /
+COPY --from=releases /out/ /
 COPY --from=sqlite /out/ /

@@ -2,9 +2,10 @@
 schemaVersion: "3"
 displayName: SQL
 description: >-
-  sqlc from its official release, verified against a checksum kept here, in
-  /usr/local/bin; the sqlite3 shell from Ubuntu's packages as its archive had
-  them at a pinned time; and a skill for SQL that a generator turns into code.
+  sqlc, and sqruff, a linter and formatter, from their official releases,
+  verified against checksums kept here, in /usr/local/bin; the sqlite3 shell
+  from Ubuntu's packages as its archive had them at a pinned time; and a skill
+  for SQL that a generator turns into code.
 sourceUrl: https://github.com/sqlc-dev/sqlc
 kind: mixin
 version: "0.1.0"
@@ -25,6 +26,21 @@ args:
     pattern: '^[0-9a-f]{64}$'
     description: sha256 of that release's sqlc program for linux arm64, as parrot holds it
     buildArg: SQLC_SHA256_ARM64
+  sqruffVersion:
+    default: "0.45.0"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: sqruff release to install; set together with the two checksums
+    buildArg: SQRUFF_VERSION
+  sqruffSha256Amd64:
+    default: "473b68200b1e041472f9b7dadcc363f5962b50b09c3d00feafe98afb154c0421"
+    pattern: '^[0-9a-f]{64}$'
+    description: sha256 of that release's archive for linux x86_64, musl
+    buildArg: SQRUFF_SHA256_AMD64
+  sqruffSha256Arm64:
+    default: "2e5a1fb18cbfc6c273d475971c04824281cb5f2b20627f79402f240717818512"
+    pattern: '^[0-9a-f]{64}$'
+    description: sha256 of that release's archive for linux aarch64, musl
+    buildArg: SQRUFF_SHA256_ARM64
   ubuntuDigest:
     default: "sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
     pattern: '^sha256:[0-9a-f]{64}$'
@@ -38,6 +54,7 @@ args:
 
 provides:
   - "sqlc@${{ kit.args.sqlcVersion }}"
+  - "sqruff@${{ kit.args.sqruffVersion }}"
   - sqlite3
 
 capabilities:
@@ -59,3 +76,5 @@ capabilities:
         ## SQL
 
         This sandbox has `sqlc` under `/usr/local/bin` and the `sqlite3` shell. Nothing here downloads `sqlc`: a tool that looks for its own copy, as parrot does at `build/.parrot/sqlc`, gets a link to `/usr/local/bin/sqlc`. Load the skill `sql-squirrel-parrot` before writing SQL that squirrel or parrot turns into Gleam.
+
+        `sqruff lint PATHS` lints SQL, and `sqruff fix PATHS` formats it, rewriting the files. The dialect is the one the `.sqruff` file at the project's root names: `[sqruff]`, then `dialect = sqlite`.

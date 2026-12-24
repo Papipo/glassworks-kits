@@ -1,14 +1,17 @@
 # sql kit
 
-What a project needs to write SQL that a generator turns into code, whatever its language or database.
+What a project needs to lint and format its SQL, and to turn it into code with a generator, whatever its language or database.
 
 ## What the agent gets
 
 - `sqlc` in `/usr/local/bin`, from its official release, checked against a checksum kept in the kit.
+- `sqruff` in `/usr/local/bin`, a linter and a formatter that knows SQLite, Postgres and others, from its official release, checked likewise. The project's `.sqruff` file names the dialect.
 - The `sqlite3` shell, from Ubuntu's packages. `/opt/sql/packages` lists the packages it is made of. Their files are laid over the sandbox's: a library the sandbox already had, such as SQLite's or readline's, is replaced by the kit's, possibly an older one, and dpkg there knows nothing of it. The packages are as old as the pins: nothing refreshes them but setting `ubuntuDigest` and `snapshot` again.
 - The skill `sql-squirrel-parrot`, loaded when the work calls for it: SQL in a Gleam project that uses squirrel or parrot.
 
 The kit allows no host.
+
+Postgres's tools wait for the first project that needs them: `pg_dump` must match that project's server, and squawk lints only Postgres's migrations.
 
 ## parrot
 
@@ -25,5 +28,7 @@ For SQLite, parrot reads the schema from a database file with `sqlite3`.
 ## Args
 
 `sqlcVersion` is the sqlc release, and `sqlcSha256Amd64` and `sqlcSha256Arm64` are the checksums of its `sqlc` program for the two Linux architectures: set the three together. They are the checksums of the program, not of the archive it is downloaded in, because those are the ones parrot's source holds, in `src/parrot/internal/sqlc.gleam`. A checksum that doesn't match fails the image's build.
+
+`sqruffVersion`, `sqruffSha256Amd64` and `sqruffSha256Arm64` are set together too, but these checksums are of the archives, as GitHub gives them.
 
 `ubuntuDigest` is the digest of the `ubuntu:26.04` image, the distribution the sandbox is made of, and `snapshot` is the time of the [snapshot](https://snapshot.ubuntu.com) of Ubuntu's archive that `sqlite3` comes from. They are set together: the image's build fails if installing from the snapshot changes the version of a package the image already had.
