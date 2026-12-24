@@ -125,6 +125,24 @@ END
   } | sh "$root/sql/debian.sh" shipped >"$tmp/shipped" && diff "$tmp/expected" "$tmp/shipped"
 }
 
+# The script also refuses a file with capabilities, which only root can give: no
+# check here tries that.
+debian_sh_refuses_unsafe_modes() {
+  mkdir -p "$tmp/ship/folder" && echo x >"$tmp/ship/folder/file" && ln -s file "$tmp/ship/folder/link" || return 1
+  while read -r mode path message; do
+    chmod a-s,u=rwx,go=rx "$tmp/ship" "$tmp/ship/folder" && chmod 644 "$tmp/ship/folder/file" || return 1
+    sh "$root/sql/debian.sh" safe "$tmp/ship" || return 1
+    chmod "$mode" "$tmp/ship/$path" || return 1
+    debian_sh_refuses "$message: $tmp/ship/$path" safe "$tmp/ship" || return 1
+  done <<'END'
+4755 folder/file a file or folder of the kit is setuid or setgid
+2755 folder/file a file or folder of the kit is setuid or setgid
+2755 folder a file or folder of the kit is setuid or setgid
+646 folder/file others can write a file or folder of the kit
+757 folder others can write a file or folder of the kit
+END
+}
+
 # sbx builds a kit from its own folder, so each has its copy.
 kits_share_debian_sh() {
   set -- "$root"/*/debian.sh
@@ -294,6 +312,7 @@ check "the image-tools, playwright and sql kits' builds see a package of the ima
 check "the image's rebuilds provide Debian's versions, dirmngr apart, when a kit is built" rebuilds_provide_debians_version
 check "a kit's build is refused if installing changes or removes a package of the image" debian_sh_keeps_the_images_packages
 check "a kit ships no documentation, nor what installing leaves in /etc" debian_sh_ships_what_a_program_needs
+check "a kit with a setuid or setgid file, or one that others can write, is refused" debian_sh_refuses_unsafe_modes
 check "every kit's debian.sh is the same" kits_share_debian_sh
 check "a kit whose debian.sh differs by a byte is refused" refused kits_share_debian_sh \
   "sed '1s/\$/ /' sql/debian.sh >node/debian.sh"
