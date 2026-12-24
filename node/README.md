@@ -7,3 +7,7 @@ The network policy allows `registry.npmjs.org`, for the packages of a project. A
 ## Args
 
 `version` and `digest` (the digest of `node:<version>-trixie-slim`) are set together. The image fails to build when the digest's Node.js release is not `version`.
+
+## checks.yaml
+
+What a node project's checks are: data that nothing reads yet, and that isn't in the image.
