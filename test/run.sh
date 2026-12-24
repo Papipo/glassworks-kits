@@ -242,13 +242,13 @@ agents_load_what_they_share() {
   done
 }
 
-# refused CHECK CHANGE: CHECK passes on a copy of the glassworks kit and fails
+# refused CHECK CHANGE: CHECK passes on a copy of the glassworks and node kits and fails
 # once the shell command CHANGE alters it, so a check weakened by mistake shows,
 # and one that can't run doesn't count as refusing.
 refused() {
   rm -rf "$tmp/copy"
   mkdir "$tmp/copy"
-  cp -R "$root/glassworks" "$tmp/copy/"
+  cp -R "$root/glassworks" "$root/node" "$tmp/copy/"
   (root="$tmp/copy" && "$1") >/dev/null 2>&1 || return 1
   (cd "$tmp/copy" && sh -c "$2") || return 1
   ! (root="$tmp/copy" && "$1") >/dev/null 2>&1
@@ -367,6 +367,10 @@ check "an implementer on Haiku is refused" refused agents_are_as_listed \
   "sed -i 's/^model: opus\$/model: haiku/' glassworks/agents/implementer.md"
 check "a planner without an effort is refused" refused agents_are_as_listed \
   "sed -i '/^effort: /d' glassworks/agents/planner.md"
+check "a kit allowing hosts by a wildcard is refused" refused kits_ask_for_no_more \
+  "sed -i 's/- registry\.npmjs\.org\$/- \"*.npmjs.org\"/' node/node.yaml"
+check "a kit asking sbx for another kind of thing is refused" refused kits_ask_for_no_more \
+  "sed -i 's/network-policy@1\$/credentials@1/' node/node.yaml"
 for skill in "$root"/*/skills/*/; do
   name=$(basename "$skill")
   check "skill $name" diff -r "$skill" "$HOME/.claude/skills/$name/"
