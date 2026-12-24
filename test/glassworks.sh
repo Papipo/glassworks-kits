@@ -239,6 +239,7 @@ agents_load_what_they_share() {
 check "the c and sql kits take the same Ubuntu" kits_agree c sql ubuntuDigest snapshot
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
+check "the sql and image-tools kits are made in the same image, from the same snapshot" kits_agree sql image-tools imageDigest snapshot
 check "the image-tools, playwright and sql kits' builds see a package of the image that is removed" builds_list_installed_packages_alone
 check "the image's rebuilds provide Debian's versions, dirmngr apart, when a kit is built" rebuilds_provide_debians_version
 check "every kit's debian.sh is the same" kits_share_debian_sh
