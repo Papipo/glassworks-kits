@@ -49,7 +49,7 @@ import parrot/dev
 import sqlight
 
 /// The parameters of a parrot query as the values sqlight takes. The error is
-/// the first parameter of a kind SQLite has no value for.
+/// the first parameter of a kind sqlight has no value for.
 pub fn to_sqlight(
   parameters: List(dev.Param),
 ) -> Result(List(sqlight.Value), dev.Param) {
@@ -60,12 +60,12 @@ fn value(parameter: dev.Param) -> Result(sqlight.Value, dev.Param) {
   case parameter {
     dev.ParamInt(int) -> Ok(sqlight.int(int))
     dev.ParamFloat(float) -> Ok(sqlight.float(float))
+    dev.ParamBool(bool) -> Ok(sqlight.bool(bool))
     dev.ParamString(text) -> Ok(sqlight.text(text))
     dev.ParamBitArray(blob) -> Ok(sqlight.blob(blob))
     dev.ParamNullable(None) -> Ok(sqlight.null())
     dev.ParamNullable(Some(inner)) -> value(inner)
-    dev.ParamBool(_)
-    | dev.ParamDate(_)
+    dev.ParamDate(_)
     | dev.ParamTimestamp(_)
     | dev.ParamList(_)
     | dev.ParamDynamic(_) -> Error(parameter)
