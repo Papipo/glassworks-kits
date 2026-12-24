@@ -145,7 +145,7 @@ skills_have_one_kit() {
 only_glassworks_brings_agents() {
   for kit in "$root"/*/; do
     case "$(basename "$kit")" in glassworks | test) continue ;; esac
-    find "$kit" -type f \( -name '*.dockerfile' -o -name '*.yaml' \) \
+    find "$kit" \( -name '*.dockerfile' -o -name '*.yaml' \) \
       -exec grep -HF -e .claude/agents -e glassworks-agents {} +
   done >"$tmp/named"
   ! grep . "$tmp/named"
