@@ -3,7 +3,12 @@
 # kept here, the sqlite3 shell from the packages of the distribution the sandbox
 # is made of, and the skill, in an image that is only these files.
 ARG UBUNTU_DIGEST
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS releases
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS downloads
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+FROM downloads AS sqlc
 
 ARG TARGETARCH
 # The release and the sha256 of its program for each architecture: sql.yaml has
@@ -12,10 +17,6 @@ ARG TARGETARCH
 ARG SQLC_VERSION
 ARG SQLC_SHA256_AMD64
 ARG SQLC_SHA256_ARM64
-
-RUN apt-get update \
- && apt-get install -y --no-install-recommends curl ca-certificates \
- && rm -rf /var/lib/apt/lists/*
 
 # Only the program is read out of the archive, to a file named here, and
 # nothing of it is used before its checksum matches.
@@ -34,6 +35,15 @@ RUN set -eu; \
     cd /; rm -rf /tmp/dl; \
     [ "$(/out/usr/local/bin/sqlc version)" = "v${SQLC_VERSION}" ]
 
+COPY --chmod=0644 skills/sql-squirrel-parrot/SKILL.md /out/opt/sql/skills/sql-squirrel-parrot/SKILL.md
+# COPY gives the folders it creates the files' mode; a folder must be entered.
+RUN chmod 755 /out/opt && chmod -R a+rX /out/opt/sql
+
+# sqruff runs here to say its version, as root: in a stage of its own, it can
+# change nothing else that is shipped.
+FROM downloads AS sqruff
+
+ARG TARGETARCH
 # These checksums are of the archives.
 ARG SQRUFF_VERSION
 ARG SQRUFF_SHA256_AMD64
@@ -44,7 +54,7 @@ RUN set -eu; \
       arm64) arch=aarch64; sum="$SQRUFF_SHA256_ARM64" ;; \
       *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
     esac; \
-    mkdir /tmp/dl; \
+    mkdir -p /out/usr/local/bin /tmp/dl; \
     cd /tmp/dl; \
     curl -fsSL -o sqruff.tar.gz "https://github.com/quarylabs/sqruff/releases/download/v${SQRUFF_VERSION}/sqruff-linux-${arch}-musl.tar.gz"; \
     echo "$sum  sqruff.tar.gz" | sha256sum -c -; \
@@ -53,10 +63,6 @@ RUN set -eu; \
     cd /; rm -rf /tmp/dl; \
     said="$(/out/usr/local/bin/sqruff --version)"; \
     [ "${said##* }" = "$SQRUFF_VERSION" ]
-
-COPY --chmod=0644 skills/sql-squirrel-parrot/SKILL.md /out/opt/sql/skills/sql-squirrel-parrot/SKILL.md
-# COPY gives the folders it creates the files' mode; a folder must be entered.
-RUN chmod 755 /out/opt && chmod -R a+rX /out/opt/sql
 
 FROM ubuntu:26.04@${UBUNTU_DIGEST} AS sqlite
 
@@ -70,7 +76,7 @@ RUN dpkg-query -W -f '${binary:Package} ${Version}\n' | sort > /tmp/image
 # The snapshots are served over https, and this image has no certificates. The
 # file comes from another stage: installing them here, from the live archive,
 # could change packages the image had.
-COPY --from=releases /etc/ssl/certs/ca-certificates.crt /tmp/ca-certificates.crt
+COPY --from=downloads /etc/ssl/certs/ca-certificates.crt /tmp/ca-certificates.crt
 
 # The files of the packages that sqlite3 brings and the image didn't have,
 # without their documentation. The packages the image had, such as the C library,
@@ -108,5 +114,6 @@ RUN set -eu; \
     chmod 644 /out/opt/sql/packages
 
 FROM scratch
-COPY --from=releases /out/ /
+COPY --from=sqlc /out/ /
+COPY --from=sqruff /out/usr/local/bin/sqruff /usr/local/bin/sqruff
 COPY --from=sqlite /out/ /
