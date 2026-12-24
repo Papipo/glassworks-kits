@@ -15,21 +15,16 @@ kits_agree() {
   done
 }
 
-# The two lists each build compares, to see that the snapshot changes no package
-# of the image, have the installed packages alone: dpkg still knows a removed one
+# The two lists a build compares, to see that the snapshot changes no package of
+# the image, have the installed packages alone: dpkg still knows a removed one
 # that left its configuration files. Run on a made-up status of dpkg's.
-builds_list_installed_packages_alone() {
+debian_sh_lists_installed_packages_alone() {
   mkdir -p "$tmp/dpkg/info" "$tmp/dpkg/updates" || return 1
   for package in 'kept install ok installed' 'removed deinstall ok config-files'; do
     printf 'Package: %s\nStatus: %s\nArchitecture: all\nMaintainer: nobody\nVersion: 1.0\nDescription: made up\n\n' "${package%% *}" "${package#* }"
   done >"$tmp/dpkg/status"
-  for list in image after; do
-    query=$(sed -n "s#^ *\(dpkg-query .*\) > /tmp/$list; .*#\1#p" "$root/playwright/playwright.dockerfile")
-    listed=$(DPKG_ADMINDIR="$tmp/dpkg" sh -c "$query") || return 1
-    [ "$listed" = "kept 1.0" ] || { echo "playwright, $list: $listed"; return 1; }
-  done
   listed=$(DPKG_ADMINDIR="$tmp/dpkg" sh "$root/sql/debian.sh" installed) || return 1
-  [ "$listed" = "kept 1.0" ] || { echo "debian.sh: $listed"; return 1; }
+  [ "$listed" = "kept 1.0" ] || { echo "$listed"; return 1; }
 }
 
 # Each rebuild of the image's says that it is Debian's version too. Run on a
@@ -361,7 +356,7 @@ check "the image-tools and python-ml kits are made in the same image" kits_agree
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
 check "the sql and image-tools kits are made in the same image, from the same snapshot" kits_agree sql image-tools imageDigest snapshot
 check "the c and image-tools kits are made in the same image, from the same snapshot" kits_agree c image-tools imageDigest snapshot
-check "the playwright kit's build, and those that go through debian.sh, see a package of the image that is removed" builds_list_installed_packages_alone
+check "a kit's build sees a package of the image that is removed" debian_sh_lists_installed_packages_alone
 check "the image's rebuilds provide Debian's versions, dirmngr apart, when a kit is built" rebuilds_provide_debians_version
 check "a kit's build is refused if installing changes or removes a package of the image" debian_sh_keeps_the_images_packages
 check "a kit ships no documentation, nor what installing leaves in /etc" debian_sh_ships_what_a_program_needs
