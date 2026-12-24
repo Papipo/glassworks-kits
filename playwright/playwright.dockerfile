@@ -24,7 +24,8 @@ FROM installer AS browsers
 RUN set -eu; \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright ./node_modules/.bin/playwright install --only-shell chromium webkit; \
     # The modes they are shipped with, set here because their folder goes from
-    # this stage straight into the last one. The build stage checks them.
+    # this stage straight into the last one. The build stage checks that nothing
+    # there is setuid or setgid or has capabilities, and that others can't write.
     chmod -R a+rX,go-w /ms-playwright; \
     find /ms-playwright -perm /6000 -exec chmod ug-s {} +
 
