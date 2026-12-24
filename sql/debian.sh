@@ -5,6 +5,8 @@
 #   SNAPSHOT=TIME sh debian.sh prepare
 #   apt-get update, and the install
 #   SNAPSHOT=TIME sh debian.sh collect KIT, which leaves what to ship in /out
+# test/glassworks.sh makes the other calls: provides, installed, unchanged,
+# shipped and safe.
 set -eu
 export LC_ALL=C
 
