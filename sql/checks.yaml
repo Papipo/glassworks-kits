@@ -7,11 +7,11 @@ checks:
       - sh
       - -c
       - |
-        test -f .sqruff || exit 0
         git ls-files -z --cached --others --exclude-standard -- '*.sql' |
           xargs -0 sh -c '
             for file; do shift; set -- "$@" "./$file"; done
             test $# = 0 && exit
+            test -f .sqruff || { echo "Add a .sqruff file that names the dialect of the SQL." >&2; exit 1; }
             exec sqruff lint "$@"
           ' sh
 actions:
@@ -21,11 +21,11 @@ actions:
       - sh
       - -c
       - |
-        test -f .sqruff || exit 0
         git ls-files -z --cached --others --exclude-standard -- '*.sql' |
           xargs -0 sh -c '
             for file; do shift; set -- "$@" "./$file"; done
             test $# = 0 && exit
+            test -f .sqruff || { echo "Add a .sqruff file that names the dialect of the SQL." >&2; exit 1; }
             exec sqruff fix "$@"
           ' sh
     writes: ["**/*.sql"]
