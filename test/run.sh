@@ -207,7 +207,8 @@ agent_cannot_write_the_libraries() {
 
 # The python-ml kit's image takes no file but those its requirements.txt has the
 # hash of: every requirement there is one version with a hash, and every install
-# of the dockerfile asks for them.
+# of the dockerfile asks for them and builds nothing from source, whose build
+# dependencies have no hash there.
 libraries_are_held_to_hashes() {
   awk '
     function end() { if (requirement != "" && !hashed) { print "no hash: " requirement; bad = 1 } }
@@ -219,7 +220,8 @@ libraries_are_held_to_hashes() {
   # One command a line, without the comments.
   installs=$(awk '/^ *#/ { next } sub(/\\$/, "") { printf "%s", $0; next } { print }' "$root/python-ml/python-ml.dockerfile" |
     tr ';&|' '\n\n\n' | grep 'pip.* install') || return 1
-  ! printf '%s\n' "$installs" | grep -v -e ' --require-hashes'
+  ! printf '%s\n' "$installs" | grep -v -e ' --require-hashes' || return 1
+  ! printf '%s\n' "$installs" | grep -v -e ' --only-binary :all:'
 }
 
 # The project's own environment, made as the python kit's context says, takes
@@ -420,7 +422,7 @@ check "the python-ml kit's README gives the size it adds" readme_gives_the_size 
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
-check "the python-ml kit's libraries are held to hashes" libraries_are_held_to_hashes
+check "the python-ml kit's libraries are held to hashes, and none is built from source" libraries_are_held_to_hashes
 check "a library without a hash is refused" refused libraries_are_held_to_hashes \
   "sed -i '/^numpy==/,/^ *# via/{/--hash=/d}' python-ml/requirements.txt"
 check "a library without a version is refused" refused libraries_are_held_to_hashes \
