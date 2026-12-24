@@ -37,11 +37,12 @@ project_browsers_and_kit_are_of_one_release() {
 # In the project that the check above installed. A browser that isn't in the kit
 # can't be fetched.
 tests_in_both_browsers() {
-  without_network npx --no -- playwright test --reporter=list >"$tmp/tests" 2>&1 || { cat "$tmp/tests"; return 1; }
+  run_check playwright e2e >"$tmp/tests" 2>&1 || { cat "$tmp/tests"; return 1; }
   cat "$tmp/tests"
   grep -qF '[chromium]' "$tmp/tests" &&
     grep -qF '[webkit]' "$tmp/tests" &&
-    grep -q '^ *2 passed' "$tmp/tests"
+    grep -q '^ *2 passed' "$tmp/tests" &&
+    [ -s test-results/report.json ]
 }
 
 # Playwright names a browser's folder after it and its build's number. The full
