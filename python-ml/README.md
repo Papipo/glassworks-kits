@@ -11,6 +11,7 @@ A project's environment sees the libraries when it is made with `--system-site-p
 ## Args
 
 - `imageDigest`: the digest of `docker.io/sbx/claude:2.1.358`, the image a sandbox is made of, which the libraries are installed in and for. It is set again when sbx moves to another. The build fails if they don't import in its interpreter. A sandbox whose Python is of another minor release doesn't find them.
+
 After changing it or a library's version, `test/run.sh` says the size to write above.
 
 ## Changing a version
