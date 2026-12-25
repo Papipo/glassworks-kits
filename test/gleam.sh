@@ -81,6 +81,14 @@ tests_the_project() {
   ! gleam_runs test >"$tmp/tests" 2>&1 && grep -q positive_test "$tmp/tests"
 }
 
+asks_for_unitest() {
+  gleam_runs unitest || return 1
+  sed -i '/^unitest/d' gleam.toml
+  ! gleam_runs unitest >"$tmp/unitest" && grep -q 'no unitest' "$tmp/unitest" || return 1
+  rm -r test
+  gleam_runs unitest
+}
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -106,6 +114,9 @@ check "the gleam kit's build passes, and fails on a warning" builds_without_warn
 
 fresh_project project
 check "the gleam kit's test passes, and fails when a test does" tests_the_project
+
+fresh_project project
+check "the gleam kit's unitest fails only for a package with tests and no unitest" asks_for_unitest
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 
