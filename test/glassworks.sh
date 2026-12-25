@@ -347,9 +347,9 @@ base_passes() {
 }
 
 # The log shows that the step ran, and refused the base.
-another_base_fails() { ! base_passes release && says_why; }
-no_base_fails() { ! base_passes '' && says_why && ! base_passes && says_why; }
-says_why() { says "the pull request isn't into main"; }
+another_base_fails() { ! base_passes release && says_the_base_isnt_main; }
+no_base_fails() { ! base_passes '' && says_the_base_isnt_main && ! base_passes && says_the_base_isnt_main; }
+says_the_base_isnt_main() { says "the pull request isn't into main"; }
 # says TEXT: the log of the step that ran has this text. It shows if it doesn't.
 says() { grep -qF "$1" "$runner/log" || { cat "$runner/log"; return 1; }; }
 
