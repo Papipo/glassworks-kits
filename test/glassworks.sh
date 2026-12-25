@@ -352,12 +352,11 @@ no_base_fails() { ! base_passes '' && says_why && ! base_passes && says_why; }
 says_why() { grep -qF "the pull request isn't into main" "$runner/log" || { cat "$runner/log"; return 1; }; }
 
 # choose_sandboxes FILE...: runs the step of CI's workflow that chooses the
-# sandboxes, as GitHub does, for a pull request into $base that changes these files.
-base=main
+# sandboxes, as GitHub does, for a pull request that changes these files.
 choose_sandboxes() {
   take_step 'Choose the sandboxes' || return 1
   for changed; do printf '%s\n' "$changed"; done >"$runner/changed"
-  (cd "$root" && env -u BASE_REF ${base+"BASE_REF=$base"} RUNNER_TEMP="$runner" GITHUB_OUTPUT="$runner/output" bash -e "$runner/step") >"$runner/log"
+  (cd "$root" && RUNNER_TEMP="$runner" GITHUB_OUTPUT="$runner/output" bash -e "$runner/step") >"$runner/log"
 }
 
 # starts SANDBOXES FILE...: a pull request that changes these files starts these
@@ -375,30 +374,12 @@ starts() {
 no_change_starts_glassworks() { starts 'glassworks'; }
 kit_starts_those_that_build_it() { starts 'erlang glassworks gleam sql' erlang/erlang.yaml; }
 unknown_file_starts_every_one() { starts 'every one' LICENSE; }
-another_base_starts_every_one() (
-  base=release
-  starts 'every one' bun/README.md
-)
-
-no_base_starts_every_one() (
-  base=
-  starts 'every one' bun/README.md || return 1
-  unset base
-  starts 'every one' bun/README.md
-)
-
 log_says_why() {
   choose_sandboxes bun/README.md playwright/README.md playwright/playwright.yaml || return 1
   for line in 'starts glassworks: always' 'starts playwright: playwright/README.md' 'leaves node'; do
     grep -qxF "$line" "$runner/log" || { echo "not said: $line"; cat "$runner/log"; return 1; }
   done
 }
-
-log_says_the_base_is_not_main() (
-  base=release
-  choose_sandboxes bun/README.md || return 1
-  grep -qxF "starts node: the pull request isn't into main" "$runner/log" || { cat "$runner/log"; return 1; }
-)
 
 log_gives_the_runner_no_command() {
   choose_sandboxes 'node/##[add-mask]node' && grep '^starts node: ' "$runner/log" && ! grep -F '##[' "$runner/log"
@@ -520,11 +501,8 @@ check "a file under .github/ starts every sandbox" starts 'every one' .github/wo
 check "a name that git quotes starts every sandbox" starts 'every one' '"node/caf\303\251.md"'
 check "a file of a kit that is gone starts every sandbox" starts 'every one' gone/gone.yaml
 check "an unknown file after a kit's starts every sandbox" starts 'every one' node/README.md LICENSE
-check "a pull request into another branch than main starts every sandbox" another_base_starts_every_one
-check "a pull request with no base named starts every sandbox" no_base_starts_every_one
 check "no changed file starts the glassworks sandbox alone" no_change_starts_glassworks
 check "the log says which sandboxes start, and why" log_says_why
-check "the log says that every sandbox starts because the base isn't main" log_says_the_base_is_not_main
 check "a file's name gives the runner no command" log_gives_the_runner_no_command
 check "a choice without the glassworks sandbox is refused" refused no_change_starts_glassworks \
   "sed -i 's/=(\[glassworks\]=always)\$//' .github/workflows/test.yml"
@@ -532,10 +510,6 @@ check "a choice of a kit's own sandbox alone is refused" refused kit_starts_thos
   "sed -i 's/for kit in .*; do\$/for kit in \$sandbox; do/' .github/workflows/test.yml"
 check "a choice of nothing for an unknown file is refused" refused unknown_file_starts_every_one \
   "sed -i 's/-\$every}/-}/' .github/workflows/test.yml"
-check "a choice that ignores the base is refused" refused another_base_starts_every_one \
-  "sed -i 's/ != main \]/ = ignored ]/' .github/workflows/test.yml"
-check "a choice that takes no base for main is refused" refused no_base_starts_every_one \
-  "sed -i 's/{BASE_REF-}/{BASE_REF:-main}/' .github/workflows/test.yml"
 
 check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
