@@ -43,6 +43,20 @@ install_replaces_a_link() {
     [ "$(cat "$tmp/elsewhere/file")" = kept ]
 }
 
+install_replaces_a_file() {
+  rm -rf .venv &&
+    echo "no environment" >.venv &&
+    python_installs
+}
+
+install_replaces_a_folder() {
+  rm -rf .venv &&
+    mkdir .venv &&
+    echo "no environment" >.venv/file &&
+    python_installs &&
+    [ ! -e .venv/file ]
+}
+
 # ruff_formats COMMAND...: the command formats a file of the current folder.
 ruff_formats() {
   echo "x = { 'a':1 }" >badly.py &&
@@ -77,6 +91,8 @@ check "the python kit's install makes a project's environment on the image's int
 check "the python kit's install passes where an environment it made is already there" python_installs
 check "the python kit's test runs the locked pytest, not a program that was in .venv before install" install_replaces_a_program
 check "the python kit's install replaces a .venv that is a link, and leaves alone the folder it points at" install_replaces_a_link
+check "the python kit's install replaces a .venv that is a file" install_replaces_a_file
+check "the python kit's install replaces a .venv that is a folder and no environment" install_replaces_a_folder
 check "the python kit's test passes" python_runs test
 check "the python kit's lint passes" python_runs lint
 check "the python kit's format formats a file" ruff_formats python_runs format
