@@ -75,6 +75,12 @@ builds_without_warnings() {
   ! gleam_runs build >"$tmp/build" 2>&1 && grep -q 'Unused variable' "$tmp/build"
 }
 
+tests_the_project() {
+  gleam_runs test || return 1
+  sed -i 's/== "positive"/== "negative"/' test/project_test.gleam
+  ! gleam_runs test >"$tmp/tests" 2>&1 && grep -q positive_test "$tmp/tests"
+}
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -97,6 +103,9 @@ check "without the c kit, a project that depends on sqlight fails to build for l
 
 fresh_project project
 check "the gleam kit's build passes, and fails on a warning" builds_without_warnings
+
+fresh_project project
+check "the gleam kit's test passes, and fails when a test does" tests_the_project
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 
