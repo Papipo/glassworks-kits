@@ -18,7 +18,7 @@ Anything but `on main` means it isn't: don't use it. A short id or a name can pr
 
 ## Tests
 
-Each kit is tested in a sandbox of its own: `test/KIT.sbxenv.yaml` declares it, with that kit and only the kits its checks can't run without, and `test/KIT.sh` runs inside it. The first is an [environment file](https://docs.docker.com/ai/sandboxes/configuration/environment-files/), which `sbx env` makes the sandbox from; the builder has 10 GB of disk for all the kits of one. The scripts try the tools on small projects, and check that the standards, skills and agents are where Claude looks for them. The checks of several kits' files together are in [`test/glassworks.sh`](test/glassworks.sh), and what the scripts share is in [`test/lib.sh`](test/lib.sh).
+Each kit is tested in a sandbox of its own: `test/KIT.sbxenv.yaml` declares it, with that kit and only the kits its checks can't run without, and `test/KIT.sh` runs inside it. The first is an [environment file](https://docs.docker.com/ai/sandboxes/configuration/environment-files/), which `sbx env` makes the sandbox from; the builder has 10 GB of disk for all the kits of one. The scripts try the tools on small projects, and check that the standards, skills and agents are where Claude looks for them. A kit's script reads only the kits its environment file names, since CI chooses a sandbox by that file. The checks of several kits' files together are in [`test/glassworks.sh`](test/glassworks.sh), and what the scripts share is in [`test/lib.sh`](test/lib.sh).
 
 Every folder at the root but `test` is a kit, hidden ones aside, and CI's first job fails for one without `KIT/KIT.yaml`, `test/KIT.sbxenv.yaml` or `test/KIT.sh`. The kits are not all tried together: `test/glassworks.sh` refuses another kit that names glassworks' agents or has a skill of another's name, but any other file that a kit replaces shows only if a sandbox that holds both checks it.
 
@@ -34,7 +34,7 @@ sbx rm --force "kits-test-$kit"
 rm -rf "$copy"
 ```
 
-In CI, `.github/workflows/test.yml` runs one job a sandbox, side by side, for the sandboxes that a pull request touches: `glassworks` always, those whose environment file names a kit with a changed file, and those whose own `test/KIT.sh` or `test/KIT.sbxenv.yaml` it changes. Any other changed file, such as `test/lib.sh` or one at the root, runs them all. So does a pull request into another branch than `main`. The first job's log says which run, and why. The required check is `test`, which waits for them and passes only if each did. The jobs need a Docker access token that can only read public repositories as the secret `DOCKER_PAT`, and your Docker username as the variable `DOCKER_USERNAME`.
+In CI, `.github/workflows/test.yml` runs one job a sandbox, side by side, for the sandboxes that a pull request touches: `glassworks` always, those whose environment file names a kit with a changed file, and those whose own `test/KIT.sh` or `test/KIT.sbxenv.yaml` it changes. Any other changed file, such as `test/lib.sh` or one at the root, runs them all. A pull request into another branch than `main` fails in the first job: that branch could supply tests that pass whatever happens, and the pull request would keep its green `test` once pointed at `main`. The first job's log says which run, and why. The required check is `test`, which waits for them and passes only if each did. The jobs need a Docker access token that can only read public repositories as the secret `DOCKER_PAT`, and your Docker username as the variable `DOCKER_USERNAME`.
 
 ## Secrets
 
