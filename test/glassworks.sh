@@ -127,8 +127,6 @@ debian_sh_keeps_a_second_name() {
   [ "$tmp/out$tmp/new/one" -ef "$tmp/out$tmp/new/two" ] || { echo "two files are shipped for one"; return 1; }
 }
 
-# The script also refuses a file with capabilities, which only root can give: no
-# check here tries that.
 debian_sh_refuses_unsafe_modes() {
   mkdir -p "$tmp/ship/folder" && echo x >"$tmp/ship/folder/file" && ln -s file "$tmp/ship/folder/link" || return 1
   while read -r mode path message; do
@@ -143,6 +141,14 @@ debian_sh_refuses_unsafe_modes() {
 646 folder/file others can write a file or folder of the kit
 757 folder others can write a file or folder of the kit
 END
+}
+
+# Only root can give a capability.
+debian_sh_refuses_capabilities() {
+  mkdir -p "$tmp/able" && echo x >"$tmp/able/file" || return 1
+  sh "$root/sql/debian.sh" safe "$tmp/able" || return 1
+  sudo -n /usr/sbin/setcap cap_net_raw=ep "$tmp/able/file" || return 1
+  debian_sh_refuses "a file of the kit has capabilities: $tmp/able/file cap_net_raw=ep" safe "$tmp/able"
 }
 
 # The tree is made root's with sudo, which a sandbox's agent has, and given back
@@ -181,18 +187,47 @@ debian_sh_refuses_an_empty_list() {
   done
 }
 
-# Reads the script's text: a build that would show it can't run in a test. No
-# snapshot is called none, so link_added stops at its first check here.
+# without_comments: the text it reads, without its comments and blank lines.
+without_comments() { sed '/^ *\(#.*\)*$/d'; }
+
+# debian_sh_text_of CALL: what the script does for it, as text: a build that would
+# show it can't run in a test.
+debian_sh_text_of() { sed -n "/^$1() {\$/,/^}\$/p" "$root/sql/debian.sh" | without_comments; }
+
+# No snapshot is called none, so link_added stops at its first check here.
 debian_sh_collects_with_its_checks() {
   SNAPSHOT=none debian_sh_refuses "apt didn't use the snapshot's list: debian_none_dists_trixie" link_added kit || return 1
   for call in link_added collect; do
-    sed -n "/^$call() {\$/,/^}\$/p" "$root/sql/debian.sh" >"$tmp/$call.sh"
+    debian_sh_text_of "$call" >"$tmp/$call.sh"
     cat "$tmp/$call.sh"
   done
-  grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/link_added.sh" &&
+  # Without it, a find or a getcap that fails lists nothing, and safe passes.
+  [ "$(without_comments <"$root/sql/debian.sh" | head -n 1)" = 'set -eu' ] &&
+    grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/link_added.sh" &&
     grep -qxF '  files | comm -13 /tmp/had - | shipped >/tmp/added' "$tmp/link_added.sh" &&
     grep -qxF '  link /out </tmp/added' "$tmp/link_added.sh" &&
     printf '%s\n' 'collect() {' '  link_added "$1"' '  safe /out' '  only_root_writes /out' '}' | diff - "$tmp/collect.sh"
+}
+
+# apt would still install without the protections here.
+debian_sh_prepare_is_this_text() {
+  debian_sh_text_of prepare >"$tmp/prepare.sh"
+  diff - "$tmp/prepare.sh" <<'END'
+prepare() {
+  rm -f /etc/apt/sources.list.d/*
+  options="check-valid-until=no signed-by=/usr/share/keyrings/debian-archive-keyring.pgp"
+  echo "deb [$options] https://snapshot.debian.org/archive/debian/$SNAPSHOT trixie main" >/etc/apt/sources.list
+  echo "deb [$options] https://snapshot.debian.org/archive/debian-security/$SNAPSHOT trixie-security main" >>/etc/apt/sources.list
+  echo 'APT::Update::Error-Mode "any";' >/etc/apt/apt.conf.d/99-error-mode
+  provides </var/lib/dpkg/status >/tmp/status
+  cat /tmp/status >/var/lib/dpkg/status
+  grep -q '^Provides: gcc-14-base (= ' /var/lib/dpkg/status ||
+    fail "the edit of dpkg's status did nothing: gcc-14-base isn't the rebuild expected"
+  apt-get check || fail "the image's own packages don't hold together once they provide Debian's versions"
+  installed >/tmp/image
+  files >/tmp/had
+}
+END
 }
 
 # Reads the dockerfiles' text, for the same reason. The sql kit's other stages
@@ -625,6 +660,7 @@ check "a kit's build is refused if installing changes or removes a package of th
 check "a kit ships no documentation, nor what installing leaves in /etc" debian_sh_ships_what_a_program_needs
 check "two names of one file are still one file in what a kit ships" debian_sh_keeps_a_second_name
 check "a kit with a setuid or setgid file, or one that others can write, is refused" debian_sh_refuses_unsafe_modes
+check "a kit with a file that has capabilities is refused" debian_sh_refuses_capabilities
 check "a debian.sh that lets a file with capabilities through is refused" refused debian_sh_refuses_capabilities \
   "sed -i '/getcap -r/,+1d' sql/debian.sh"
 check "a kit with a file or folder under /usr or /etc that isn't root's, or that its group can write, is refused" debian_sh_refuses_what_isnt_roots
@@ -640,6 +676,7 @@ check "a build that ships what isn't root's is refused" refused debian_sh_collec
   "sed -i '/^  only_root_writes /d' sql/debian.sh"
 check "a debian.sh that goes on after a command fails is refused" refused debian_sh_collects_with_its_checks \
   "sed -i '/^set -eu\$/d' sql/debian.sh"
+check "debian.sh's prepare is, comments aside, the text held here" debian_sh_prepare_is_this_text
 check "a build that trusts an archive without its signature is refused" refused debian_sh_prepare_is_this_text \
   "sed -i 's/check-valid-until=no /&trusted=yes /' sql/debian.sh"
 check "a build that doesn't name Debian's keys is refused" refused debian_sh_prepare_is_this_text \
