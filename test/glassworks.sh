@@ -15,23 +15,16 @@ kits_agree() {
   done
 }
 
-# The two lists each build compares, to see that the snapshot changes no package
-# of the image, have the installed packages alone: dpkg still knows a removed one
+# The two lists a build compares, to see that the snapshot changes no package of
+# the image, have the installed packages alone: dpkg still knows a removed one
 # that left its configuration files. Run on a made-up status of dpkg's.
-builds_list_installed_packages_alone() {
+debian_sh_lists_installed_packages_alone() {
   mkdir -p "$tmp/dpkg/info" "$tmp/dpkg/updates" || return 1
   for package in 'kept install ok installed' 'removed deinstall ok config-files'; do
     printf 'Package: %s\nStatus: %s\nArchitecture: all\nMaintainer: nobody\nVersion: 1.0\nDescription: made up\n\n' "${package%% *}" "${package#* }"
   done >"$tmp/dpkg/status"
-  for kit in image-tools playwright; do
-    for list in image after; do
-      query=$(sed -n "s#^ *\(dpkg-query .*\) > /tmp/$list; .*#\1#p" "$root/$kit/$kit.dockerfile")
-      listed=$(DPKG_ADMINDIR="$tmp/dpkg" sh -c "$query") || return 1
-      [ "$listed" = "kept 1.0" ] || { echo "$kit, $list: $listed"; return 1; }
-    done
-  done
   listed=$(DPKG_ADMINDIR="$tmp/dpkg" sh "$root/sql/debian.sh" installed) || return 1
-  [ "$listed" = "kept 1.0" ] || { echo "sql: $listed"; return 1; }
+  [ "$listed" = "kept 1.0" ] || { echo "$listed"; return 1; }
 }
 
 # Each rebuild of the image's says that it is Debian's version too. Run on a
@@ -125,6 +118,15 @@ END
   } | sh "$root/sql/debian.sh" shipped >"$tmp/shipped" && diff "$tmp/expected" "$tmp/shipped"
 }
 
+# Each name is linked by a run of its own, as when xargs splits a long list.
+debian_sh_keeps_a_second_name() {
+  mkdir -p "$tmp/new" "$tmp/out" && echo x >"$tmp/new/one" && ln "$tmp/new/one" "$tmp/new/two" || return 1
+  for file in one two; do
+    echo "$tmp/new/$file" | sh "$root/sql/debian.sh" link "$tmp/out"
+  done
+  [ "$tmp/out$tmp/new/one" -ef "$tmp/out$tmp/new/two" ] || { echo "two files are shipped for one"; return 1; }
+}
+
 # The script also refuses a file with capabilities, which only root can give: no
 # check here tries that.
 debian_sh_refuses_unsafe_modes() {
@@ -153,19 +155,55 @@ debian_sh_refuses_an_empty_list() {
   done
 }
 
-# Reads the script's text: a build that would show it can't run in a test.
+# Reads the script's text: a build that would show it can't run in a test. No
+# snapshot is called none, so copy stops at its first check here.
 debian_sh_collects_with_its_checks() {
-  sed -n '/^collect() {$/,/^}$/p' "$root/sql/debian.sh" >"$tmp/collect"
-  cat "$tmp/collect"
-  grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/collect" &&
-    grep -qxF '  files | comm -13 /tmp/had - | shipped >/tmp/added' "$tmp/collect" &&
-    [ "$(tail -n 2 "$tmp/collect" | head -n 1)" = '  safe /out' ]
+  SNAPSHOT=none debian_sh_refuses "apt didn't use the snapshot's list: debian_none_dists_trixie" copy kit || return 1
+  for call in copy collect; do
+    sed -n "/^$call() {\$/,/^}\$/p" "$root/sql/debian.sh" >"$tmp/$call.sh"
+    cat "$tmp/$call.sh"
+  done
+  grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/copy.sh" &&
+    grep -qxF '  files | comm -13 /tmp/had - | shipped >/tmp/added' "$tmp/copy.sh" &&
+    grep -qxF '  link /out </tmp/added' "$tmp/copy.sh" &&
+    printf '%s\n' 'collect() {' '  copy "$1"' '  safe /out' '}' | diff - "$tmp/collect.sh"
+}
+
+# Reads the dockerfiles' text, for the same reason. The sql kit's other stages
+# install too, in another image. The playwright kit's libraries are installed by
+# Playwright, which runs apt-get itself.
+builds_go_through_debian_sh() {
+  for kit in sql c image-tools playwright; do
+    case $kit in
+      playwright)
+        printf '%s\n' 'sh /tmp/debian.sh prepare' '/tmp/node_modules/.bin/playwright install-deps' \
+          'sh /tmp/debian.sh copy playwright' 'sh /tmp/debian.sh safe /out' 'sh /tmp/debian.sh safe /tmp/ms-playwright'
+        ;;
+      *) printf '%s\n' 'sh /tmp/debian.sh prepare' 'apt-get update' 'apt-get install' "sh /tmp/debian.sh collect $kit" ;;
+    esac >"$tmp/expected"
+    commands "$root/$kit/$kit.dockerfile" | awk '
+      $1 == "FROM" { on = $2 ~ /^docker\.io\/sbx\/claude@/ }
+      on && ($1 == "apt-get" || $1 ~ /\/playwright$/) { print $1, $2 }
+      on && $1 == "sh" { $1 = $1; print }
+    ' >"$tmp/calls"
+    diff "$tmp/expected" "$tmp/calls" || { echo "$kit"; return 1; }
+  done
 }
 
 # sbx builds a kit from its own folder, so each has its copy.
 kits_share_debian_sh() {
   set -- "$root"/*/debian.sh
   for copy; do cmp "$1" "$copy" || return 1; done
+}
+
+# A sandbox is Debian: another distribution's files are for other libraries.
+no_kit_names_ubuntu() {
+  for kit in "$root"/*/; do
+    [ "$(basename "$kit")" != test ] || continue
+    grep -Rin ubuntu "$kit"
+    # 1 is no match, and more an error.
+    [ "$?" -eq 1 ] || return 1
+  done
 }
 
 # What find can't look into, agent_cannot_write hasn't checked.
@@ -327,10 +365,12 @@ agents_load_what_they_share() {
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
 check "the sql and image-tools kits are made in the same image, from the same snapshot" kits_agree sql image-tools imageDigest snapshot
-check "the image-tools, playwright and sql kits' builds see a package of the image that is removed" builds_list_installed_packages_alone
+check "the c and image-tools kits are made in the same image, from the same snapshot" kits_agree c image-tools imageDigest snapshot
+check "a kit's build sees a package of the image that is removed" debian_sh_lists_installed_packages_alone
 check "the image's rebuilds provide Debian's versions, dirmngr apart, when a kit is built" rebuilds_provide_debians_version
 check "a kit's build is refused if installing changes or removes a package of the image" debian_sh_keeps_the_images_packages
 check "a kit ships no documentation, nor what installing leaves in /etc" debian_sh_ships_what_a_program_needs
+check "two names of one file are still one file in what a kit ships" debian_sh_keeps_a_second_name
 check "a kit with a setuid or setgid file, or one that others can write, is refused" debian_sh_refuses_unsafe_modes
 check "a kit's build is refused if dpkg lists no installed package" debian_sh_refuses_an_empty_list
 check "a kit's build compares the image's packages, and checks what it ships" debian_sh_collects_with_its_checks
@@ -340,9 +380,19 @@ check "a build that ships every new file is refused" refused debian_sh_collects_
   "sed -i 's/ | shipped//' sql/debian.sh"
 check "a build that doesn't end by checking what it ships is refused" refused debian_sh_collects_with_its_checks \
   "sed -i '/^  safe /d' sql/debian.sh"
+check "the sql, c, image-tools and playwright kits' builds go through debian.sh" builds_go_through_debian_sh
+check "a build that collects under another kit's name is refused" refused builds_go_through_debian_sh \
+  "sed -i 's/debian.sh collect image-tools;/debian.sh collect sql;/' image-tools/image-tools.dockerfile"
+check "a build that installs before it prepares is refused" refused builds_go_through_debian_sh \
+  "sed -i -e '/debian.sh prepare;/{h;d}' -e '/apt-get install/G' c/c.dockerfile"
+check "a build that changes what it copied and doesn't check it after is refused" refused builds_go_through_debian_sh \
+  "sed -i '/debian.sh safe \/out;/d' playwright/playwright.dockerfile"
 check "every kit's debian.sh is the same" kits_share_debian_sh
 check "a kit whose debian.sh differs by a byte is refused" refused kits_share_debian_sh \
   "sed '1s/\$/ /' sql/debian.sh >node/debian.sh"
+check "no kit names Ubuntu" no_kit_names_ubuntu
+check "a kit made from an Ubuntu image is refused" refused no_kit_names_ubuntu \
+  "sed -i 's/^FROM node:[^ ]*/FROM Ubuntu:26.04/' node/node.dockerfile"
 check "the playwright kit is built on the node kit's Node.js" kits_agree node playwright version=nodeVersion digest=nodeDigest
 check "a folder that the agent can't read doesn't pass as one it can't write in" folder_the_agent_cannot_read_is_no_pass
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more

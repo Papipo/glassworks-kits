@@ -2,23 +2,23 @@
 schemaVersion: "3"
 displayName: C compiler
 description: >-
-  gcc and the C library's headers, from Ubuntu's packages as its archive had
+  gcc and the C library's headers, from Debian's packages as its archive had
   them at a pinned time, for packages that hold C compiled when a project is
-  built. No make.
+  built. make is the image's own.
 sourceUrl: https://gcc.gnu.org
 kind: mixin
 version: "0.1.0"
 
 args:
-  ubuntuDigest:
-    default: "sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
+  imageDigest:
+    default: "sha256:e67233131ed8d7ab1e781bac7cd1306c66b2191de7b3192455d543aa84ecba1c"
     pattern: '^sha256:[0-9a-f]{64}$'
-    description: Digest of the ubuntu:26.04 image, the distribution the sandbox is made of
-    buildArg: UBUNTU_DIGEST
+    description: Digest of docker.io/sbx/claude:2.1.358, the image a sandbox is made of and that gcc is installed in; set together with the image-tools, python-ml, playwright and sql kits'
+    buildArg: IMAGE_DIGEST
   snapshot:
-    default: "20261123T150000Z"
+    default: "20261220T000000Z"
     pattern: '^[0-9]{8}T[0-9]{6}Z$'
-    description: The time of the snapshot of Ubuntu's archive the packages come from; that of ubuntuDigest's image, set together with it
+    description: The time of the snapshot of Debian's archive that gcc and the headers come from; set together with the image-tools, playwright and sql kits'
     buildArg: SNAPSHOT
 
 provides:
@@ -31,4 +31,4 @@ capabilities:
       content: |
         ## C
 
-        This sandbox has a C compiler, `cc` (gcc), and the C library's headers, for packages that compile C when a project is built. `/opt/c/packages` lists the packages it is made of. There is no kit for `make` or for other libraries' headers.
+        This sandbox has a C compiler, `cc` (gcc), and the C library's headers, for packages that compile C when a project is built. `/opt/c/packages.txt` lists what the kit adds from Debian's packages: `dpkg -l` doesn't know it. `make` is the image's own. There is no kit for other libraries' headers.

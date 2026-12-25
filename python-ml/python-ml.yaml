@@ -13,7 +13,7 @@ args:
   imageDigest:
     default: "sha256:e67233131ed8d7ab1e781bac7cd1306c66b2191de7b3192455d543aa84ecba1c"
     pattern: '^sha256:[0-9a-f]{64}$'
-    description: Digest of docker.io/sbx/claude:2.1.358, the image a sandbox is made of and whose interpreter the libraries are for; set together with the image-tools, playwright and sql kits'
+    description: Digest of docker.io/sbx/claude:2.1.358, the image a sandbox is made of and whose interpreter the libraries are for; set together with the image-tools, playwright, sql and c kits'
     buildArg: IMAGE_DIGEST
 
 provides:
