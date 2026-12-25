@@ -91,14 +91,22 @@ gleam_refuses() {
   grep -qF "$text" "$tmp/refusal"
 }
 
+# gleam_runs_on_erlang NAME [TEST]: as gleam_runs, in a project whose own target
+# is JavaScript, so only the command's --target can have chosen Erlang.
+gleam_runs_on_erlang() {
+  sed -i '1i target = "javascript"' gleam.toml
+  gleam_runs "$@" || return 1
+  [ -d build/dev/erlang ] && [ ! -e build/dev/javascript ] || { echo "not built for Erlang alone:"; ls build/dev; return 1; }
+}
+
 builds_without_warnings() {
-  gleam_runs build || return 1
+  gleam_runs_on_erlang build || return 1
   printf '\npub fn warned() {\n  let unused = 1\n  2\n}\n' >>src/project.gleam
   gleam_refuses 'Unused variable' build
 }
 
 tests_the_project() {
-  gleam_runs test || return 1
+  gleam_runs_on_erlang test || return 1
   sed -i 's/== "positive"/== "negative"/' test/project_test.gleam
   gleam_refuses positive_test test
 }
@@ -120,7 +128,7 @@ formats_a_file() {
 # Of two tests one fails, so the exit status tells which of them ran.
 runs_the_named_test() {
   printf '\npub fn failing_test() {\n  assert project.sign(1) == "negative"\n}\n' >>test/project_test.gleam
-  gleam_runs run project_test.positive_test || return 1
+  gleam_runs_on_erlang run project_test.positive_test || return 1
   gleam_refuses failing_test run project_test.failing_test
 }
 
