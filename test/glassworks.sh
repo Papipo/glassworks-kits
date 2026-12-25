@@ -348,6 +348,7 @@ base_passes() {
 
 # The log shows that the step ran, and refused the base.
 another_base_fails() { ! base_passes release && says_why; }
+no_base_fails() { ! base_passes '' && says_why && ! base_passes && says_why; }
 says_why() { grep -qF "the pull request isn't into main" "$runner/log" || { cat "$runner/log"; return 1; }; }
 
 # choose_sandboxes FILE...: runs the step of CI's workflow that chooses the
@@ -501,6 +502,11 @@ check "a submodule that .gitmodules says to ignore is listed" submodule_told_to_
 check "a file named HEAD is listed" file_named_head_is_listed
 check "a pull request into main passes" base_passes main
 check "a pull request into another branch than main fails, and says why" another_base_fails
+check "a pull request with no base named fails, and says why" no_base_fails
+check "a step that lets another base through is refused" refused another_base_fails \
+  "sed -i 's/ = main \]/ != ignored ]/' .github/workflows/test.yml"
+check "a step that takes no base for main is refused" refused no_base_fails \
+  "sed -i 's/\[ \"\${BASE_REF-}\" = main/[ \"\${BASE_REF:-main}\" = main/' .github/workflows/test.yml"
 check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
