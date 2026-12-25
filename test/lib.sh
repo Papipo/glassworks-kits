@@ -179,13 +179,16 @@ plain_text() {
   done
 }
 
-# refused CHECK CHANGE: CHECK passes on a copy of the kits, test/ and .github/ and fails
+# copy_kits FOLDER: that folder becomes a copy of the kits, test/ and .github/.
+copy_kits() {
+  rm -rf "$1" && mkdir "$1" && cp -R "$root"/*/ "$root/.github" "$1/"
+}
+
+# refused CHECK CHANGE: CHECK passes on a copy of the kits and fails
 # once the shell command CHANGE alters it, so a check weakened by mistake shows,
 # and one that can't run doesn't count as refusing.
 refused() {
-  rm -rf "$tmp/copy"
-  mkdir "$tmp/copy"
-  cp -R "$root"/*/ "$root/.github" "$tmp/copy/"
+  copy_kits "$tmp/copy" || return 1
   (root="$tmp/copy" && "$1") >/dev/null 2>&1 || return 1
   (cd "$tmp/copy" && sh -c "$2") || return 1
   ! (root="$tmp/copy" && "$1") >/dev/null 2>&1

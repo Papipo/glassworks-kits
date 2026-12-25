@@ -406,7 +406,7 @@ sandbox_refused() {
 pair="sed 's/kits-test-node/kits-test-pair/' test/node.sbxenv.yaml >test/pair.sbxenv.yaml && cp test/node.sh test/pair.sh"
 
 sandbox_of_two_kits_passes() (
-  mkdir "$tmp/pair" && cp -R "$root"/*/ "$root/.github" "$tmp/pair" && cd "$tmp/pair" &&
+  copy_kits "$tmp/pair" && cd "$tmp/pair" &&
     sh -c "$pair && echo '  - source: ../bun' >>test/pair.sbxenv.yaml" && root=$tmp/pair && sandbox_files_pass
 )
 
