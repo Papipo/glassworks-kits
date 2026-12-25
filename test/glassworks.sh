@@ -582,6 +582,21 @@ submodule_told_to_be_ignored_is_listed() {
 
 file_named_head_is_listed() { lists 'HEAD' : 'echo x >HEAD && git add ./HEAD'; }
 
+# CI chooses the sandboxes by the kits their files name, so a script that reads
+# another kit wouldn't run when that one changes. What lib.sh reads of a kit, it
+# reads for the script that calls it.
+scripts_read_only_their_kits() {
+  for script in "$root"/test/*.sh; do
+    sandbox=$(basename "$script" .sh)
+    case $sandbox in glassworks | lib) continue ;; esac
+    kits=$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$root/test/$sandbox.sbxenv.yaml") || return 1
+    grep -oE '[$][{]?root[}]?"?/[^/" ]*' "$script" | sed 's|.*/||' >"$tmp/read"
+    while read -r folder; do
+      [ "$folder" = test ] || printf '%s\n' "$kits" | grep -qxF -e "$folder" || { echo "$script: $folder"; return 1; }
+    done <"$tmp/read"
+  done
+}
+
 # CI chooses the sandboxes by a changed file's path, which for a link isn't the
 # file that its tests read.
 no_file_is_a_link() {
