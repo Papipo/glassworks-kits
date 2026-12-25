@@ -227,11 +227,8 @@ kits_ask_for_no_more() {
   ! awk '
     function no() { print FILENAME ": " $0 }
     # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
-    # An option such as uv --allow-existing is no key.
     FILENAME ~ /\/checks\.yaml$/ {
-      line = $0
-      gsub(/ --allow-/, " ", line)
-      if (line ~ /schemaVersion|kind|capabilities|type:|allow|!|\\[xuU]/) no()
+      if ($0 ~ /schemaVersion|kind|capabilities|type:|allow|!|\\[xuU]/) no()
       next
     }
     /[*!]|\\[xuU]/ { no() }
@@ -609,7 +606,7 @@ check "a kit asking sbx for another kind of thing is refused" refused kits_ask_f
 check "a checks.yaml in any kit is refused a capability" refused kits_ask_for_no_more \
   "printf '%s\n' 'capabilities:' '  - type: com.docker.sandbox/network-policy@1' >glassworks/checks.yaml"
 for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'allow: [example.com]' '"allow": [example.com]' \
-  'x: !x y' 'x: "\x61"' 'x: "\u0061"' 'x: "\U00000061"'; do
+  'x: y --allow-z' 'x: !x y' 'x: "\x61"' 'x: "\u0061"' 'x: "\U00000061"'; do
   check "a checks.yaml holding $slip is refused" refused kits_ask_for_no_more "printf '%s\n' '$slip' >>node/checks.yaml"
 done
 

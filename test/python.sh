@@ -15,14 +15,48 @@ tests_a_python_project() {
     [ "$(uv run --frozen python -c 'import sys; print(sys.base_prefix)')" = /usr ]
 }
 
-# The environment is on the image's interpreter and holds what uv.lock lists. The
-# second install finds it there, as every one after the first does.
+# The environment is on the image's interpreter and holds what uv.lock lists.
 python_installs() {
-  [ ! -e .venv ] &&
-    python_runs install &&
-    python_runs install &&
+  python_runs install &&
     [ "$(.venv/bin/python -c 'import sys; print(sys.prefix, sys.base_prefix)')" = "$PWD/.venv /usr" ] &&
     [ -x .venv/bin/pytest ] && [ -x .venv/bin/ruff ]
+}
+
+# The program stands for one in a .venv that a branch committed. It passes too, so
+# what the tests print tells which of the two ran.
+install_replaces_a_program() {
+  mkdir -p .venv/bin &&
+    printf '%s\n' '#!/bin/sh' 'echo "not the locked pytest"' >.venv/bin/pytest &&
+    chmod +x .venv/bin/pytest &&
+    python_runs install &&
+    printed=$(python_runs test) &&
+    echo "$printed" &&
+    echo "$printed" | grep -q '^1 passed'
+}
+
+install_replaces_a_link() {
+  mkdir "$tmp/elsewhere" &&
+    echo kept >"$tmp/elsewhere/file" &&
+    rm -rf .venv &&
+    ln -s "$tmp/elsewhere" .venv &&
+    python_installs &&
+    [ ! -L .venv ] &&
+    [ "$(ls -A "$tmp/elsewhere")" = file ] &&
+    [ "$(cat "$tmp/elsewhere/file")" = kept ]
+}
+
+install_replaces_a_file() {
+  rm -rf .venv &&
+    echo "no environment" >.venv &&
+    python_installs
+}
+
+install_replaces_a_folder() {
+  rm -rf .venv &&
+    mkdir .venv &&
+    echo "no environment" >.venv/file &&
+    python_installs &&
+    [ ! -e .venv/file ]
 }
 
 # ruff_formats COMMAND...: the command formats a file of the current folder.
@@ -56,6 +90,11 @@ check "uv finds a package in PyPI's index" uv_asks_the_index
 
 fresh_project greeting
 check "the python kit's install makes a project's environment on the image's interpreter" python_installs
+check "the python kit's install passes where an environment it made is already there" python_installs
+check "the python kit's test runs the locked pytest, not a program that was in .venv before install" install_replaces_a_program
+check "the python kit's install replaces a .venv that is a link, and leaves alone the folder it points at" install_replaces_a_link
+check "the python kit's install replaces a .venv that is a file" install_replaces_a_file
+check "the python kit's install replaces a .venv that is a folder and no environment" install_replaces_a_folder
 check "the python kit's test passes" python_runs test
 check "the python kit's lint passes" python_runs lint
 check "the python kit's format formats a file" ruff_formats python_runs format
