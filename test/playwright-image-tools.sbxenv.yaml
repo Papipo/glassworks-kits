@@ -1,0 +1,9 @@
+# node runs the project whose tests drive the browsers.
+schemaVersion: "1"
+name: kits-test-playwright-image-tools
+agent: claude
+workspace: ..
+kits:
+  - source: ../node
+  - source: ../playwright
+  - source: ../image-tools

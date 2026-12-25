@@ -239,27 +239,6 @@ kits_ask_for_no_more() {
   ' "$root"/*/*.yaml | grep .
 }
 
-# Keeps off the main branch an environment file that declares more than its
-# sandbox and its kits; CI's runner makes each one's sandbox before this runs.
-sandboxes_are_only_their_kits() {
-  for file in "$root"/test/*.sbxenv.yaml; do
-    kit=$(basename "$file" .sbxenv.yaml)
-    [ ! -L "$file" ] || { echo "a link: $file"; return 1; }
-    plain_text "$file" || return 1
-    beside=$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file")
-    {
-      printf '%s\n' 'schemaVersion: "1"' "name: kits-test-$kit" 'agent: claude' 'workspace: ..' 'kits:'
-      printf '  - source: ../%s\n' $beside
-    } >"$tmp/declared"
-    sed '/^ *#/d' "$file" | diff "$tmp/declared" - || { echo "$file"; return 1; }
-    for other in $beside; do
-      [ -f "$root/$other/$other.yaml" ] || { echo "$file: no kit $other"; return 1; }
-    done
-    printf '%s\n' "$beside" | grep -qxF -e "$kit" || { echo "$file: without its own kit"; return 1; }
-    [ -f "$root/test/$kit.sh" ] && [ -x "$root/test/$kit.sh" ] || { echo "no script to run: test/$kit.sh"; return 1; }
-  done
-}
-
 # The glassworks kit's agents: name, model, effort, tools. Haiku is never for
 # reviews, those that judge can't edit, and one that names no tools gets them all.
 agents() {
@@ -382,11 +361,16 @@ agents_load_what_they_share() {
   done
 }
 
-# take_step NAME: that step's script of CI's workflow, as $runner/step. $runner is
-# a new folder, for the step to use as GitHub's RUNNER_TEMP.
-take_step() {
+# new_runner: a new folder, as $runner, for what CI's first job runs to use as
+# GitHub's RUNNER_TEMP, and for its log.
+new_runner() {
   runner=$tmp/runner
-  rm -rf "$runner" && mkdir "$runner" || return 1
+  rm -rf "$runner" && mkdir "$runner"
+}
+
+# take_step NAME: that step's script of CI's workflow, as $runner/step.
+take_step() {
+  new_runner || return 1
   awk -v name="      - name: $1" '
     script && /[^ ]/ && !/^          / { exit }
     script { sub(/^          /, ""); print }
@@ -408,8 +392,25 @@ base_passes() {
 another_base_fails() { ! base_passes release && says_the_base_isnt_main; }
 no_base_fails() { ! base_passes '' && says_the_base_isnt_main && ! base_passes && says_the_base_isnt_main; }
 says_the_base_isnt_main() { says "the pull request isn't into main"; }
-# says TEXT: the log of the step that ran has this text. It shows if it doesn't.
+# says TEXT: the log of what ran has this text. It shows if it doesn't.
 says() { grep -qF "$1" "$runner/log" || { cat "$runner/log"; return 1; }; }
+
+# files_pass [CHANGE]: CI's check of the files passes in a repository that holds the
+# kits after this CHANGE, a shell command.
+files_pass() {
+  new_runner && copy_kits "$tmp/files" || return 1
+  (
+    cd "$tmp/files" && git init -q && sh -ec "${1-:}" && git add . &&
+      bash .github/scripts/check-files.sh
+  ) >"$runner/log" 2>&1 || { cat "$runner/log"; return 1; }
+}
+
+# files_refused TEXT CHANGE: the check fails, and its log has this text: a refusal
+# for another reason would hide a missing one.
+files_refused() { ! files_pass "$2" && says "$1"; }
+
+# A sandbox named pair, of the node kit and of those that this adds.
+pair="sed 's/kits-test-node/kits-test-pair/' test/node.sbxenv.yaml >test/pair.sbxenv.yaml && cp test/node.sh test/pair.sh"
 
 # new_repository: an empty repository, as $tmp/repository, whose commits have a made-up
 # identity.
@@ -518,12 +519,12 @@ required_check_needs_both_jobs() {
   done
 }
 
-# choose_sandboxes FILE...: runs the step of CI's workflow that chooses the
-# sandboxes, as GitHub does, for a pull request that changes these files.
+# choose_sandboxes FILE...: runs CI's choice of the sandboxes for a pull request that
+# changes these files.
 choose_sandboxes() {
-  take_step 'Choose the sandboxes' || return 1
+  new_runner || return 1
   for changed; do printf '%s\n' "$changed"; done >"$runner/changed"
-  (cd "$root" && RUNNER_TEMP="$runner" GITHUB_OUTPUT="$runner/output" bash -e "$runner/step") >"$runner/log"
+  (cd "$root" && GITHUB_OUTPUT="$runner/output" bash .github/scripts/choose-sandboxes.sh "$runner/changed") >"$runner/log"
 }
 
 # starts SANDBOXES FILE...: a pull request that changes these files starts these
@@ -538,10 +539,6 @@ starts() {
   choose_sandboxes "$@" && echo "sandboxes=[${list#,}]" | diff - "$runner/output"
 }
 
-no_change_starts_glassworks() { starts 'glassworks'; }
-kit_starts_those_that_build_it() { starts 'erlang glassworks gleam sql' erlang/erlang.yaml; }
-unknown_file_starts_every_one() { starts 'every one' LICENSE; }
-
 log_says_why() {
   choose_sandboxes bun/README.md playwright/README.md playwright/playwright.yaml || return 1
   for line in 'starts glassworks: always' 'starts playwright: playwright/README.md' 'leaves node'; do
@@ -549,8 +546,10 @@ log_says_why() {
   done
 }
 
-log_gives_the_runner_no_command() {
-  choose_sandboxes 'node/##[add-mask]node' && grep '^starts node: ' "$runner/log" && ! grep -F '##[' "$runner/log"
+# GitHub's runner obeys a ##[command] anywhere in a line, and a ::command:: after blanks.
+choice_gives_the_runner_no_command() {
+  choose_sandboxes 'node/##[add-mask]node' && grep '^starts node: ' "$runner/log" &&
+    ! grep -E '##\[|^[[:space:]]*::' "$runner/log"
 }
 
 # lists WANTED BEFORE CHANGE: the step of CI's workflow that lists the changed files
@@ -582,10 +581,20 @@ submodule_told_to_be_ignored_is_listed() {
 
 file_named_head_is_listed() { lists 'HEAD' : 'echo x >HEAD && git add ./HEAD'; }
 
-# CI chooses the sandboxes by a changed file's path, which for a link isn't the
-# file that its tests read.
-no_file_is_a_link() {
-  links=$(cd "$root" && find . -path ./.git -prune -o -type l -print) && [ -z "$links" ] || { echo "$links"; return 1; }
+# CI chooses the sandboxes by the kits their files name, so a script that reads
+# another kit wouldn't run when that one changes. What lib.sh reads of a kit, it
+# reads for the script that calls it. This sees $root/KIT/ alone: not a kit named to
+# one of lib.sh's functions, nor another path to one.
+scripts_read_only_their_kits() {
+  for script in "$root"/test/*.sh; do
+    sandbox=$(basename "$script" .sh)
+    case $sandbox in glassworks | lib) continue ;; esac
+    kits=$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$root/test/$sandbox.sbxenv.yaml") || return 1
+    grep -oE '[$][{]?root[}]?"?/[^/" ]*' "$script" | sed 's|.*/||' >"$tmp/read"
+    while read -r folder; do
+      [ "$folder" = test ] || printf '%s\n' "$kits" | grep -qxF -e "$folder" || { echo "$script: $folder"; return 1; }
+    done <"$tmp/read"
+  done
 }
 
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
@@ -633,30 +642,33 @@ for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'all
   check "a checks.yaml holding $slip is refused" refused kits_ask_for_no_more "printf '%s\n' '$slip' >>node/checks.yaml"
 done
 
-check "each kit's environment file declares its sandbox and nothing else" sandboxes_are_only_their_kits
-check "an environment file naming its sandbox again is refused" refused sandboxes_are_only_their_kits \
-  "echo '\"name\": kits-test-bun' >>test/node.sbxenv.yaml"
-check "an environment file named after another's sandbox is refused" refused sandboxes_are_only_their_kits \
-  "sed -i 's/^name: .*/name: kits-test-bun/' test/node.sbxenv.yaml"
-check "an environment file with lifecycle commands is refused" refused sandboxes_are_only_their_kits \
+check "the kits' files pass CI's first job" files_pass
+check "a .gitattributes at the root is refused" files_refused 'git must hold no .gitattributes' "echo '* text' >.gitattributes"
+check "a .gitattributes in a folder is refused" files_refused 'git must hold no .gitattributes' \
+  "mkdir -p test/inner && echo '* text' >test/inner/.gitattributes"
+check "a link that git holds is refused" files_refused 'git must hold no link' "mv test kit && ln -s kit test"
+check "an environment file of two kits, named after neither, passes" files_pass \
+  "$pair && echo '  - source: ../bun' >>test/pair.sbxenv.yaml"
+check "an environment file of one kit, named after none, is refused" files_refused 'must have two kits or more' \
+  "$pair"
+check "an environment file whose name is no name for a sandbox is refused" files_refused "an environment file's name may have only" \
+  "cp test/node.sbxenv.yaml 'test/a node.sbxenv.yaml'"
+check "an environment file with lifecycle commands is refused" files_refused "holds its sandbox's name and its kits, nothing else" \
   "echo 'lifecycle: {}' >>test/node.sbxenv.yaml"
-check "an environment file with a key after a carriage return in a comment is refused" refused sandboxes_are_only_their_kits \
+check "an environment file with a key after a carriage return in a comment is refused" files_refused 'may have only printable ASCII' \
   "printf '# x\\rlifecycle: {}\\n' >>test/node.sbxenv.yaml"
-check "an environment file giving a folder outside the copy is refused" refused sandboxes_are_only_their_kits \
-  "sed -i 's|^workspace: .*|workspace: ../..|' test/node.sbxenv.yaml"
-check "an environment file without its own kit is refused" refused sandboxes_are_only_their_kits \
+check "an environment file without its own kit is refused" files_refused 'the sandbox node must have the kit node' \
   "sed -i 's|- source: ../node\$|- source: ../bun|' test/node.sbxenv.yaml"
-check "an environment file with a kit that is no folder is refused" refused sandboxes_are_only_their_kits \
+check "an environment file with a kit that is no folder is refused" files_refused 'names the kit nothing, which must have' \
   "echo '  - source: ../nothing' >>test/node.sbxenv.yaml"
-check "an environment file that is a link is refused" refused sandboxes_are_only_their_kits \
-  "mv test/node.sbxenv.yaml test/node.yaml && ln -s node.yaml test/node.sbxenv.yaml"
-check "an environment file whose script can't be executed is refused" refused sandboxes_are_only_their_kits \
+check "an environment file whose script can't be executed is refused" files_refused 'must have a script that can be executed' \
   "chmod a-x test/node.sh"
 
-check "no file of the repository is a symbolic link" no_file_is_a_link
-check "a script that links to another kit's file is refused" refused no_file_is_a_link \
-  "mv test/bun.sh c/bun.sh && ln -s ../c/bun.sh test/bun.sh"
-check "a link at the root is refused" refused no_file_is_a_link "ln -s bun/bun.yaml linked"
+check "a script reads only the kits its sandbox has" scripts_read_only_their_kits
+check "a script that reads a kit its sandbox lacks is refused" refused scripts_read_only_their_kits \
+  "echo 'cat \"\$root/bun/bun.yaml\"' >>test/node.sh"
+check "a script that reads such a kit by another spelling is refused" refused scripts_read_only_their_kits \
+  "echo 'cat \"\${root}\"/bun/bun.yaml' >>test/node.sh"
 check "a file moved to another kit is listed under both names" moved_file_is_listed_under_both_names
 check "a list that follows renames is refused" refused moved_file_is_listed_under_both_names \
   "sed -i 's/ --no-renames//' .github/workflows/test.yml"
@@ -701,28 +713,24 @@ check "a step whose shell doesn't run its script is refused" refused no_step_is_
   "sed -i 's/^      - name: Check the merge$/&\n        shell: bash -n {0}/' .github/workflows/test.yml"
 check "a workflow with defaults is refused" refused no_step_is_skipped_or_forgiven \
   "sed -i 's/^jobs:$/defaults:\n  run:\n    working-directory: test\n\n&/' .github/workflows/test.yml"
-check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
-check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
-check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
+check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks python-ml' python-ml/README.md
+check "a file of the erlang kit starts the sandboxes that build it" starts 'erlang glassworks gleam sql' erlang/erlang.yaml
+check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright playwright-image-tools' node/node.dockerfile
 check "a sandbox's script starts it and glassworks alone" starts 'glassworks node' test/node.sh
 check "a sandbox's environment file starts it and glassworks alone" starts 'erlang glassworks' test/erlang.sbxenv.yaml
+check "a file of the image-tools kit starts its own sandbox and the one it shares with playwright" starts \
+  'glassworks image-tools playwright-image-tools' image-tools/policy.xml
 check "files of two kits start the sandboxes of both" starts 'bun c glassworks sql' bun/bun.yaml c/README.md
 check "test/lib.sh starts every sandbox" starts 'every one' test/lib.sh
 check "a file of a project under test/ starts every sandbox" starts 'every one' test/numbers/package.json
-check "a file at the root starts every sandbox" unknown_file_starts_every_one
+check "a file at the root starts every sandbox" starts 'every one' LICENSE
 check "a file under .github/ starts every sandbox" starts 'every one' .github/workflows/test.yml
 check "a name that git quotes starts every sandbox" starts 'every one' '"node/caf\303\251.md"'
 check "a file of a kit that is gone starts every sandbox" starts 'every one' gone/gone.yaml
 check "an unknown file after a kit's starts every sandbox" starts 'every one' node/README.md LICENSE
-check "no changed file starts the glassworks sandbox alone" no_change_starts_glassworks
+check "no changed file starts the glassworks sandbox alone" starts 'glassworks'
 check "the log says which sandboxes start, and why" log_says_why
-check "a file's name gives the runner no command" log_gives_the_runner_no_command
-check "a choice without the glassworks sandbox is refused" refused no_change_starts_glassworks \
-  "sed -i 's/=(\[glassworks\]=always)\$//' .github/workflows/test.yml"
-check "a choice of a kit's own sandbox alone is refused" refused kit_starts_those_that_build_it \
-  "sed -i 's/for kit in .*; do\$/for kit in \$sandbox; do/' .github/workflows/test.yml"
-check "a choice of nothing for an unknown file is refused" refused unknown_file_starts_every_one \
-  "sed -i 's/-\$every}/-}/' .github/workflows/test.yml"
+check "a changed file's name gives the runner no command" choice_gives_the_runner_no_command
 
 check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the kit's skills ask for no more than a name and a description" skill_asks_for_no_more

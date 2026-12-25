@@ -1,0 +1,69 @@
+#!/bin/bash
+# Refuses files that the sandboxes' jobs must not get. Run it at the repository's root.
+set -e
+
+refuse() {
+  echo "$1" >&2
+  exit 1
+}
+
+# By one, git could write the job sandbox other bytes than those checked here.
+refuse_attributes() {
+  attributes="$(git ls-files -- ':(glob)**/.gitattributes')"
+  [ -z "$attributes" ] || refuse "git must hold no .gitattributes: git ls-files ':(glob)**/.gitattributes' finds it"
+}
+
+# The checks below can't see that a folder such as test is a link.
+refuse_links() {
+  entries="$(git ls-files --stage)"
+  # 120000 is git's mode for a link.
+  ! grep -q '^120000 ' <<< "$entries" || refuse "git must hold no link: git ls-files --stage | grep '^120000' finds it"
+}
+
+# Every folder but test is a kit. One without a file that its tests need fails
+# here: no other job would notice.
+refuse_incomplete_kits() {
+  found=
+  for folder in */; do
+    kit="${folder%/}"
+    [ "$kit" != test ] || continue
+    case "$kit" in *[!a-z0-9-]*) refuse "a kit's folder may have only a-z, 0-9 and - in its name" ;; esac
+    for file in "$kit/$kit.yaml" "test/$kit.sbxenv.yaml" "test/$kit.sh"; do
+      [ -f "$file" ] || refuse "the kit $kit must have the file $file"
+    done
+    found=yes
+  done
+  [ -n "$found" ] || refuse "there must be a kit: a folder at the root"
+}
+
+# sbx runs the commands that an environment file can hold, on a runner that is
+# signed in to Docker. So each is refused here if it holds more than it needs.
+refuse_unexpected_environment_files() {
+  for file in test/*.sbxenv.yaml; do
+    sandbox="${file#test/}"
+    sandbox="${sandbox%.sbxenv.yaml}"
+    case "$sandbox" in *[!a-z0-9-]*) refuse "an environment file's name may have only a-z, 0-9 and - before .sbxenv.yaml" ;; esac
+    # Tab, line end and printable ASCII alone: another byte, such as a carriage
+    # return, can end a line for sbx only.
+    [ "$(LC_ALL=C tr -d '\011\012\040-\176' < "$file" | wc -c)" = 0 ] || refuse "an environment file may have only printable ASCII, tabs and line ends: $file"
+    kits="$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file")"
+    {
+      printf '%s\n' 'schemaVersion: "1"' "name: kits-test-$sandbox" 'agent: claude' 'workspace: ..' 'kits:'
+      printf '  - source: ../%s\n' $kits
+    } | cmp -s - <(sed '/^ *#/d' "$file") || refuse "an environment file holds its sandbox's name and its kits, nothing else: $file"
+    for kit in $kits; do
+      [ -f "$kit/$kit.yaml" ] || refuse "the sandbox $sandbox names the kit $kit, which must have the file $kit/$kit.yaml"
+    done
+    if [ -d "$sandbox" ]; then
+      grep -qxF -e "$sandbox" <<< "$kits" || refuse "the sandbox $sandbox must have the kit $sandbox"
+    else
+      [ "$(sort -u <<< "$kits" | wc -l)" -ge 2 ] || refuse "the sandbox $sandbox is named after no kit, so it must have two kits or more"
+    fi
+    [ -f "test/$sandbox.sh" ] && [ -x "test/$sandbox.sh" ] || refuse "the sandbox $sandbox must have a script that can be executed, test/$sandbox.sh"
+  done
+}
+
+refuse_attributes
+refuse_links
+refuse_incomplete_kits
+refuse_unexpected_environment_files

@@ -13,8 +13,7 @@ jobs:
     outputs:
       sandboxes: ${{ steps.sandboxes.outputs.sandboxes }}
     steps:
-      # The sandboxes run the merge's tests, which another branch could have made to
-      # pass whatever happens. This step goes by the event, before anything is fetched.
+      # This step goes by the event, before anything is fetched.
       # Pointed at main later, the pull request keeps the failed check until its next run.
       - name: Check the base
         env:
@@ -31,69 +30,17 @@ jobs:
       - name: Check the merge
         run: |
           git merge-base --is-ancestor HEAD^1 refs/remotes/origin/main || { echo "the merge isn't into main: its base could supply tests that pass whatever happens" >&2; exit 1; }
-      # Every folder but test is a kit. One without a file that its tests need
-      # fails here: no other job would notice.
-      - name: Check each kit's files
-        run: |
-          kits=
-          for folder in */; do
-            kit="${folder%/}"
-            [ "$kit" != test ] || continue
-            case "$kit" in *[!a-z0-9-]*) echo "not a name for a kit: $kit" >&2; exit 1 ;; esac
-            for file in "$kit/$kit.yaml" "test/$kit.sbxenv.yaml" "test/$kit.sh"; do
-              [ -f "$file" ] || { echo "missing: $file" >&2; exit 1; }
-            done
-            kits="$kits,\"$kit\""
-          done
-          [ -n "$kits" ] || { echo "no kit" >&2; exit 1; }
-          for file in test/*.sbxenv.yaml; do
-            kit="${file#test/}"
-            case "$kits," in *",\"${kit%.sbxenv.yaml}\","*) ;; *) echo "no kit's: $file" >&2; exit 1 ;; esac
-          done
+      # Before the job sandbox, whose runner is signed in to Docker, reads these files.
+      - name: Check the files
+        run: bash .github/scripts/check-files.sh
       # A moved file is listed under both names, and a submodule even where
       # .gitmodules says to ignore it. The -- is for a file named HEAD.
       - name: List the changed files
         run: git diff --no-renames --ignore-submodules=none --name-only HEAD^1 HEAD -- > "$RUNNER_TEMP/changed"
-      # The required check must not pass without the test that matters. So a changed
-      # file that isn't known to be some sandbox's starts every one.
-      # test/glassworks.sh runs this script too, so it holds no expression of GitHub's.
+      # A pull request starts only the sandboxes that its files can break.
       - name: Choose the sandboxes
         id: sandboxes
-        run: |
-          every=
-          # By a sandbox's own file, or by a kit's folder: the sandboxes it starts.
-          declare -A starts
-          for file in test/*.sbxenv.yaml; do
-            sandbox="${file#test/}"
-            sandbox="${sandbox%.sbxenv.yaml}"
-            every="$every $sandbox"
-            starts["$file"]="$sandbox"
-            starts["test/$sandbox.sh"]="$sandbox"
-            for kit in $(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file"); do
-              starts["$kit/"]+=" $sandbox"
-            done
-          done
-          # Its test holds the checks across kits, which a file of any kit can break.
-          declare -A why=([glassworks]=always)
-          while IFS= read -r file; do
-            key="$file"
-            case "$file" in test/*) ;; */*) key="${file%%/*}/" ;; esac
-            # %q, because the runner obeys a ##[command] anywhere in a line.
-            printf -v name %q "$file"
-            for sandbox in ${starts["$key"]-$every}; do
-              why["$sandbox"]="${why["$sandbox"]-$name}"
-            done
-          done < "$RUNNER_TEMP/changed"
-          list=
-          for sandbox in $every; do
-            if [ -n "${why["$sandbox"]-}" ]; then
-              list="$list,\"$sandbox\""
-              echo "starts $sandbox: ${why["$sandbox"]}"
-            else
-              echo "leaves $sandbox"
-            fi
-          done
-          echo "sandboxes=[${list#,}]" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/choose-sandboxes.sh "$RUNNER_TEMP/changed"
 
   sandbox:
     needs: list

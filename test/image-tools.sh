@@ -11,16 +11,6 @@ reads_a_psd_layer() (
     [ "$(magick 't.psd[1]' -format '%[pixel:p{0,0}]' info:)" = "srgb(0,0,255)" ]
 )
 
-# compare exits with 1 for images that differ, and with 2 when it can't tell.
-compares_images() (
-  mkdir "$tmp/compare" && cd "$tmp/compare" &&
-    magick -size 8x8 xc:red red.png &&
-    magick -size 8x8 xc:blue blue.png &&
-    magick compare -metric AE red.png red.png null: || return 1
-  magick compare -metric AE red.png blue.png null:
-  [ $? -eq 1 ]
-)
-
 writes_a_webp() (
   mkdir "$tmp/webp" && cd "$tmp/webp" &&
     magick -size 8x8 xc:red -profile /usr/share/color/icc/ghostscript/srgb.icc red.png &&
@@ -28,19 +18,6 @@ writes_a_webp() (
     cwebp -quiet red.png -o red.webp &&
     webpinfo -quiet red.webp
 )
-
-# refuses_urls: it is magick that refuses them, not the sandbox's network. On
-# Linux http and ftp have no decoder, so magick may give that as the reason.
-refuses_urls() {
-  for scheme in https http ftp; do
-    ! magick "$scheme://example.com/a.png" "$tmp/url.png" 2>"$tmp/refusal" || return 1
-    cat "$tmp/refusal"
-    case "$scheme" in
-      https) grep -q 'not allowed by the security policy' "$tmp/refusal" ;;
-      *) grep -qE 'not allowed by the security policy|no decode delegate' "$tmp/refusal" ;;
-    esac || return 1
-  done
-}
 
 # Whether magick fails says nothing: after the refusal it draws the text as given.
 refuses_a_file_as_a_caption() {

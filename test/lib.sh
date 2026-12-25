@@ -118,6 +118,41 @@ run_check() {
   without_network sh -c "$command"
 }
 
+# tests_in_both_browsers: the tests of the project browsers pass, in the current
+# folder with its packages installed. A browser that isn't in the kit can't be fetched.
+tests_in_both_browsers() {
+  run_check playwright e2e >"$tmp/tests" 2>&1 || { cat "$tmp/tests"; return 1; }
+  cat "$tmp/tests"
+  grep -qF '[chromium]' "$tmp/tests" &&
+    grep -qF '[webkit]' "$tmp/tests" &&
+    grep -q '^ *2 passed' "$tmp/tests" &&
+    [ -s test-results/report.json ]
+}
+
+# compares_images: magick writes two PNGs, then reads and compares them. compare
+# exits with 1 for images that differ, and with 2 when it can't tell.
+compares_images() (
+  mkdir "$tmp/compare" && cd "$tmp/compare" &&
+    magick -size 8x8 xc:red red.png &&
+    magick -size 8x8 xc:blue blue.png &&
+    magick compare -metric AE red.png red.png null: || return 1
+  magick compare -metric AE red.png blue.png null:
+  [ $? -eq 1 ]
+)
+
+# refuses_urls: it is magick that refuses them, not the sandbox's network. On
+# Linux http and ftp have no decoder, so magick may give that as the reason.
+refuses_urls() {
+  for scheme in https http ftp; do
+    ! magick "$scheme://example.com/a.png" "$tmp/url.png" 2>"$tmp/refusal" || return 1
+    cat "$tmp/refusal"
+    case "$scheme" in
+      https) grep -q 'not allowed by the security policy' "$tmp/refusal" ;;
+      *) grep -qE 'not allowed by the security policy|no decode delegate' "$tmp/refusal" ;;
+    esac || return 1
+  done
+}
+
 # python_runs NAME: runs the command that the python kit's checks.yaml has for
 # that check or action, a list on one line. An item with a comma in it is one
 # this can't read.
@@ -144,13 +179,16 @@ plain_text() {
   done
 }
 
-# refused CHECK CHANGE: CHECK passes on a copy of the kits, test/ and .github/ and fails
+# copy_kits FOLDER: that folder becomes a copy of the kits, test/ and .github/.
+copy_kits() {
+  rm -rf "$1" && mkdir "$1" && cp -R "$root"/*/ "$root/.github" "$1/"
+}
+
+# refused CHECK CHANGE: CHECK passes on a copy of the kits and fails
 # once the shell command CHANGE alters it, so a check weakened by mistake shows,
 # and one that can't run doesn't count as refusing.
 refused() {
-  rm -rf "$tmp/copy"
-  mkdir "$tmp/copy"
-  cp -R "$root"/*/ "$root/.github" "$tmp/copy/"
+  copy_kits "$tmp/copy" || return 1
   (root="$tmp/copy" && "$1") >/dev/null 2>&1 || return 1
   (cd "$tmp/copy" && sh -c "$2") || return 1
   ! (root="$tmp/copy" && "$1") >/dev/null 2>&1
