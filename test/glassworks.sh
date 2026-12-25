@@ -412,9 +412,11 @@ sandbox_of_two_kits_passes() (
 )
 
 # Only the job list is sure to end before a runner that is signed in to Docker
-# reads a sandbox's file.
+# reads a sandbox's file, and only if it doesn't sign in itself. own_lines leaves
+# out the scripts, which could.
 sandbox_files_are_checked_first() {
-  own_lines '  list:' | grep -xF "      - name: Check each sandbox's file"
+  own_lines '  list:' | grep -xF "      - name: Check each sandbox's file" &&
+    ! sed -n '/^  list:$/,/^  [a-z]/p' "$root/.github/workflows/test.yml" | grep -E 'sbx login|DOCKER_PAT'
 }
 
 # new_repository: an empty repository, as $tmp/repository, whose commits have a made-up
