@@ -89,6 +89,12 @@ asks_for_unitest() {
   gleam_runs unitest
 }
 
+formats_a_file() {
+  echo 'pub fn  badly( ) { 1 }' >src/badly.gleam
+  ! gleam format --check || return 1
+  gleam_runs format && gleam format --check
+}
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -117,6 +123,9 @@ check "the gleam kit's test passes, and fails when a test does" tests_the_projec
 
 fresh_project project
 check "the gleam kit's unitest fails only for a package with tests and no unitest" asks_for_unitest
+
+fresh_project project
+check "the gleam kit's format formats a file" formats_a_file
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 
