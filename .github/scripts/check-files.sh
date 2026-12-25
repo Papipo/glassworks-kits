@@ -26,13 +26,13 @@ refuse_incomplete_kits() {
   for folder in */; do
     kit="${folder%/}"
     [ "$kit" != test ] || continue
-    case "$kit" in *[!a-z0-9-]*) refuse "a folder's name is not a name for a kit" ;; esac
+    case "$kit" in *[!a-z0-9-]*) refuse "a kit's folder may have only a-z, 0-9 and - in its name" ;; esac
     for file in "$kit/$kit.yaml" "test/$kit.sbxenv.yaml" "test/$kit.sh"; do
-      [ -f "$file" ] || refuse "missing: $file"
+      [ -f "$file" ] || refuse "the kit $kit must have the file $file"
     done
     found=yes
   done
-  [ -n "$found" ] || refuse "no kit"
+  [ -n "$found" ] || refuse "there must be a kit: a folder at the root"
 }
 
 # sbx runs the commands that an environment file can hold, on a runner that is
@@ -41,23 +41,23 @@ refuse_unexpected_environment_files() {
   for file in test/*.sbxenv.yaml; do
     sandbox="${file#test/}"
     sandbox="${sandbox%.sbxenv.yaml}"
-    case "$sandbox" in *[!a-z0-9-]*) refuse "an environment file's name is not a name for a sandbox" ;; esac
+    case "$sandbox" in *[!a-z0-9-]*) refuse "an environment file's name may have only a-z, 0-9 and - before .sbxenv.yaml" ;; esac
     # Another byte, such as a carriage return, can end a line for sbx alone.
-    [ "$(LC_ALL=C tr -d '\011\012\040-\176' < "$file" | wc -c)" = 0 ] || refuse "not plain text: $file"
+    [ "$(LC_ALL=C tr -d '\011\012\040-\176' < "$file" | wc -c)" = 0 ] || refuse "an environment file may have only printable ASCII, tabs and line ends: $file"
     kits="$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file")"
     {
       printf '%s\n' 'schemaVersion: "1"' "name: kits-test-$sandbox" 'agent: claude' 'workspace: ..' 'kits:'
       printf '  - source: ../%s\n' $kits
-    } | cmp -s - <(sed '/^ *#/d' "$file") || refuse "more than its sandbox and its kits, or less: $file"
+    } | cmp -s - <(sed '/^ *#/d' "$file") || refuse "an environment file holds its sandbox's name and its kits, nothing else: $file"
     for kit in $kits; do
-      [ -f "$kit/$kit.yaml" ] || refuse "no kit $kit: $file"
+      [ -f "$kit/$kit.yaml" ] || refuse "the sandbox $sandbox names the kit $kit, which must have the file $kit/$kit.yaml"
     done
     if [ -d "$sandbox" ]; then
-      grep -qxF -e "$sandbox" <<< "$kits" || refuse "without its own kit: $file"
+      grep -qxF -e "$sandbox" <<< "$kits" || refuse "the sandbox $sandbox must have the kit $sandbox"
     else
-      [ "$(sort -u <<< "$kits" | wc -l)" -ge 2 ] || refuse "no kit of its name, and fewer than two kits: $file"
+      [ "$(sort -u <<< "$kits" | wc -l)" -ge 2 ] || refuse "the sandbox $sandbox is named after no kit, so it must have two kits or more"
     fi
-    [ -f "test/$sandbox.sh" ] && [ -x "test/$sandbox.sh" ] || refuse "no script to run: $file"
+    [ -f "test/$sandbox.sh" ] && [ -x "test/$sandbox.sh" ] || refuse "the sandbox $sandbox must have a script that can be executed, test/$sandbox.sh"
   done
 }
 

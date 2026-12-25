@@ -649,19 +649,19 @@ check "a .gitattributes in a folder is refused" files_refused 'git must hold no 
 check "a link that git holds is refused" files_refused 'git must hold no link' "mv test kit && ln -s kit test"
 check "an environment file of two kits, named after neither, passes" files_pass \
   "$pair && echo '  - source: ../bun' >>test/pair.sbxenv.yaml"
-check "an environment file of one kit, named after none, is refused" files_refused 'no kit of its name, and fewer than two kits' \
+check "an environment file of one kit, named after none, is refused" files_refused 'must have two kits or more' \
   "$pair"
-check "an environment file whose name is no name for a sandbox is refused" files_refused 'not a name for a sandbox' \
+check "an environment file whose name is no name for a sandbox is refused" files_refused "an environment file's name may have only" \
   "cp test/node.sbxenv.yaml 'test/a node.sbxenv.yaml'"
-check "an environment file with lifecycle commands is refused" files_refused 'more than its sandbox and its kits' \
+check "an environment file with lifecycle commands is refused" files_refused "holds its sandbox's name and its kits, nothing else" \
   "echo 'lifecycle: {}' >>test/node.sbxenv.yaml"
-check "an environment file with a key after a carriage return in a comment is refused" files_refused 'not plain text' \
+check "an environment file with a key after a carriage return in a comment is refused" files_refused 'may have only printable ASCII' \
   "printf '# x\\rlifecycle: {}\\n' >>test/node.sbxenv.yaml"
-check "an environment file without its own kit is refused" files_refused 'without its own kit' \
+check "an environment file without its own kit is refused" files_refused 'the sandbox node must have the kit node' \
   "sed -i 's|- source: ../node\$|- source: ../bun|' test/node.sbxenv.yaml"
-check "an environment file with a kit that is no folder is refused" files_refused 'no kit nothing' \
+check "an environment file with a kit that is no folder is refused" files_refused 'names the kit nothing, which must have' \
   "echo '  - source: ../nothing' >>test/node.sbxenv.yaml"
-check "an environment file whose script can't be executed is refused" files_refused 'no script to run' \
+check "an environment file whose script can't be executed is refused" files_refused 'must have a script that can be executed' \
   "chmod a-x test/node.sh"
 
 check "a script reads only the kits its sandbox has" scripts_read_only_their_kits
