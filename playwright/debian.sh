@@ -6,8 +6,7 @@
 #   apt-get update, and the install
 #   SNAPSHOT=TIME sh debian.sh collect KIT, which leaves what to ship in /out
 # A kit that has to change what it ships before it is checked calls
-# link_added KIT in place of collect KIT, and safe /out and only_root_writes /out
-# itself once it has.
+# link_added KIT in place of collect KIT, and safe /out itself once it has.
 # test/glassworks.sh makes the other calls: provides, installed, unchanged,
 # shipped and link.
 set -eu
@@ -67,7 +66,9 @@ shipped() {
 # changes in /out changes in the installed files too, which aren't shipped.
 link() { xargs -d '\n' cp -al --parents -t "$1"; }
 
-# safe FOLDER: nothing in it gives a power, or lets others write.
+# safe FOLDER: nothing in it gives a power, or lets others write. Under its usr
+# and etc all is root's, and only root can write it: the sandbox lacks the users
+# and groups that installing makes, and their numbers may be the agent's.
 safe() {
   found=$(find "$1" -perm /6000)
   [ -z "$found" ] || fail "a file or folder of the kit is setuid or setgid: $found"
@@ -76,12 +77,6 @@ safe() {
   [ -z "$found" ] || fail "a file of the kit has capabilities: $found"
   found=$(find "$1" ! -type l -perm /002)
   [ -z "$found" ] || fail "others can write a file or folder of the kit: $found"
-}
-
-# only_root_writes FOLDER: under its /usr and /etc. What others can write is left
-# to safe. The sandbox lacks the users and groups that installing makes, and their
-# numbers may be the agent's.
-only_root_writes() {
   for folder in "$1/usr" "$1/etc"; do
     # Not every kit adds files to both.
     [ -d "$folder" ] || continue
@@ -136,10 +131,9 @@ link_added() {
 collect() {
   link_added "$1"
   safe /out
-  only_root_writes /out
 }
 
 case "$1" in
-  prepare | provides | installed | unchanged | shipped | link | safe | only_root_writes | link_added | collect) "$@" ;;
+  prepare | provides | installed | unchanged | shipped | link | safe | link_added | collect) "$@" ;;
   *) fail "debian.sh: no such call: $1" ;;
 esac

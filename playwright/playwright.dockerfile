@@ -84,9 +84,10 @@ RUN --mount=type=bind,from=installer,source=/usr/local,target=/tmp/node \
     # Of the browsers and /out together: the last line is the total.
     du -cms /tmp/ms-playwright /out | tail -n 1 | cut -f1 > /out/opt/playwright/megabytes; \
     chmod -R a+rX,go-w /out/opt; \
-    # What isn't root's, or is a folder its group can write, is listed for CI's log
-    # before it changes. A folder the image has isn't changed: the build fails
-    # below if it isn't root's or its group can write it.
+    # The sandbox lacks the users and groups that apt made here, and their numbers
+    # may be someone else's there: what isn't root's, or is a folder its group can
+    # write, is listed for CI's log before it changes. A folder the image has
+    # keeps the image's owner and mode.
     find /out/usr /out/etc -type d | sed 's|^/out||' | sort | comm -13 /tmp/had-folders - | sed 's|^|/out|' > /tmp/added-folders; \
     tr '\n' '\0' < /tmp/added-folders | find -files0-from - -maxdepth 0 \( ! -uid 0 -o ! -gid 0 -o -perm /020 \) -ls; \
     xargs -r -d '\n' chown 0:0 < /tmp/added-folders; \
@@ -102,7 +103,6 @@ RUN --mount=type=bind,from=installer,source=/usr/local,target=/tmp/node \
     getcap -r /out > /tmp/capabilities; \
     sed 's/ cap_[^/]*$//' /tmp/capabilities | while IFS= read -r file; do setcap -r "$file" || :; done; \
     sh /tmp/debian.sh safe /out; \
-    sh /tmp/debian.sh only_root_writes /out; \
     # Nothing is taken off the browsers here.
     sh /tmp/debian.sh safe /tmp/ms-playwright; \
     # For CI's log: the disk space the build leaves.
