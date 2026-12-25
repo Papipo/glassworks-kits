@@ -10,6 +10,16 @@ kind: mixin
 version: "0.1.0"
 
 capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - registry-1.docker.io
+          - auth.docker.io
+          # Images are downloaded from these two.
+          - production.cloudfront.docker.com
+          - production.cloudflare.docker.com
+
   - type: com.docker.sandbox/agent-context@2
     optional: true
     config:
