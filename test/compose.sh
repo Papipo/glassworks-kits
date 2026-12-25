@@ -3,6 +3,7 @@
 # declares: see README.md.
 . "$(dirname "$0")/lib.sh"
 
+# up also passes without a compose file, so the service itself is asked.
 service_starts() {
   run_check compose up && docker compose exec -T service true
 }
@@ -15,6 +16,8 @@ upload_is_refused() {
 }
 
 mkdir "$tmp/project" && cd "$tmp/project" || exit 1
+check "up passes a project with no compose file" run_check compose up
+
 cat >compose.yaml <<'END'
 services:
   service:
