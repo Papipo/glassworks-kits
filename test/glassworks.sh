@@ -154,6 +154,8 @@ debian_sh_refuses_what_isnt_roots() (
   trap 'sudo -n chown -R "$(id -u):$(id -g)" "$tree"' EXIT
   while read -r program value path message; do
     sudo -n chown -R 0:0 "$tree/usr" "$tree/etc" && sudo -n chmod -R u=rwX,go=rX "$tree/usr" "$tree/etc" || exit 1
+    # As in sbx's image, whose /usr itself is the agent's.
+    sudo -n chown 1000:1000 "$tree/usr" || exit 1
     sh "$root/sql/debian.sh" safe "$tree" || exit 1
     sudo -n "$program" -h "$value" "$tree/$path" || exit 1
     debian_sh_refuses "$message: $tree/$path" safe "$tree" || exit 1
