@@ -502,6 +502,8 @@ check "a step that lets another base through is refused" refused another_base_fa
 check "a step that takes no base for main is refused" refused no_base_fails \
   "sed -i 's/{BASE_REF-}/{BASE_REF:-main}/' .github/workflows/test.yml"
 check "a change of the pull request's base runs the workflow again" change_of_base_runs_it_again
+check "a workflow that a change of base doesn't run is refused" refused change_of_base_runs_it_again \
+  "sed -i 's/, edited\]/]/' .github/workflows/test.yml"
 check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
