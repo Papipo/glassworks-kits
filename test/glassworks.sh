@@ -760,11 +760,13 @@ check "a step whose shell doesn't run its script is refused" refused no_step_is_
   "sed -i 's/^      - name: Check the merge$/&\n        shell: bash -n {0}/' .github/workflows/test.yml"
 check "a workflow with defaults is refused" refused no_step_is_skipped_or_forgiven \
   "sed -i 's/^jobs:$/defaults:\n  run:\n    working-directory: test\n\n&/' .github/workflows/test.yml"
-check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
+check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks python-ml' python-ml/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
-check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
+check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright playwright-image-tools' node/node.dockerfile
 check "a sandbox's script starts it and glassworks alone" starts 'glassworks node' test/node.sh
 check "a sandbox's environment file starts it and glassworks alone" starts 'erlang glassworks' test/erlang.sbxenv.yaml
+check "a file of the image-tools kit starts its own sandbox and the one it shares with playwright" starts \
+  'glassworks image-tools playwright-image-tools' image-tools/policy.xml
 check "files of two kits start the sandboxes of both" starts 'bun c glassworks sql' bun/bun.yaml c/README.md
 check "test/lib.sh starts every sandbox" starts 'every one' test/lib.sh
 check "a file of a project under test/ starts every sandbox" starts 'every one' test/numbers/package.json
