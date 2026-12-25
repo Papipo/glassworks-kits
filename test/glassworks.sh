@@ -363,7 +363,9 @@ agents_load_what_they_share() {
 }
 
 # Rules and skills refer to a rule of the Gleam standards by its number alone.
-gleam_rules_have_unique_numbers() { :; }
+gleam_rules_have_unique_numbers() {
+  ! grep -o '^[0-9]*\. ' "$root/gleam/CODING_STANDARDS.md" | sort | uniq -d | grep .
+}
 
 # take_step NAME: that step's script of CI's workflow, as $runner/step. $runner is
 # a new folder, for the step to use as GitHub's RUNNER_TEMP.
