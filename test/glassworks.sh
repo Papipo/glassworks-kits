@@ -161,9 +161,9 @@ debian_sh_refuses_what_isnt_roots() (
   trap 'sudo -n chown -R "$(id -u):$(id -g)" "$tree"' EXIT
   while read -r program value path message; do
     sudo -n chown -R 0:0 "$tree/usr" "$tree/etc" && sudo -n chmod -R u=rwX,go=rX "$tree/usr" "$tree/etc" || exit 1
-    sh "$root/sql/debian.sh" only_root_writes "$tree" || exit 1
+    sh "$root/sql/debian.sh" safe "$tree" || exit 1
     sudo -n "$program" -h "$value" "$tree/$path" || exit 1
-    debian_sh_refuses "$message: $tree/$path" only_root_writes "$tree" || exit 1
+    debian_sh_refuses "$message: $tree/$path" safe "$tree" || exit 1
   done <<'END'
 chown 1000:0 usr/folder/file a file or folder of the kit isn't root's
 chown 1000:0 usr/folder/link a file or folder of the kit isn't root's
@@ -206,7 +206,7 @@ debian_sh_collects_with_its_checks() {
     grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/link_added.sh" &&
     grep -qxF '  files | comm -13 /tmp/had - | shipped >/tmp/added' "$tmp/link_added.sh" &&
     grep -qxF '  link /out </tmp/added' "$tmp/link_added.sh" &&
-    printf '%s\n' 'collect() {' '  link_added "$1"' '  safe /out' '  only_root_writes /out' '}' | diff - "$tmp/collect.sh"
+    printf '%s\n' 'collect() {' '  link_added "$1"' '  safe /out' '}' | diff - "$tmp/collect.sh"
 }
 
 # apt would still install without the protections here.
@@ -238,8 +238,7 @@ builds_go_through_debian_sh() {
     case $kit in
       playwright)
         printf '%s\n' 'sh /tmp/debian.sh prepare' '/tmp/node_modules/.bin/playwright install-deps' \
-          'sh /tmp/debian.sh link_added playwright' 'sh /tmp/debian.sh safe /out' \
-          'sh /tmp/debian.sh only_root_writes /out' 'sh /tmp/debian.sh safe /tmp/ms-playwright'
+          'sh /tmp/debian.sh link_added playwright' 'sh /tmp/debian.sh safe /out' 'sh /tmp/debian.sh safe /tmp/ms-playwright'
         ;;
       *) printf '%s\n' 'sh /tmp/debian.sh prepare' 'apt-get update' 'apt-get install' "sh /tmp/debian.sh collect $kit" ;;
     esac >"$tmp/expected"
@@ -672,8 +671,6 @@ check "a build that ships every new file is refused" refused debian_sh_collects_
   "sed -i 's/ | shipped//' sql/debian.sh"
 check "a build that doesn't end by checking what it ships is refused" refused debian_sh_collects_with_its_checks \
   "sed -i '/^  safe /d' sql/debian.sh"
-check "a build that ships what isn't root's is refused" refused debian_sh_collects_with_its_checks \
-  "sed -i '/^  only_root_writes /d' sql/debian.sh"
 check "a debian.sh that goes on after a command fails is refused" refused debian_sh_collects_with_its_checks \
   "sed -i '/^set -eu\$/d' sql/debian.sh"
 check "debian.sh's prepare is, comments aside, the text held here" debian_sh_prepare_is_this_text
@@ -694,8 +691,6 @@ check "a build that installs before it prepares is refused" refused builds_go_th
   "sed -i -e '/debian.sh prepare;/{h;d}' -e '/apt-get install/G' c/c.dockerfile"
 check "a build that changes what it linked and doesn't check it after is refused" refused builds_go_through_debian_sh \
   "sed -i '/debian.sh safe \/out;/d' playwright/playwright.dockerfile"
-check "a build that doesn't check that what it ships is root's is refused" refused builds_go_through_debian_sh \
-  "sed -i '/debian.sh only_root_writes \/out;/d' playwright/playwright.dockerfile"
 check "every kit's debian.sh is the same" kits_share_debian_sh
 check "a kit whose debian.sh differs by a byte is refused" refused kits_share_debian_sh \
   "sed '1s/\$/ /' sql/debian.sh >node/debian.sh"
