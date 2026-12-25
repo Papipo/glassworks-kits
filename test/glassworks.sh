@@ -351,7 +351,8 @@ names_and_describes_alone() {
     !/^(name|description): / { no() }
     /^name: / && $0 != name { no() }
     $0 == name { named = 1 }
-    END { if (!named) print FILENAME ": no name" }
+    /^description: / { described = 1 }
+    END { if (!named || !described) print FILENAME ": no name or no description" }
   ' "$1" | grep .
 }
 
