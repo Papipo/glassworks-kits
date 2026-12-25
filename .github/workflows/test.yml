@@ -11,15 +11,29 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
-      kits: ${{ steps.kits.outputs.kits }}
+      sandboxes: ${{ steps.sandboxes.outputs.sandboxes }}
     steps:
+      # The sandboxes run the merge's tests, which another branch could have made to
+      # pass whatever happens. This step goes by the event, before anything is fetched.
+      # Pointed at main later, the pull request keeps the failed check until its next run.
+      - name: Check the base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          [ "${BASE_REF-}" = main ] || { echo "the pull request isn't into main: its base could supply tests that pass whatever happens" >&2; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Not the merge alone: the next step needs the branch main and its commits.
+          fetch-depth: 0
+      # This one goes by the commit that is tested: GitHub computes the merge on its own,
+      # and after a change of base it can still be the one into the other branch.
+      - name: Check the merge
+        run: |
+          git merge-base --is-ancestor HEAD^1 refs/remotes/origin/main || { echo "the merge isn't into main: its base could supply tests that pass whatever happens" >&2; exit 1; }
       # Every folder but test is a kit. One without a file that its tests need
       # fails here: no other job would notice.
-      - name: List the kits
-        id: kits
+      - name: Check each kit's files
         run: |
           kits=
           for folder in */; do
@@ -36,7 +50,50 @@ jobs:
             kit="${file#test/}"
             case "$kits," in *",\"${kit%.sbxenv.yaml}\","*) ;; *) echo "no kit's: $file" >&2; exit 1 ;; esac
           done
-          echo "kits=[${kits#,}]" >> "$GITHUB_OUTPUT"
+      # A moved file is listed under both names, and a submodule even where
+      # .gitmodules says to ignore it. The -- is for a file named HEAD.
+      - name: List the changed files
+        run: git diff --no-renames --ignore-submodules=none --name-only HEAD^1 HEAD -- > "$RUNNER_TEMP/changed"
+      # The required check must not pass without the test that matters. So a changed
+      # file that isn't known to be some sandbox's starts every one.
+      # test/glassworks.sh runs this script too, so it holds no expression of GitHub's.
+      - name: Choose the sandboxes
+        id: sandboxes
+        run: |
+          every=
+          # By a sandbox's own file, or by a kit's folder: the sandboxes it starts.
+          declare -A starts
+          for file in test/*.sbxenv.yaml; do
+            sandbox="${file#test/}"
+            sandbox="${sandbox%.sbxenv.yaml}"
+            every="$every $sandbox"
+            starts["$file"]="$sandbox"
+            starts["test/$sandbox.sh"]="$sandbox"
+            for kit in $(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file"); do
+              starts["$kit/"]+=" $sandbox"
+            done
+          done
+          # Its test holds the checks across kits, which a file of any kit can break.
+          declare -A why=([glassworks]=always)
+          while IFS= read -r file; do
+            key="$file"
+            case "$file" in test/*) ;; */*) key="${file%%/*}/" ;; esac
+            # %q, because the runner obeys a ##[command] anywhere in a line.
+            printf -v name %q "$file"
+            for sandbox in ${starts["$key"]-$every}; do
+              why["$sandbox"]="${why["$sandbox"]-$name}"
+            done
+          done < "$RUNNER_TEMP/changed"
+          list=
+          for sandbox in $every; do
+            if [ -n "${why["$sandbox"]-}" ]; then
+              list="$list,\"$sandbox\""
+              echo "starts $sandbox: ${why["$sandbox"]}"
+            else
+              echo "leaves $sandbox"
+            fi
+          done
+          echo "sandboxes=[${list#,}]" >> "$GITHUB_OUTPUT"
 
   sandbox:
     needs: list
@@ -45,7 +102,7 @@ jobs:
       # One run shows every kit that fails.
       fail-fast: false
       matrix:
-        sandbox: ${{ fromJSON(needs.list.outputs.kits) }}
+        sandbox: ${{ fromJSON(needs.list.outputs.sandboxes) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -99,7 +156,9 @@ jobs:
 
   # The check the ruleset requires. GitHub counts a skipped job as passed, and
   # skips one whose needs failed: this one always runs, and looks at their results.
-  test:
+  # Its name must never be one that an earlier workflow gave: a commit older than
+  # this workflow could earn that check in another branch, and show it into main.
+  tests-into-main:
     needs: [list, sandbox]
     if: always()
     runs-on: ubuntu-24.04
