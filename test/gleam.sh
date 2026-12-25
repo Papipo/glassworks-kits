@@ -95,6 +95,13 @@ formats_a_file() {
   gleam_runs format && gleam format --check
 }
 
+# Of two tests one fails, so the exit status tells which of them ran.
+runs_the_named_test() {
+  printf '\npub fn failing_test() {\n  assert project.sign(1) == "negative"\n}\n' >>test/project_test.gleam
+  gleam_runs run project_test.positive_test || return 1
+  ! gleam_runs run project_test.failing_test >"$tmp/named" 2>&1 && grep -q failing_test "$tmp/named"
+}
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -126,6 +133,9 @@ check "the gleam kit's unitest fails only for a package with tests and no unites
 
 fresh_project project
 check "the gleam kit's format formats a file" formats_a_file
+
+fresh_project project
+check "the gleam kit's command for one named test runs that test and no other" runs_the_named_test
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 
