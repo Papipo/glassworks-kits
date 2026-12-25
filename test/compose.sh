@@ -8,7 +8,7 @@ service_starts() {
   run_check compose up && docker compose exec -T service true
 }
 
-service_is_gone() {
+down_removes_the_service() {
   run_check compose down && left=$(docker compose ps --all --quiet) && [ -z "$left" ]
 }
 
@@ -30,6 +30,6 @@ services:
 END
 check "up pulls a service's image and starts it" service_starts
 check "a push to Docker Hub is refused" upload_is_refused
-check "down removes the service" service_is_gone
+check "down removes the service" down_removes_the_service
 
 exit "$failed"

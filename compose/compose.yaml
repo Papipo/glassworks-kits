@@ -28,6 +28,6 @@ capabilities:
       content: |
         ## Compose
 
-        This sandbox can pull images from Docker Hub, and from no other registry through this kit. It can't push. The services are the project's own, those of its compose file: `docker compose up --wait` starts them and returns once they are ready, and `docker compose down` stops them; with `-v` it also deletes their volumes.
+        Through this kit the sandbox can pull images from Docker Hub, and can't push. `docker compose up --wait` starts the services of the project's compose file and returns once they are ready, and `docker compose down` removes them; with `-v` it also deletes their volumes.
 
         Images and volumes count against the sandbox's own Docker disk. `docker system df` shows what they take, and `docker image prune -a` deletes the images that no container uses.
