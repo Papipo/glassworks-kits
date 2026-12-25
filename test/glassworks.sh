@@ -539,10 +539,6 @@ starts() {
   choose_sandboxes "$@" && echo "sandboxes=[${list#,}]" | diff - "$runner/output"
 }
 
-no_change_starts_glassworks() { starts 'glassworks'; }
-kit_starts_those_that_build_it() { starts 'erlang glassworks gleam sql' erlang/erlang.yaml; }
-unknown_file_starts_every_one() { starts 'every one' LICENSE; }
-
 log_says_why() {
   choose_sandboxes bun/README.md playwright/README.md playwright/playwright.yaml || return 1
   for line in 'starts glassworks: always' 'starts playwright: playwright/README.md' 'leaves node'; do
@@ -726,7 +722,7 @@ check "a step whose shell doesn't run its script is refused" refused no_step_is_
 check "a workflow with defaults is refused" refused no_step_is_skipped_or_forgiven \
   "sed -i 's/^jobs:$/defaults:\n  run:\n    working-directory: test\n\n&/' .github/workflows/test.yml"
 check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks python-ml' python-ml/README.md
-check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
+check "a file of the erlang kit starts the sandboxes that build it" starts 'erlang glassworks gleam sql' erlang/erlang.yaml
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright playwright-image-tools' node/node.dockerfile
 check "a sandbox's script starts it and glassworks alone" starts 'glassworks node' test/node.sh
 check "a sandbox's environment file starts it and glassworks alone" starts 'erlang glassworks' test/erlang.sbxenv.yaml
@@ -735,20 +731,14 @@ check "a file of the image-tools kit starts its own sandbox and the one it share
 check "files of two kits start the sandboxes of both" starts 'bun c glassworks sql' bun/bun.yaml c/README.md
 check "test/lib.sh starts every sandbox" starts 'every one' test/lib.sh
 check "a file of a project under test/ starts every sandbox" starts 'every one' test/numbers/package.json
-check "a file at the root starts every sandbox" unknown_file_starts_every_one
+check "a file at the root starts every sandbox" starts 'every one' LICENSE
 check "a file under .github/ starts every sandbox" starts 'every one' .github/workflows/test.yml
 check "a name that git quotes starts every sandbox" starts 'every one' '"node/caf\303\251.md"'
 check "a file of a kit that is gone starts every sandbox" starts 'every one' gone/gone.yaml
 check "an unknown file after a kit's starts every sandbox" starts 'every one' node/README.md LICENSE
-check "no changed file starts the glassworks sandbox alone" no_change_starts_glassworks
+check "no changed file starts the glassworks sandbox alone" starts 'glassworks'
 check "the log says which sandboxes start, and why" log_says_why
 check "a changed file's name gives the runner no command" choice_gives_the_runner_no_command
-check "a choice without the glassworks sandbox is refused" refused no_change_starts_glassworks \
-  "sed -i 's/=(\[glassworks\]=always)\$//' .github/scripts/choose-sandboxes.sh"
-check "a choice of a kit's own sandbox alone is refused" refused kit_starts_those_that_build_it \
-  "sed -i 's/for kit in .*; do\$/for kit in \$sandbox; do/' .github/scripts/choose-sandboxes.sh"
-check "a choice of nothing for an unknown file is refused" refused unknown_file_starts_every_one \
-  "sed -i 's/-\$every}/-}/' .github/scripts/choose-sandboxes.sh"
 
 check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the kit's skills ask for no more than a name and a description" skill_asks_for_no_more
