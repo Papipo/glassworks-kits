@@ -542,6 +542,8 @@ check "a check of a base that the pull request's author names is refused" refuse
 check "the required check is tests-into-main, which always runs and is given both jobs' results" required_check_always_looks_at_both_jobs
 check "a required check named test, as in earlier workflows, is refused" refused required_check_always_looks_at_both_jobs \
   "sed -i 's/^  tests-into-main:/  test:/' .github/workflows/test.yml"
+check "a required check that a failed job skips is refused" refused required_check_always_looks_at_both_jobs \
+  "sed -i '/^    if: always()$/d' .github/workflows/test.yml"
 check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
