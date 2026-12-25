@@ -3,12 +3,14 @@ schemaVersion: "3"
 displayName: glassworks
 description: >-
   The agents of glassworks' runs and interactive sessions, where Claude Code
-  reads a user's own, and the skill they share.
+  reads a user's own, the skill they share, and the skills tdd and
+  diagnosing-bugs, which the implementer loads.
 kind: mixin
 version: "0.1.0"
 
 capabilities:
-  # Neither entry is optional: the skill keeps the agents off GitHub, so no sandbox is made without it.
+  # No entry is optional: glassworks-agents keeps the agents off GitHub, and the
+  # implementer is told to load the other two, so no sandbox is made without them.
   # The destination the agent-skill@1 entries need.
   - type: com.docker.sandbox/agent-skills@1
     config:
@@ -17,3 +19,11 @@ capabilities:
   - type: com.docker.sandbox/agent-skill@1
     config:
       path: /opt/glassworks/skills/glassworks-agents
+
+  - type: com.docker.sandbox/agent-skill@1
+    config:
+      path: /opt/glassworks/skills/tdd
+
+  - type: com.docker.sandbox/agent-skill@1
+    config:
+      path: /opt/glassworks/skills/diagnosing-bugs
