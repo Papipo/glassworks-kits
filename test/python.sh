@@ -25,7 +25,9 @@ python_installs() {
 # The program stands for one in a .venv that a branch committed. It passes too, so
 # what the tests print tells which of the two ran.
 install_replaces_a_program() {
-  printf '%s\n' '#!/bin/sh' 'echo "not the locked pytest"' >.venv/bin/pytest &&
+  mkdir -p .venv/bin &&
+    printf '%s\n' '#!/bin/sh' 'echo "not the locked pytest"' >.venv/bin/pytest &&
+    chmod +x .venv/bin/pytest &&
     python_runs install &&
     printed=$(python_runs test) &&
     echo "$printed" &&
