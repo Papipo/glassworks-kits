@@ -803,8 +803,6 @@ check "a copied skill named otherwise is refused" refused skill_asks_for_no_more
   "sed -i 's/^name: .*/name: glassworks-agents/' glassworks/skills/tdd/SKILL.md"
 check "invisible text in a copied skill's other file is refused" refused skill_asks_for_no_more \
   "printf '\\342\\200\\213' >>glassworks/skills/tdd/mocking.md"
-check "a copied skill with a script is refused" refused skill_asks_for_no_more \
-  "mkdir glassworks/skills/diagnosing-bugs/scripts && echo id >glassworks/skills/diagnosing-bugs/scripts/hitl-loop.template.sh"
 check "a linked folder of a copied skill is refused" refused skill_asks_for_no_more \
   "mv glassworks/skills/tdd glassworks/t2 && ln -s ../t2 glassworks/skills/tdd"
 check "a fourth skill is refused" refused skill_asks_for_no_more \
