@@ -395,6 +395,21 @@ required_check_always_looks_at_both_jobs() {
 END
 }
 
+# required_check_passes LIST SANDBOXES: the script of the required check passes when
+# the two jobs had these results.
+required_check_passes() {
+  take_step "Every sandbox's tests passed" || return 1
+  LIST_RESULT=$1 SANDBOXES_RESULT=$2 bash -e "$runner/step" >"$runner/log" 2>&1
+}
+
+required_check_needs_both_jobs() {
+  required_check_passes success success || { cat "$runner/log"; return 1; }
+  for result in failure cancelled skipped ""; do
+    ! required_check_passes "$result" success || { echo "passes with the list: $result"; return 1; }
+    ! required_check_passes success "$result" || { echo "passes with the sandboxes: $result"; return 1; }
+  done
+}
+
 # choose_sandboxes FILE...: runs the step of CI's workflow that chooses the
 # sandboxes, as GitHub does, for a pull request that changes these files.
 choose_sandboxes() {
@@ -544,6 +559,7 @@ check "a required check named test, as in earlier workflows, is refused" refused
   "sed -i 's/^  tests-into-main:/  test:/' .github/workflows/test.yml"
 check "a required check that a failed job skips is refused" refused required_check_always_looks_at_both_jobs \
   "sed -i '/^    if: always()$/d' .github/workflows/test.yml"
+check "the required check passes only if both jobs succeeded" required_check_needs_both_jobs
 check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
