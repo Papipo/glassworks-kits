@@ -422,6 +422,12 @@ submodule_told_to_be_ignored_is_listed() {
 
 file_named_head_is_listed() { lists 'HEAD' : 'echo x >HEAD && git add ./HEAD'; }
 
+# CI chooses the sandboxes by a changed file's path, which for a link isn't the
+# file that its tests read.
+no_file_is_a_link() {
+  ! for folder in "$root"/*/ "$root/.github"; do find "${folder%/}" -type l; done | grep .
+}
+
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
 check "the sql and image-tools kits are made in the same image, from the same snapshot" kits_agree sql image-tools imageDigest snapshot
@@ -475,6 +481,9 @@ check "an environment file that is a link is refused" refused sandboxes_are_only
 check "an environment file whose script can't be executed is refused" refused sandboxes_are_only_their_kits \
   "chmod a-x test/node.sh"
 
+check "no file of a kit, of test/ or of .github/ is a symbolic link" no_file_is_a_link
+check "a script that links to another kit's file is refused" refused no_file_is_a_link \
+  "mv test/bun.sh c/bun.sh && ln -s ../c/bun.sh test/bun.sh"
 check "a file moved to another kit is listed under both names" moved_file_is_listed_under_both_names
 check "a list that follows renames is refused" refused moved_file_is_listed_under_both_names \
   "sed -i 's/ --no-renames//' .github/workflows/test.yml"
