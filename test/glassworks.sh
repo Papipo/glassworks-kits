@@ -439,6 +439,28 @@ merge_passes() {
   ) >"$runner/log" 2>&1
 }
 
+# checkout_passes CHANGE: the step of CI's workflow that refuses attributes and links
+# passes in a repository that holds what the shell command CHANGE makes.
+checkout_passes() {
+  take_step 'Check for attributes and links' || return 1
+  new_repository || return 1
+  (cd "$tmp/repository" && sh -ec "$1" && git add . && bash -e "$runner/step") >"$runner/log" 2>&1
+}
+
+files_alone_pass() { checkout_passes 'mkdir test && echo x >test/file && echo x >file' || { cat "$runner/log"; return 1; }; }
+
+# checkout_refused TEXT CHANGE: the step fails, and its log has this text.
+checkout_refused() { ! checkout_passes "$2" && says "$1"; }
+
+# The step after it already reads files that a link could stand for.
+checkout_is_checked_first() {
+  own_lines '  list:' | awk '
+    /^      - name: Check for attributes and links$/ { first = 1 }
+    /^      - name: Check each kit.s files$/ { exit }
+    END { exit !first }
+  '
+}
+
 # made_up NAME [-p PARENT]...: an empty commit, tagged with its name.
 made_up() {
   name=$1
@@ -654,6 +676,14 @@ for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'all
   check "a checks.yaml holding $slip is refused" refused kits_ask_for_no_more "printf '%s\n' '$slip' >>node/checks.yaml"
 done
 
+check "a repository of files alone passes CI's first job" files_alone_pass
+check "a .gitattributes at the root is refused" checkout_refused 'git holds a .gitattributes' "echo '* text' >.gitattributes"
+check "a .gitattributes in a folder is refused" checkout_refused 'git holds a .gitattributes' \
+  "mkdir -p test/inner && echo '* text' >test/inner/.gitattributes"
+check "a link that git holds is refused" checkout_refused 'git holds a link' "mkdir kit && ln -s kit test"
+check "attributes and links are refused before any file is checked" checkout_is_checked_first
+check "a check for them in the sandboxes' own job is refused" refused checkout_is_checked_first \
+  "sed -i 's/^      - name: Check for attributes and links\$/  other:\n    steps:\n&/' .github/workflows/test.yml"
 check "each environment file passes CI's first job" sandbox_files_pass
 check "an environment file of two kits, named after neither, passes" sandbox_of_two_kits_passes
 check "an environment file of one kit, named after none, is refused" sandbox_refused 'no kit of its name, and fewer than two kits' \
