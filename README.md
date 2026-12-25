@@ -34,7 +34,7 @@ sbx rm --force "kits-test-$kit"
 rm -rf "$copy"
 ```
 
-In CI, `.github/workflows/test.yml` runs one job a sandbox, side by side, for the sandboxes that a pull request touches: `glassworks` always, those whose environment file names a kit with a changed file, and those whose own `test/KIT.sh` or `test/KIT.sbxenv.yaml` it changes. Any other changed file, such as `test/lib.sh` or one at the root, runs them all. A pull request into another branch than `main` fails in the first job: that branch could supply tests that pass whatever happens, and the pull request would keep its green `test` once pointed at `main`. The first job's log says which run, and why. The required check is `test`, which waits for them and passes only if each did. The jobs need a Docker access token that can only read public repositories as the secret `DOCKER_PAT`, and your Docker username as the variable `DOCKER_USERNAME`.
+In CI, `.github/workflows/test.yml` runs one job a sandbox, side by side, for the sandboxes that a pull request touches: `glassworks` always, those whose environment file names a kit with a changed file, and those whose own `test/KIT.sh` or `test/KIT.sbxenv.yaml` it changes. Any other changed file, such as `test/lib.sh` or one at the root, runs them all. A pull request into another branch than `main` fails in the first job: that branch could supply tests that pass whatever happens, and the pull request would keep its green `test` once pointed at `main`. The first job's log says which sandboxes run, and why. The required check is `test`, which waits for them and passes only if each did. The jobs need a Docker access token that can only read public repositories as the secret `DOCKER_PAT`, and your Docker username as the variable `DOCKER_USERNAME`.
 
 ## Secrets
 
