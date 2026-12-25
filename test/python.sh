@@ -15,12 +15,9 @@ tests_a_python_project() {
     [ "$(uv run --frozen python -c 'import sys; print(sys.base_prefix)')" = /usr ]
 }
 
-# The environment is on the image's interpreter and holds what uv.lock lists. The
-# second install finds it there, as every one after the first does.
+# The environment is on the image's interpreter and holds what uv.lock lists.
 python_installs() {
-  [ ! -e .venv ] &&
-    python_runs install &&
-    python_runs install &&
+  python_runs install &&
     [ "$(.venv/bin/python -c 'import sys; print(sys.prefix, sys.base_prefix)')" = "$PWD/.venv /usr" ] &&
     [ -x .venv/bin/pytest ] && [ -x .venv/bin/ruff ]
 }
@@ -56,6 +53,7 @@ check "uv finds a package in PyPI's index" uv_asks_the_index
 
 fresh_project greeting
 check "the python kit's install makes a project's environment on the image's interpreter" python_installs
+check "the python kit's install passes where an environment it made is already there" python_installs
 check "the python kit's test passes" python_runs test
 check "the python kit's lint passes" python_runs lint
 check "the python kit's format formats a file" ruff_formats python_runs format
