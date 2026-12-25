@@ -41,8 +41,7 @@ has_no_compiler() {
   grep -q 'cc: not found' "$tmp/build"
 }
 
-# hex_pm_answers STATUS METHOD: what a request to its front page gets. Its own
-# answer to a POST there is 404, so a 403 is sbx's.
+# hex_pm_answers STATUS METHOD: its own answer to a POST is 404, so a 403 is sbx's.
 hex_pm_answers() {
   got=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -X "$2" https://hex.pm/)
   [ "$got" = "$1" ] || { echo "$2: $got"; return 1; }

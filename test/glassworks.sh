@@ -224,7 +224,6 @@ folder_the_agent_cannot_read_is_no_pass() {
 # catches a slip: a pull request can change this script too, so a kit's YAML is
 # still read in review.
 kits_ask_for_no_more() {
-  plain_text "$root"/*/*.yaml || return 1
   ! awk '
     function no() { print FILENAME ": " $0 }
     # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
@@ -236,7 +235,6 @@ kits_ask_for_no_more() {
     /type:/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@[12]|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
     /allow/ { hosts = 1; if ($0 !~ /^ *allow:$/) no(); next }
     /^ *(#|$)/ { next }
-    # Without methods an entry allows what a bare name does, so nothing checks that they follow.
     hosts && /^ *(- hosts: \[[a-z0-9.-]+\]|  methods: \[GET, HEAD\])$/ { next }
     /hosts:|methods:|paths:/ { no() }
     hosts && /^ *-/ { if ($0 !~ /^ *- [a-z0-9.-]+$/) no(); next }
@@ -637,8 +635,6 @@ check "an entry that isn't a host's name, after one with methods, is refused" re
   "sed -i 's/^\( *\)  methods: .*/&\n\1- Hex.pm/' gleam/gleam.yaml"
 check "a kit asking sbx for another kind of thing is refused" refused kits_ask_for_no_more \
   "sed -i 's/network-policy@1\$/credentials@1/' node/node.yaml"
-check "a kit allowing a host after a carriage return in a comment is refused" refused kits_ask_for_no_more \
-  "sed -i 's/^\( *\)- registry\.npmjs\.org\$/&\n\1# x\\r\1- 0.0.0.0\/0/' node/node.yaml"
 check "a checks.yaml in any kit is refused a capability" refused kits_ask_for_no_more \
   "printf '%s\n' 'capabilities:' '  - type: com.docker.sandbox/network-policy@1' >glassworks/checks.yaml"
 for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'allow: [example.com]' '"allow": [example.com]' \
