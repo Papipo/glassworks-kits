@@ -59,6 +59,11 @@ install_replaces_a_folder() {
     [ ! -e .venv/file ]
 }
 
+# A Python that the sandbox lacks.
+install_keeps_to_the_images_interpreter() {
+  echo 3.9 >.python-version && python_installs
+}
+
 # ruff_formats COMMAND...: the command formats a file of the current folder.
 ruff_formats() {
   echo "x = { 'a':1 }" >badly.py &&
@@ -98,5 +103,6 @@ check "the python kit's install replaces a .venv that is a folder and no environ
 check "the python kit's test passes" python_runs test
 check "the python kit's lint passes" python_runs lint
 check "the python kit's format formats a file" ruff_formats python_runs format
+check "the python kit's install keeps to the image's interpreter for a project that asks for another" install_keeps_to_the_images_interpreter
 
 exit "$failed"
