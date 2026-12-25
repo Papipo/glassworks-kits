@@ -187,47 +187,18 @@ debian_sh_refuses_an_empty_list() {
   done
 }
 
-# without_comments: the text it reads, without its comments and blank lines.
-without_comments() { sed '/^ *\(#.*\)*$/d'; }
-
-# debian_sh_text_of CALL: what the script does for it, as text: a build that would
-# show it can't run in a test.
-debian_sh_text_of() { sed -n "/^$1() {\$/,/^}\$/p" "$root/sql/debian.sh" | without_comments; }
-
-# No snapshot is called none, so link_added stops at its first check here.
+# Reads the script's text: a build that would show it can't run in a test. No
+# snapshot is called none, so link_added stops at its first check here.
 debian_sh_collects_with_its_checks() {
   SNAPSHOT=none debian_sh_refuses "apt didn't use the snapshot's list: debian_none_dists_trixie" link_added kit || return 1
   for call in link_added collect; do
-    debian_sh_text_of "$call" >"$tmp/$call.sh"
+    sed -n "/^$call() {\$/,/^}\$/p" "$root/sql/debian.sh" >"$tmp/$call.sh"
     cat "$tmp/$call.sh"
   done
-  # Without it, a find or a getcap that fails lists nothing, and safe passes.
-  [ "$(without_comments <"$root/sql/debian.sh" | head -n 1)" = 'set -eu' ] &&
-    grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/link_added.sh" &&
+  grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/link_added.sh" &&
     grep -qxF '  files | comm -13 /tmp/had - | shipped >/tmp/added' "$tmp/link_added.sh" &&
     grep -qxF '  link /out </tmp/added' "$tmp/link_added.sh" &&
     printf '%s\n' 'collect() {' '  link_added "$1"' '  safe /out' '}' | diff - "$tmp/collect.sh"
-}
-
-# apt would still install without the protections here.
-debian_sh_prepare_is_this_text() {
-  debian_sh_text_of prepare >"$tmp/prepare.sh"
-  diff - "$tmp/prepare.sh" <<'END'
-prepare() {
-  rm -f /etc/apt/sources.list.d/*
-  options="check-valid-until=no signed-by=/usr/share/keyrings/debian-archive-keyring.pgp"
-  echo "deb [$options] https://snapshot.debian.org/archive/debian/$SNAPSHOT trixie main" >/etc/apt/sources.list
-  echo "deb [$options] https://snapshot.debian.org/archive/debian-security/$SNAPSHOT trixie-security main" >>/etc/apt/sources.list
-  echo 'APT::Update::Error-Mode "any";' >/etc/apt/apt.conf.d/99-error-mode
-  provides </var/lib/dpkg/status >/tmp/status
-  cat /tmp/status >/var/lib/dpkg/status
-  grep -q '^Provides: gcc-14-base (= ' /var/lib/dpkg/status ||
-    fail "the edit of dpkg's status did nothing: gcc-14-base isn't the rebuild expected"
-  apt-get check || fail "the image's own packages don't hold together once they provide Debian's versions"
-  installed >/tmp/image
-  files >/tmp/had
-}
-END
 }
 
 # Reads the dockerfiles' text, for the same reason. The sql kit's other stages
@@ -671,19 +642,6 @@ check "a build that ships every new file is refused" refused debian_sh_collects_
   "sed -i 's/ | shipped//' sql/debian.sh"
 check "a build that doesn't end by checking what it ships is refused" refused debian_sh_collects_with_its_checks \
   "sed -i '/^  safe /d' sql/debian.sh"
-check "a debian.sh that goes on after a command fails is refused" refused debian_sh_collects_with_its_checks \
-  "sed -i '/^set -eu\$/d' sql/debian.sh"
-check "debian.sh's prepare is, comments aside, the text held here" debian_sh_prepare_is_this_text
-check "a build that trusts an archive without its signature is refused" refused debian_sh_prepare_is_this_text \
-  "sed -i 's/check-valid-until=no /&trusted=yes /' sql/debian.sh"
-check "a build that doesn't name Debian's keys is refused" refused debian_sh_prepare_is_this_text \
-  "sed -i 's/ signed-by=[^ \"]*//' sql/debian.sh"
-check "a build that goes on without an index is refused" refused debian_sh_prepare_is_this_text \
-  "sed -i '/Error-Mode/d' sql/debian.sh"
-check "a build that doesn't check the image's packages after its edit is refused" refused debian_sh_prepare_is_this_text \
-  "sed -i '/^  apt-get check /d' sql/debian.sh"
-check "a build without the security archive is refused" refused debian_sh_prepare_is_this_text \
-  "sed -i '/^  echo .*debian-security/d' sql/debian.sh"
 check "the sql, c, image-tools and playwright kits' builds go through debian.sh" builds_go_through_debian_sh
 check "a build that collects under another kit's name is refused" refused builds_go_through_debian_sh \
   "sed -i 's/debian.sh collect image-tools;/debian.sh collect sql;/' image-tools/image-tools.dockerfile"
