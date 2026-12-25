@@ -56,24 +56,15 @@ The skill `gleam-otp` shows each with the packages' functions.
 ### Lists, patterns and functions
 
 41. Keep a collection as a list and match its shape. Don't turn it into a count, a flag or a type that only says none, one or several: `[]`, `[_]` and `[_, _, ..]` already say it, and the list still holds the values an error or a message needs.
-42. Don't `case` over several `Bool`s worked out beforehand. Match the data they came from, or hold the choices as a list of values and search it:
-
-    ```gleam
-    // Not this
-    case is_in(paths.build), is_in(paths.tests), is_in(paths.code) {
-      True, _, _ -> Build
-      False, True, _ -> Tests
-      False, False, True -> Code
-      False, False, False -> Other
-    }
-
-    // This: each location says what it holds
-    case list.find(locations, holds(_, file)) {
-      Ok(location) -> location.area
-      Error(Nil) -> Other
-    }
-    ```
 43. Use a function capture, `list.any(_, is_valid)`, instead of an anonymous function that only passes its one argument on.
+45. Return early on a condition with `bool.guard`. Its `return:` is worked out either way: where that has an effect or a cost, use `bool.lazy_guard`. When the branch needs a value bound first, write a `case` instead.
+46. Match on the values themselves, not on a chain of `&&` or `||` over them: each pattern then says which case it is, and an error can say what is wrong. Rule 17 is a case of this.
+47. Match characters as strings, such as `"a"`, not as the numbers of their codepoints, wherever a pattern or a comparison of strings can do it. Code that escapes or refuses characters is the exception: it goes through `string.to_utf_codepoints`, one codepoint at a time. Functions that work on graphemes, such as `string.to_graphemes`, `string.pop_grapheme`, `string.contains`, `string.replace` and `string.split`, can miss a `'` or a `\n` joined to the character beside it.
+48. Values that travel together are a record or a custom type, not a tuple: a field has a name, and two values of one type can't change places unnoticed.
+
+### Comments
+
+22. Comment only a why that the name, the type and the code can't show, in a sentence or two. Unclear code is made clear, not commented.
 
 ### A pure core
 
@@ -95,7 +86,23 @@ The skill `gleam-otp` shows each with the packages' functions.
 ## When useful
 
 21. Error types describe the domain, each variant carries details, and a lower-level error can be a field.
-22. Comment only a why that the name, the type and the code can't show, in a sentence or two. Unclear code is made clear, not commented.
 23. Make invalid states impossible with custom types.
 24. Replace bools with descriptive custom types.
 26. Builders for records with many optional fields: `button.new(text: "Continue") |> button.large`.
+42. Where it reads better, don't `case` over several `Bool`s worked out beforehand: match the data they came from, or hold the choices as a list of values and search it:
+
+    ```gleam
+    // Not this
+    case is_in(paths.build), is_in(paths.tests), is_in(paths.code) {
+      True, _, _ -> Build
+      False, True, _ -> Tests
+      False, False, True -> Code
+      False, False, False -> Other
+    }
+
+    // This: each location says what it holds
+    case list.find(locations, holds(_, file)) {
+      Ok(location) -> location.area
+      Error(Nil) -> Other
+    }
+    ```

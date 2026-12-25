@@ -41,6 +41,12 @@ has_no_compiler() {
   grep -q 'cc: not found' "$tmp/build"
 }
 
+# Rules and skills refer to a rule of the Gleam standards by its number alone.
+gleam_rules_have_unique_numbers() {
+  numbers=$(grep -o '^[0-9]*\. ' "$root/gleam/CODING_STANDARDS.md") &&
+    ! echo "$numbers" | sort | uniq -d | grep .
+}
+
 rule_is_the_standards() {
   {
     printf '%s\n' '---' 'paths: ["**/*.gleam", "**/gleam.toml"]' '---'
@@ -69,5 +75,12 @@ fresh_project lookup
 check "without the c kit, a project that depends on sqlight fails to build for lack of a compiler" has_no_compiler
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
+check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
+check "Gleam standards with a number twice are refused" refused gleam_rules_have_unique_numbers \
+  "sed -i 's/^43\\. /42. /' gleam/CODING_STANDARDS.md"
+check "missing Gleam standards are refused" refused gleam_rules_have_unique_numbers \
+  "rm gleam/CODING_STANDARDS.md"
+check "empty Gleam standards are refused" refused gleam_rules_have_unique_numbers \
+  ": >gleam/CODING_STANDARDS.md"
 
 exit "$failed"
