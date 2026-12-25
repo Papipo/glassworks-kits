@@ -324,19 +324,26 @@ agents_load_what_they_share() {
   done
 }
 
+# take_step NAME: that step's script of CI's workflow, as $runner/step. $runner is
+# a new folder, for the step to use as GitHub's RUNNER_TEMP.
+take_step() {
+  runner=$tmp/runner
+  rm -rf "$runner" && mkdir "$runner" || return 1
+  awk -v name="      - name: $1" '
+    script && /[^ ]/ && !/^          / { exit }
+    script { sub(/^          /, ""); print }
+    /^      - / { on = $0 == name }
+    on && /^        run: \|$/ { script = 1; next }
+    on && sub(/^        run: /, "") { print; exit }
+  ' "$root/.github/workflows/test.yml" >"$runner/step"
+  [ -s "$runner/step" ] || { echo "no script of the step: $1"; return 1; }
+}
+
 # choose_sandboxes FILE...: runs the step of CI's workflow that chooses the
 # sandboxes, as GitHub does, for a pull request into $base that changes these files.
 base=main
 choose_sandboxes() {
-  runner=$tmp/runner
-  rm -rf "$runner" && mkdir "$runner" || return 1
-  awk '
-    script && /[^ ]/ && !/^          / { exit }
-    script { sub(/^          /, ""); print }
-    /^      - / { on = $0 == "      - name: Choose the sandboxes" }
-    on && /^        run: \|$/ { script = 1 }
-  ' "$root/.github/workflows/test.yml" >"$runner/step"
-  [ -s "$runner/step" ] || { echo "no step chooses the sandboxes"; return 1; }
+  take_step 'Choose the sandboxes' || return 1
   for changed; do printf '%s\n' "$changed"; done >"$runner/changed"
   (cd "$root" && env -u BASE_REF ${base+"BASE_REF=$base"} RUNNER_TEMP="$runner" GITHUB_OUTPUT="$runner/output" bash -e "$runner/step") >"$runner/log"
 }
@@ -384,6 +391,23 @@ log_says_the_base_is_not_main() (
 # The runner obeys a ##[command] anywhere in a line of the log.
 log_gives_the_runner_no_command() {
   choose_sandboxes 'node/##[add-mask]node' && grep '^starts node: ' "$runner/log" && ! grep -F '##[' "$runner/log"
+}
+
+# lists WANTED BEFORE CHANGE: the step of CI's workflow that lists the changed files
+# lists the WANTED ones, one a line, for a pull request that makes this CHANGE to
+# a repository that BEFORE made. Both are shell commands that stage what they do.
+lists() (
+  take_step 'List the changed files' || return 1
+  rm -rf "$tmp/repository" && git init -q "$tmp/repository" && cd "$tmp/repository" || return 1
+  for commands in "$2" "$3"; do
+    sh -ec "$commands" && git -c user.name=test -c user.email=test@example.invalid commit -q --allow-empty -m made-up || return 1
+  done
+  RUNNER_TEMP=$runner bash -e "$runner/step" && printf '%s\n' "$1" | diff - "$runner/changed"
+)
+
+moved_file_is_listed_under_both_names() {
+  lists 'bun/tool.sh
+c/tool.sh' 'mkdir c && echo tool >c/tool.sh && git add c' 'mkdir bun && git mv c/tool.sh bun/tool.sh'
 }
 
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
@@ -439,6 +463,9 @@ check "an environment file that is a link is refused" refused sandboxes_are_only
 check "an environment file whose script can't be executed is refused" refused sandboxes_are_only_their_kits \
   "chmod a-x test/node.sh"
 
+check "a file moved to another kit is listed under both names" moved_file_is_listed_under_both_names
+check "a list that follows renames is refused" refused moved_file_is_listed_under_both_names \
+  "sed -i 's/ --no-renames//' .github/workflows/test.yml"
 check "a file of a kit no other sandbox builds starts its own" starts 'glassworks playwright' playwright/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
