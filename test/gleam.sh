@@ -59,13 +59,22 @@ gleam_runs() (
     name == "run" && /^  run: / { on = 1 }
     on && sub(/^ *(command|run): \[/, "") && sub(/\]$/, "") { count = split($0, items, /, /); for (i = 1; i <= count; i++) item(items[i]) }
     on && sub(/^      - /, "") { item($0) }
-  ' "$root/gleam/checks.yaml" | sed "s/{targets}/erlang/; s/{test}/${2:-}/")
+  ' "$root/gleam/checks.yaml")
   [ -n "$command" ] || { echo "no command: $1"; return 1; }
+  test=${2:-}
   # Each line is an argument, taken as it is.
   set -f
   IFS='
 '
   set -- $command
+  for item; do
+    shift
+    case $item in
+      '{targets}') item=erlang ;;
+      '{test}') item=$test ;;
+    esac
+    set -- "$@" "$item"
+  done
   "$@"
 )
 
