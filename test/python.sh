@@ -59,7 +59,7 @@ install_replaces_a_folder() {
     [ ! -e .venv/file ]
 }
 
-# A Python that the sandbox lacks.
+# 3.9 is a Python that the sandbox lacks.
 install_keeps_to_the_images_interpreter() {
   echo 3.9 >.python-version && python_installs
 }
