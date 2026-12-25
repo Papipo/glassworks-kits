@@ -33,12 +33,14 @@ integrates:
   - erlang
 
 capabilities:
-  - type: com.docker.sandbox/network-policy@1
+  - type: com.docker.sandbox/network-policy@2
     config:
       runtime:
         allow:
           - gleam.run
-          - hex.pm
+          # A POST there can publish a package.
+          - hosts: [hex.pm]
+            methods: [GET, HEAD]
           - repo.hex.pm
           - hexdocs.pm
 

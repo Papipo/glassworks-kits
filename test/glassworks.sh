@@ -224,18 +224,37 @@ folder_the_agent_cannot_read_is_no_pass() {
 # catches a slip: a pull request can change this script too, so a kit's YAML is
 # still read in review.
 kits_ask_for_no_more() {
+  plain_text "$root"/*/*.yaml || return 1
   ! awk '
     function no() { print FILENAME ": " $0 }
+    function indent() { match($0, /^ */); return RLENGTH }
+    # without_methods is an entry whose methods are yet to come: with none it
+    # allows any request.
+    function refuse_without_methods() {
+      if (without_methods) print without_methods ": the next line must be methods: [GET, HEAD], aligned with hosts"
+      without_methods = ""
+    }
+    FNR == 1 { refuse_without_methods(); in_allow = 0 }
+    without_methods && indent() == methods_indent && /^ *methods: \[GET, HEAD\]$/ { without_methods = ""; next }
+    { refuse_without_methods() }
     # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
     FILENAME ~ /\/checks\.yaml$/ {
       if ($0 ~ /schemaVersion|kind|capabilities|type:|allow|!|\\[xuU]/) no()
       next
     }
     /[*!]|\\[xuU]/ { no() }
-    /type:/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@1|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
-    /allow/ { hosts = 1; if ($0 !~ /^ *allow:$/) no(); next }
-    hosts && /^ *-/ { if ($0 !~ /^ *- [a-z0-9.-]+$/) no(); next }
-    { hosts = 0 }
+    /type:/ { in_allow = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@[12]|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
+    /allow/ { in_allow = 1; allow_indent = indent(); if ($0 !~ /^ *allow:$/) no(); next }
+    /^ *(#|$)/ { next }
+    in_allow && /^ *- hosts: \[[a-z0-9.-]+\]$/ {
+      without_methods = FILENAME ": " $0
+      methods_indent = indent() + 2
+      next
+    }
+    in_allow && /^ *-/ { if ($0 !~ /^ *- [a-z0-9.-]+$/) no(); next }
+    in_allow && indent() > allow_indent { no(); next }
+    { in_allow = 0 }
+    END { refuse_without_methods() }
   ' "$root"/*/*.yaml | grep .
 }
 
