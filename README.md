@@ -22,7 +22,7 @@ Each kit is tested in a sandbox of its own: `test/KIT.sbxenv.yaml` declares it, 
 
 One more sandbox, `playwright-image-tools`, has two kits that can break each other: both bring libraries, and `playwright` replaces the loader's list of them. Its script checks only that. It isn't `playwright`'s own sandbox with a kit more, because `image-tools` brings libraries that a browser needs, and would hide one missing from `playwright`.
 
-Every folder at the root but `test` is a kit, hidden ones aside, and CI's first job fails for one without `KIT/KIT.yaml`, `test/KIT.sbxenv.yaml` or `test/KIT.sh`. It also fails, before a runner that is signed in to Docker reads the file, for an environment file that holds anything but its sandbox and its kits, such as `lifecycle` commands, that is named after a kit it doesn't name, or that is named after no kit and names fewer than two.
+Every folder at the root but `test` is a kit, hidden ones aside, and CI's first job fails for one without `KIT/KIT.yaml`, `test/KIT.sbxenv.yaml` or `test/KIT.sh`. It also fails, before a runner that is signed in to Docker reads the file, for an environment file that holds anything but its sandbox and its kits, such as `lifecycle` commands, that is named after a kit it doesn't name, or that is named after no kit and names fewer than two. And it fails for a `.gitattributes`, by which git could write that runner another file than the one checked, and for a symbolic link, since the checks can't see that a folder such as `test/` is one.
 
 Beyond that pair, the kits are not all tried together: `test/glassworks.sh` refuses another kit that names glassworks' agents or has a skill of another's name, but any other file that a kit replaces shows only if a sandbox that holds both checks it.
 
