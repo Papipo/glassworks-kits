@@ -374,7 +374,7 @@ only_glassworks_brings_agents() {
   for kit in "$root"/*/; do
     case "$(basename "$kit")" in glassworks | test) continue ;; esac
     find "$kit" \( -name '*.dockerfile' -o -name '*.yaml' \) \
-      -exec grep -HF -e .claude/agents -e glassworks-agents {} +
+      -exec grep -HF -e .claude/agents -e glassworks-agents -e skills/tdd {} +
   done >"$tmp/named"
   ! grep . "$tmp/named"
 }
