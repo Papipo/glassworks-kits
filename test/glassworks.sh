@@ -625,6 +625,8 @@ check "a kit's build is refused if installing changes or removes a package of th
 check "a kit ships no documentation, nor what installing leaves in /etc" debian_sh_ships_what_a_program_needs
 check "two names of one file are still one file in what a kit ships" debian_sh_keeps_a_second_name
 check "a kit with a setuid or setgid file, or one that others can write, is refused" debian_sh_refuses_unsafe_modes
+check "a debian.sh that lets a file with capabilities through is refused" refused debian_sh_refuses_capabilities \
+  "sed -i '/getcap -r/,+1d' sql/debian.sh"
 check "a kit with a file or folder under /usr or /etc that isn't root's, or that its group can write, is refused" debian_sh_refuses_what_isnt_roots
 check "a kit's build is refused if dpkg lists no installed package" debian_sh_refuses_an_empty_list
 check "a kit's build compares the image's packages, and checks what it ships" debian_sh_collects_with_its_checks
@@ -636,6 +638,18 @@ check "a build that doesn't end by checking what it ships is refused" refused de
   "sed -i '/^  safe /d' sql/debian.sh"
 check "a build that ships what isn't root's is refused" refused debian_sh_collects_with_its_checks \
   "sed -i '/^  only_root_writes /d' sql/debian.sh"
+check "a debian.sh that goes on after a command fails is refused" refused debian_sh_collects_with_its_checks \
+  "sed -i '/^set -eu\$/d' sql/debian.sh"
+check "a build that trusts an archive without its signature is refused" refused debian_sh_prepare_is_this_text \
+  "sed -i 's/check-valid-until=no /&trusted=yes /' sql/debian.sh"
+check "a build that doesn't name Debian's keys is refused" refused debian_sh_prepare_is_this_text \
+  "sed -i 's/ signed-by=[^ \"]*//' sql/debian.sh"
+check "a build that goes on without an index is refused" refused debian_sh_prepare_is_this_text \
+  "sed -i '/Error-Mode/d' sql/debian.sh"
+check "a build that doesn't check the image's packages after its edit is refused" refused debian_sh_prepare_is_this_text \
+  "sed -i '/^  apt-get check /d' sql/debian.sh"
+check "a build without the security archive is refused" refused debian_sh_prepare_is_this_text \
+  "sed -i '/^  echo .*debian-security/d' sql/debian.sh"
 check "the sql, c, image-tools and playwright kits' builds go through debian.sh" builds_go_through_debian_sh
 check "a build that collects under another kit's name is refused" refused builds_go_through_debian_sh \
   "sed -i 's/debian.sh collect image-tools;/debian.sh collect sql;/' image-tools/image-tools.dockerfile"
