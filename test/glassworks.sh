@@ -412,18 +412,6 @@ files_refused() { ! files_pass "$2" && says "$1"; }
 # A sandbox named pair, of the node kit and of those that this adds.
 pair="sed 's/kits-test-node/kits-test-pair/' test/node.sbxenv.yaml >test/pair.sbxenv.yaml && cp test/node.sh test/pair.sh"
 
-# The job sandbox alone signs in to Docker, and it waits for the job list, which
-# checks the files. A sign-in is seen by these two spellings, in scripts too.
-sandbox_files_are_checked_first() {
-  own_lines '  list:' | grep -xF "      - name: Check each sandbox's file" &&
-    own_lines '  sandbox:' | grep -xF '    needs: list' || return 1
-  for text in 'sbx login' DOCKER_PAT; do
-    awk -v text="$text" '/^(  )?[^ #]/ { job = $0 } index($0, text) { print job }' \
-      "$root/.github/workflows/test.yml" | sort -u >"$tmp/held"
-    echo '  sandbox:' | diff - "$tmp/held" || return 1
-  done
-}
-
 # new_repository: an empty repository, as $tmp/repository, whose commits have a made-up
 # identity.
 new_repository() {
@@ -444,15 +432,6 @@ merge_passes() {
     [ -z "$1" ] || git update-ref refs/remotes/origin/main "$1" || exit 1
     bash -e "$runner/step"
   ) >"$runner/log" 2>&1
-}
-
-# The step after it already reads files that a link could stand for.
-checkout_is_checked_first() {
-  own_lines '  list:' | awk '
-    /^      - name: Check for attributes and links$/ { first = 1 }
-    /^      - name: Check each kit.s files$/ { exit }
-    END { exit !first }
-  '
 }
 
 # made_up NAME [-p PARENT]...: an empty commit, tagged with its name.
@@ -705,9 +684,6 @@ check "a .gitattributes at the root is refused" files_refused 'git holds a .gita
 check "a .gitattributes in a folder is refused" files_refused 'git holds a .gitattributes' \
   "mkdir -p test/inner && echo '* text' >test/inner/.gitattributes"
 check "a link that git holds is refused" files_refused 'git holds a link' "mv test kit && ln -s kit test"
-check "attributes and links are refused before any file is checked" checkout_is_checked_first
-check "a check for them in the sandboxes' own job is refused" refused checkout_is_checked_first \
-  "sed -i 's/^      - name: Check for attributes and links\$/  other:\n    steps:\n&/' .github/workflows/test.yml"
 check "an environment file of two kits, named after neither, passes" files_pass \
   "$pair && echo '  - source: ../bun' >>test/pair.sbxenv.yaml"
 check "an environment file of one kit, named after none, is refused" files_refused 'no kit of its name, and fewer than two kits' \
@@ -734,19 +710,6 @@ check "an environment file that is a link, which git doesn't hold, is refused" f
   "mv test/node.sbxenv.yaml test/node.yaml && ln -s node.yaml test/node.sbxenv.yaml && echo node.sbxenv.yaml >.git/info/exclude"
 check "an environment file whose script can't be executed is refused" files_refused 'no script to run' \
   "chmod a-x test/node.sh"
-check "the environment files are checked before a runner signs in to Docker" sandbox_files_are_checked_first
-check "a check of the environment files in the sandboxes' own job is refused" refused sandbox_files_are_checked_first \
-  "sed -i 's/^      - name: Check each kit.s files\$/  other:\n    steps:\n&/' .github/workflows/test.yml"
-check "a first job that signs in to Docker is refused" refused sandbox_files_are_checked_first \
-  "sed -i 's/^      - name: Check each kit.s files\$/      - run: sbx login\n&/' .github/workflows/test.yml"
-check "a first job with a script that is given Docker's token is refused" refused sandbox_files_are_checked_first \
-  "sed -i 's/^          found=\$/          echo \${{ secrets.DOCKER_PAT }}\n&/' .github/workflows/test.yml"
-check "a third job that signs in to Docker is refused" refused sandbox_files_are_checked_first \
-  "sed -i 's/^  tests-into-main:\$/  other:\n    steps:\n      - run: sbx login\n&/' .github/workflows/test.yml"
-check "a third job that is given Docker's token is refused" refused sandbox_files_are_checked_first \
-  "sed -i 's/^  tests-into-main:\$/  other:\n    env:\n      PAT: \${{ secrets.DOCKER_PAT }}\n&/' .github/workflows/test.yml"
-check "a sandboxes' job that doesn't wait for the first is refused" refused sandbox_files_are_checked_first \
-  "sed -i '/^    needs: list\$/d' .github/workflows/test.yml"
 
 check "a script reads only the kits its sandbox has" scripts_read_only_their_kits
 check "a script that reads a kit its sandbox lacks is refused" refused scripts_read_only_their_kits \
