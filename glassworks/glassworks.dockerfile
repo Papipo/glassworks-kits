@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # glassworks' agents, where Claude Code reads a user's own, the skill they share and
-# the two its implementer loads, in an image that is only these files.
+# the skills tdd and diagnosing-bugs, in an image that is only these files.
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS build
 COPY --chmod=0644 agents/ /out/home/agent/.claude/agents/
 COPY --chmod=0644 skills/glassworks-agents/SKILL.md /out/opt/glassworks/skills/glassworks-agents/SKILL.md

@@ -4,7 +4,7 @@ displayName: glassworks
 description: >-
   The agents of glassworks' runs and interactive sessions, where Claude Code
   reads a user's own, the skill they share, and the skills tdd and
-  diagnosing-bugs, which the implementer loads.
+  diagnosing-bugs.
 kind: mixin
 version: "0.1.0"
 
