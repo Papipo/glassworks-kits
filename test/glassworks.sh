@@ -540,12 +540,12 @@ required_check_needs_both_jobs() {
   done
 }
 
-# choose_sandboxes FILE...: runs the step of CI's workflow that chooses the
-# sandboxes, as GitHub does, for a pull request that changes these files.
+# choose_sandboxes FILE...: runs CI's choice of the sandboxes for a pull request that
+# changes these files.
 choose_sandboxes() {
-  take_step 'Choose the sandboxes' || return 1
+  new_runner || return 1
   for changed; do printf '%s\n' "$changed"; done >"$runner/changed"
-  (cd "$root" && RUNNER_TEMP="$runner" GITHUB_OUTPUT="$runner/output" bash -e "$runner/step") >"$runner/log"
+  (cd "$root" && GITHUB_OUTPUT="$runner/output" bash .github/scripts/choose-sandboxes.sh "$runner/changed") >"$runner/log"
 }
 
 # starts SANDBOXES FILE...: a pull request that changes these files starts these
@@ -824,11 +824,11 @@ check "a link's name gives the runner no command" links_give_the_runner_no_comma
 check "an environment file's name gives the runner no command" sandbox_file_gives_the_runner_no_command
 check "a folder's name gives the runner no command" kit_gives_the_runner_no_command
 check "a choice without the glassworks sandbox is refused" refused no_change_starts_glassworks \
-  "sed -i 's/=(\[glassworks\]=always)\$//' .github/workflows/test.yml"
+  "sed -i 's/=(\[glassworks\]=always)\$//' .github/scripts/choose-sandboxes.sh"
 check "a choice of a kit's own sandbox alone is refused" refused kit_starts_those_that_build_it \
-  "sed -i 's/for kit in .*; do\$/for kit in \$sandbox; do/' .github/workflows/test.yml"
+  "sed -i 's/for kit in .*; do\$/for kit in \$sandbox; do/' .github/scripts/choose-sandboxes.sh"
 check "a choice of nothing for an unknown file is refused" refused unknown_file_starts_every_one \
-  "sed -i 's/-\$every}/-}/' .github/workflows/test.yml"
+  "sed -i 's/-\$every}/-}/' .github/scripts/choose-sandboxes.sh"
 
 check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the kit's skills ask for no more than a name and a description" skill_asks_for_no_more
