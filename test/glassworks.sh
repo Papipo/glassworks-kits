@@ -522,6 +522,8 @@ check "a step that takes no base for main is refused" refused no_base_fails \
 check "the step that checks the base always runs, on the base that GitHub gives" base_is_always_checked
 check "a check of the base that never runs is refused" refused base_is_always_checked \
   "sed -i 's/^      - name: Check the base\$/&\n        if: false/' .github/workflows/test.yml"
+check "a check of a base that the pull request's author names is refused" refused base_is_always_checked \
+  "sed -i 's/github\.base_ref/github.head_ref/' .github/workflows/test.yml"
 check "a change of the pull request's base runs the workflow again" change_of_base_runs_it_again
 check "a workflow that a change of base doesn't run is refused" refused change_of_base_runs_it_again \
   "sed -i 's/, edited\]/]/' .github/workflows/test.yml"
