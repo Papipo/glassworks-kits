@@ -76,7 +76,7 @@ The skill `gleam-otp` shows each with the packages' functions.
 43. Use a function capture, `list.any(_, is_valid)`, instead of an anonymous function that only passes its one argument on.
 45. Return early on a condition with `bool.guard`. Its `return:` is worked out either way: where that has an effect or a cost, use `bool.lazy_guard`. When the branch needs a value bound first, write a `case` instead.
 46. Match on the values themselves, not on a chain of `&&` or `||` over them: each pattern then says which case it is, and an error can say what is wrong. Rules 17 and 42 are cases of this.
-47. Match characters as strings, such as `"a"`, not as the numbers of their codepoints, wherever a pattern or a comparison of strings can do it. Code that escapes or refuses characters matches a prefix, `"'" <> rest`, or keeps to codepoints: `string.to_graphemes`, `string.contains` and `string.replace` don't see a `'` that a combining mark follows, nor the `\n` of `\r\n`.
+47. Match characters as strings, such as `"a"`, not as the numbers of their codepoints, wherever a pattern or a comparison of strings can do it. Code that escapes or refuses characters matches a prefix, `"'" <> rest`, or keeps to codepoints: `string.to_graphemes`, `string.contains` and `string.replace` don't see a `'` that a combining mark follows, and `string.to_graphemes` doesn't split `\r\n`.
 48. Values that travel together are a record or a custom type, not a tuple: a field has a name, and two values of one type can't change places unnoticed.
 
 ### Comments
