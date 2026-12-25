@@ -7,6 +7,13 @@ service_starts() {
   run_check compose up && docker compose exec -T service true
 }
 
+# The first request of a push that writes. Docker Hub's own answer to it, without
+# an account, is 401, so a 403 is sbx's.
+upload_is_refused() {
+  got=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -X POST https://registry-1.docker.io/v2/library/busybox/blobs/uploads/)
+  [ "$got" = 403 ] || { echo "$got"; return 1; }
+}
+
 mkdir "$tmp/project" && cd "$tmp/project" || exit 1
 cat >compose.yaml <<'END'
 services:
@@ -15,5 +22,6 @@ services:
     command: sleep infinity
 END
 check "up pulls a service's image and starts it" service_starts
+check "a push to Docker Hub is refused" upload_is_refused
 
 exit "$failed"
