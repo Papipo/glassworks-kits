@@ -28,17 +28,6 @@ project_browsers_and_kit_are_of_one_release() {
     [ "$(cat /opt/playwright/playwright-version.txt)" = "$release" ]
 }
 
-# In the project that the check above installed. A browser that isn't in the kit
-# can't be fetched.
-tests_in_both_browsers() {
-  run_check playwright e2e >"$tmp/tests" 2>&1 || { cat "$tmp/tests"; return 1; }
-  cat "$tmp/tests"
-  grep -qF '[chromium]' "$tmp/tests" &&
-    grep -qF '[webkit]' "$tmp/tests" &&
-    grep -q '^ *2 passed' "$tmp/tests" &&
-    [ -s test-results/report.json ]
-}
-
 # The project's Playwright is made up, and leaves a file when asked for anything
 # but its release.
 e2e_refuses_another_release() (
@@ -83,8 +72,6 @@ check "the playwright kit brings Chromium's headless shell and WebKit, and no fu
 check "the agent can write nothing in /opt/ms-playwright and /opt/playwright" agent_cannot_write /opt/ms-playwright /opt/playwright
 check "D-Bus's launch helper is root's, and neither setuid nor setgid" launch_helper_is_plain
 check "GStreamer's PTP helper has no capabilities" ptp_helper_has_no_capabilities
-# No sandbox has this kit and image-tools, so the policy of one replacing the
-# other's wouldn't show.
 check "the playwright kit brings no policy of ImageMagick's" [ ! -e /etc/ImageMagick-7 ]
 check "the playwright kit lists its packages, Debian's and none of the image's" packages_are_debians playwright libnss3 libgles2
 check "the playwright kit's README gives the size it adds" readme_gives_the_size playwright
