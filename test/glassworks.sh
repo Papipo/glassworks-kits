@@ -375,6 +375,7 @@ made_up() {
     git update-ref "refs/tags/$name" "$commit"
 }
 
+merge_into_main_passes() { merge_passes first first; }
 another_branchs_merge_fails() { ! merge_passes first other && says "the merge isn't into main"; }
 
 # own_lines LINE: the job or step of CI's workflow that starts with this line,
@@ -596,8 +597,11 @@ check "a check of the base that never runs is refused" refused base_is_always_ch
   "sed -i 's/^      - name: Check the base\$/&\n        if: false/' .github/workflows/test.yml"
 check "a check of a base that the pull request's author names is refused" refused base_is_always_checked \
   "sed -i 's/github\.base_ref/github.head_ref/' .github/workflows/test.yml"
+check "a merge into main's last commit passes" merge_into_main_passes
 check "a merge into a commit that main has moved on from passes" merge_passes second first
 check "a merge into another branch than main fails, and says why" another_branchs_merge_fails
+check "a step that looks for the merge itself in main is refused" refused merge_into_main_passes \
+  "sed -i 's/ HEAD^1 refs/ HEAD refs/' .github/workflows/test.yml"
 check "the required check is tests-into-main, which always runs and is given both jobs' results" required_check_always_looks_at_both_jobs
 check "a required check named test, as in earlier workflows, is refused" refused required_check_always_looks_at_both_jobs \
   "sed -i 's/^  tests-into-main:/  test:/' .github/workflows/test.yml"
