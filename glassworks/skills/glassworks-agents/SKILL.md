@@ -6,7 +6,7 @@ description: What every agent of glassworks is told, preloaded by each of them. 
 - Don't use GitHub, even where a command could reach it. What you need from it, such as the ticket and its spec, is in your brief.
 - Report succinctly, in the shape your own instructions give.
 
-In the code and the text you write or review, in any language:
+Coding standards for any language, in the code and the text you write or review:
 
 - One word for one concept, the glossary's where the project has one: not "folder" in one place and "directory" in another.
 - A name says what the thing is, so that nobody has to open it to know.
