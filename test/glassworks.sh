@@ -376,6 +376,25 @@ base_is_always_checked() {
 END
 }
 
+# The tests that run its step hold the script. GitHub counts a skipped job as
+# passed, so the condition matters as much.
+required_check_always_looks_at_both_jobs() {
+  own_lines '  tests-into-main:' >"$tmp/held"
+  diff - "$tmp/held" <<'END'
+  tests-into-main:
+    needs: [list, sandbox]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Every sandbox's tests passed
+        env:
+          LIST_RESULT: ${{ needs.list.result }}
+          SANDBOXES_RESULT: ${{ needs.sandbox.result }}
+        run: |
+END
+}
+
 # choose_sandboxes FILE...: runs the step of CI's workflow that chooses the
 # sandboxes, as GitHub does, for a pull request that changes these files.
 choose_sandboxes() {
@@ -520,6 +539,7 @@ check "a check of the base that never runs is refused" refused base_is_always_ch
   "sed -i 's/^      - name: Check the base\$/&\n        if: false/' .github/workflows/test.yml"
 check "a check of a base that the pull request's author names is refused" refused base_is_always_checked \
   "sed -i 's/github\.base_ref/github.head_ref/' .github/workflows/test.yml"
+check "the required check is tests-into-main, which always runs and is given both jobs' results" required_check_always_looks_at_both_jobs
 check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
