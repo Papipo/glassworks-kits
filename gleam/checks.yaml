@@ -20,3 +20,10 @@ checks:
       - sh
       - -c
       - "[ -d test ] || exit 0; grep -qE '^[[:space:]]*unitest[[:space:]]*=' gleam.toml && exit 0; echo 'package has tests and no unitest: the kit runs one test with gleam test -- --test, which only unitest reads; gleeunit runs the whole suite'; exit 1"
+actions:
+  - name: format
+    load: light
+    in: "{projects}"
+    command: [gleam, format]
+    writes: ["**/*.gleam"]
+    check: commit
