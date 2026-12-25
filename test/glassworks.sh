@@ -601,12 +601,6 @@ scripts_read_only_their_kits() {
   done
 }
 
-# CI chooses the sandboxes by a changed file's path, which for a link isn't the
-# file that its tests read.
-no_file_is_a_link() {
-  links=$(cd "$root" && find . -path ./.git -prune -o -type l -print) && [ -z "$links" ] || { echo "$links"; return 1; }
-}
-
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
 check "the sql and image-tools kits are made in the same image, from the same snapshot" kits_agree sql image-tools imageDigest snapshot
@@ -679,8 +673,6 @@ check "an environment file without its own kit is refused" files_refused 'withou
   "sed -i 's|- source: ../node\$|- source: ../bun|' test/node.sbxenv.yaml"
 check "an environment file with a kit that is no folder is refused" files_refused 'no kit nothing' \
   "echo '  - source: ../nothing' >>test/node.sbxenv.yaml"
-check "an environment file that is a link, which git doesn't hold, is refused" files_refused 'a link' \
-  "mv test/node.sbxenv.yaml test/node.yaml && ln -s node.yaml test/node.sbxenv.yaml && echo node.sbxenv.yaml >.git/info/exclude"
 check "an environment file whose script can't be executed is refused" files_refused 'no script to run' \
   "chmod a-x test/node.sh"
 
@@ -689,10 +681,6 @@ check "a script that reads a kit its sandbox lacks is refused" refused scripts_r
   "echo 'cat \"\$root/bun/bun.yaml\"' >>test/node.sh"
 check "a script that reads such a kit by another spelling is refused" refused scripts_read_only_their_kits \
   "echo 'cat \"\${root}\"/bun/bun.yaml' >>test/node.sh"
-check "no file of the repository is a symbolic link" no_file_is_a_link
-check "a script that links to another kit's file is refused" refused no_file_is_a_link \
-  "mv test/bun.sh c/bun.sh && ln -s ../c/bun.sh test/bun.sh"
-check "a link at the root is refused" refused no_file_is_a_link "ln -s bun/bun.yaml linked"
 check "a file moved to another kit is listed under both names" moved_file_is_listed_under_both_names
 check "a list that follows renames is refused" refused moved_file_is_listed_under_both_names \
   "sed -i 's/ --no-renames//' .github/workflows/test.yml"

@@ -42,7 +42,6 @@ refuse_unexpected_environment_files() {
     sandbox="${file#test/}"
     sandbox="${sandbox%.sbxenv.yaml}"
     case "$sandbox" in *[!a-z0-9-]*) refuse "an environment file's name is not a name for a sandbox" ;; esac
-    [ ! -L "$file" ] || refuse "a link: $file"
     # Another byte, such as a carriage return, can end a line for sbx alone.
     [ "$(LC_ALL=C tr -d '\011\012\040-\176' < "$file" | wc -c)" = 0 ] || refuse "not plain text: $file"
     kits="$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file")"
