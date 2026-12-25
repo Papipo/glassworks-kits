@@ -713,6 +713,10 @@ check "an environment file whose script can't be executed is refused" sandbox_re
 check "the environment files are checked before a runner signs in to Docker" sandbox_files_are_checked_first
 check "a check of the environment files in the sandboxes' own job is refused" refused sandbox_files_are_checked_first \
   "sed -i 's/^      - name: Check each kit.s files\$/  other:\n    steps:\n&/' .github/workflows/test.yml"
+check "a first job that signs in to Docker is refused" refused sandbox_files_are_checked_first \
+  "sed -i 's/^      - name: Check each kit.s files\$/      - run: sbx login\n&/' .github/workflows/test.yml"
+check "a first job with a script that is given Docker's token is refused" refused sandbox_files_are_checked_first \
+  "sed -i 's/^          found=\$/          echo \${{ secrets.DOCKER_PAT }}\n&/' .github/workflows/test.yml"
 
 check "a script reads only the kits its sandbox has" scripts_read_only_their_kits
 check "a script that reads a kit its sandbox lacks is refused" refused scripts_read_only_their_kits \
