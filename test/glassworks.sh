@@ -350,6 +350,7 @@ base_passes() {
 another_base_fails() { ! base_passes release && says_why; }
 no_base_fails() { ! base_passes '' && says_why && ! base_passes && says_why; }
 says_why() { says "the pull request isn't into main"; }
+# says TEXT: the log of the step that ran has this text. It shows if it doesn't.
 says() { grep -qF "$1" "$runner/log" || { cat "$runner/log"; return 1; }; }
 
 # merge_passes MAIN BASE: the step of CI's workflow that checks the merge passes for
@@ -404,8 +405,7 @@ base_is_always_checked() {
 END
 }
 
-# The tests that run its step hold the script. GitHub counts a skipped job as
-# passed, so the condition matters as much.
+# The tests that run its step hold the script.
 required_check_always_looks_at_both_jobs() {
   own_lines '  tests-into-main:' >"$tmp/held"
   diff - "$tmp/held" <<'END'
@@ -423,8 +423,7 @@ required_check_always_looks_at_both_jobs() {
 END
 }
 
-# own_lines sees one job or step. This holds each line of the workflow with an if:, a
-# continue-on-error, a shell: or a defaults, comments aside.
+# own_lines sees one job or step: another could be skipped or forgiven too.
 no_step_is_skipped_or_forgiven() {
   awk '
     /^ *#/ { next }
