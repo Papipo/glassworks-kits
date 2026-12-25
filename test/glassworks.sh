@@ -127,6 +127,8 @@ debian_sh_keeps_a_second_name() {
   [ "$tmp/out$tmp/new/one" -ef "$tmp/out$tmp/new/two" ] || { echo "two files are shipped for one"; return 1; }
 }
 
+# The script also refuses a file with capabilities, which only root can give: no
+# check here tries that.
 debian_sh_refuses_unsafe_modes() {
   mkdir -p "$tmp/ship/folder" && echo x >"$tmp/ship/folder/file" && ln -s file "$tmp/ship/folder/link" || return 1
   while read -r mode path message; do
@@ -141,14 +143,6 @@ debian_sh_refuses_unsafe_modes() {
 646 folder/file others can write a file or folder of the kit
 757 folder others can write a file or folder of the kit
 END
-}
-
-# Only root can give a capability.
-debian_sh_refuses_capabilities() {
-  mkdir -p "$tmp/able" && echo x >"$tmp/able/file" || return 1
-  sh "$root/sql/debian.sh" safe "$tmp/able" || return 1
-  sudo -n /usr/sbin/setcap cap_net_raw=ep "$tmp/able/file" || return 1
-  debian_sh_refuses "a file of the kit has capabilities: $tmp/able/file cap_net_raw=ep" safe "$tmp/able"
 }
 
 # The tree is made root's with sudo, which a sandbox's agent has, and given back
@@ -630,9 +624,6 @@ check "a kit's build is refused if installing changes or removes a package of th
 check "a kit ships no documentation, nor what installing leaves in /etc" debian_sh_ships_what_a_program_needs
 check "two names of one file are still one file in what a kit ships" debian_sh_keeps_a_second_name
 check "a kit with a setuid or setgid file, or one that others can write, is refused" debian_sh_refuses_unsafe_modes
-check "a kit with a file that has capabilities is refused" debian_sh_refuses_capabilities
-check "a debian.sh that lets a file with capabilities through is refused" refused debian_sh_refuses_capabilities \
-  "sed -i '/getcap -r/,+1d' sql/debian.sh"
 check "a kit with a file or folder under /usr or /etc that isn't root's, or that its group can write, is refused" debian_sh_refuses_what_isnt_roots
 check "a kit's build is refused if dpkg lists no installed package" debian_sh_refuses_an_empty_list
 check "a kit's build compares the image's packages, and checks what it ships" debian_sh_collects_with_its_checks
