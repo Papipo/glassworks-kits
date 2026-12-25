@@ -9,3 +9,7 @@ checks:
     load: heavy
     in: "{projects}"
     command: [gleam, build, --warnings-as-errors, --target, "{targets}"]
+  - name: test
+    load: heavy
+    in: "{projects}"
+    command: [gleam, test, --target, "{targets}"]
