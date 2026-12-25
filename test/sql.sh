@@ -162,7 +162,9 @@ check "sqlc runs" sqlc version
 check "sqlite3 runs" sqlite3 --version
 check "the sql kit lists its packages, Debian's and none of the image's" packages_are_debians sql sqlite3
 check "the sql kit brings the client of SQLite and no other package" brings_the_client_alone
-check "sqlite3 is root's, only root can write it, and it runs with no other's powers" gives_no_power /usr/bin/sqlite3
+for program in /usr/bin/sqlite3 /usr/local/bin/sqlc /usr/local/bin/sqruff; do
+  check "$(basename "$program") is root's, only root can write it, and it runs with no other's powers" gives_no_power "$program"
+done
 check "sqruff is the kit's" come_from /usr/local/bin sqruff
 check "sqruff is the release the kit's YAML names" is_the_release_asked_for sqruff sql sqruffVersion
 check "sqruff lints and formats SQLite's SQL, with no network" sqruff_lints_and_formats

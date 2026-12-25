@@ -67,7 +67,7 @@ RUN --mount=type=bind,from=installer,source=/usr/local,target=/tmp/node \
     sh /tmp/debian.sh prepare; \
     find /usr /etc -type d | sort > /tmp/had-folders; \
     /tmp/node_modules/.bin/playwright install-deps chromium webkit; \
-    sh /tmp/debian.sh copy playwright; \
+    sh /tmp/debian.sh link_added playwright; \
     # No package owns GLib's compiled schemas, without which WebKit's network
     # process aborts.
     [ -f /usr/share/glib-2.0/schemas/gschemas.compiled ]; \
