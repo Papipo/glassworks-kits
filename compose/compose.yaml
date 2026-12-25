@@ -1,0 +1,21 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+displayName: Docker Compose services
+description: >-
+  The way to Docker Hub, for pulling only, so that a sandbox can start the
+  services of a project's own compose file. The kit installs nothing: Docker and
+  Compose are the image's.
+sourceUrl: https://docs.docker.com/compose/
+kind: mixin
+version: "0.1.0"
+
+capabilities:
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config:
+      content: |
+        ## Compose
+
+        This sandbox can pull images from Docker Hub, and from no other registry through this kit. It can't push. The services are the project's own, those of its compose file: `docker compose up --wait` starts them and returns once they are ready, and `docker compose down` stops them; with `-v` it also deletes their volumes.
+
+        Images and volumes count against the sandbox's own Docker disk. `docker system df` shows what they take, and `docker image prune -a` deletes the images that no container uses.

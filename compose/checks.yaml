@@ -1,0 +1,10 @@
+actions:
+  - name: up
+    before: checks
+    load: light
+    command:
+      - sh
+      - -c
+      - |
+        exec docker compose up --wait
+    writes: []
