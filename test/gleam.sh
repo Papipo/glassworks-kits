@@ -48,6 +48,33 @@ rule_is_the_standards() {
   } | diff - "$HOME/.claude/rules/gleam.md"
 }
 
+# gleam_runs NAME [TEST]: runs the command that the gleam kit's checks.yaml has
+# for that check or action, or for one named test if NAME is run. It reads lists
+# on one line or one item a line, but no item with a comma in the first.
+gleam_runs() (
+  command=$(awk -v name="$1" '
+    function item(text) { gsub(/^"|"$/, "", text); print text }
+    /^[a-z]/ { on = 0 }
+    /^  - name: / { on = $3 == name }
+    name == "run" && /^  run: / { on = 1 }
+    on && sub(/^ *(command|run): \[/, "") && sub(/\]$/, "") { count = split($0, items, /, /); for (i = 1; i <= count; i++) item(items[i]) }
+    on && sub(/^      - /, "") { item($0) }
+  ' "$root/gleam/checks.yaml" | sed "s/{targets}/erlang/; s/{test}/${2:-}/")
+  [ -n "$command" ] || { echo "no command: $1"; return 1; }
+  # Each line is an argument, taken as it is.
+  set -f
+  IFS='
+'
+  set -- $command
+  "$@"
+)
+
+builds_without_warnings() {
+  gleam_runs build || return 1
+  printf '\npub fn warned() {\n  let unused = 1\n  2\n}\n' >>src/project.gleam
+  ! gleam_runs build >"$tmp/build" 2>&1 && grep -q 'Unused variable' "$tmp/build"
+}
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -67,6 +94,9 @@ check "gleam-cover, the code doesn't compile" covers_nothing
 
 fresh_project lookup
 check "without the c kit, a project that depends on sqlight fails to build for lack of a compiler" has_no_compiler
+
+fresh_project project
+check "the gleam kit's build passes, and fails on a warning" builds_without_warnings
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 
