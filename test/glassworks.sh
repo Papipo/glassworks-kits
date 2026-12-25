@@ -227,11 +227,8 @@ kits_ask_for_no_more() {
   ! awk '
     function no() { print FILENAME ": " $0 }
     # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
-    # An option such as uv --allow-existing is no key.
     FILENAME ~ /\/checks\.yaml$/ {
-      line = $0
-      gsub(/ --allow-/, " ", line)
-      if (line ~ /schemaVersion|kind|capabilities|type:|allow|!|\\[xuU]/) no()
+      if ($0 ~ /schemaVersion|kind|capabilities|type:|allow|!|\\[xuU]/) no()
       next
     }
     /[*!]|\\[xuU]/ { no() }
