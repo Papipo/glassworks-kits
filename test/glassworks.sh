@@ -423,8 +423,8 @@ required_check_always_looks_at_both_jobs() {
 END
 }
 
-# own_lines sees one job or step. This holds what could skip another, let it fail
-# unnoticed, or run its script with another shell.
+# own_lines sees one job or step. This holds each line of the workflow with an if:, a
+# continue-on-error or a defaults, comments aside.
 no_step_is_skipped_or_forgiven() {
   awk '
     /^ *#/ { next }
@@ -616,7 +616,7 @@ check "a required check that a failed job skips is refused" refused required_che
 check "the required check passes only if both jobs succeeded" required_check_needs_both_jobs
 check "a required check that passes when the sandboxes were skipped is refused" refused required_check_needs_both_jobs \
   "sed -i 's/\[ \(.[$]SANDBOXES_RESULT.\) = success \]/[[ \1 = @(success|skipped) ]]/' .github/workflows/test.yml"
-check "nothing in the workflow skips a job or a step, forgives a failure or sets another default shell" no_step_is_skipped_or_forgiven
+check "the workflow has no if: but two always(), no continue-on-error and no defaults" no_step_is_skipped_or_forgiven
 check "a list of the changed files that may fail is refused" refused no_step_is_skipped_or_forgiven \
   "sed -i 's/^      - name: List the changed files$/&\n        continue-on-error: true/' .github/workflows/test.yml"
 check "a first job that never runs is refused" refused no_step_is_skipped_or_forgiven \
