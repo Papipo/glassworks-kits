@@ -579,6 +579,8 @@ check "the required check passes only if both jobs succeeded" required_check_nee
 check "a required check that passes when the sandboxes were skipped is refused" refused required_check_needs_both_jobs \
   "sed -i 's/\[ \(.[$]SANDBOXES_RESULT.\) = success \]/[[ \1 = @(success|skipped) ]]/' .github/workflows/test.yml"
 check "nothing in the workflow skips a job or a step, forgives a failure or sets another default shell" no_step_is_skipped_or_forgiven
+check "a list of the changed files that may fail is refused" refused no_step_is_skipped_or_forgiven \
+  "sed -i 's/^      - name: List the changed files$/&\n        continue-on-error: true/' .github/workflows/test.yml"
 check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
