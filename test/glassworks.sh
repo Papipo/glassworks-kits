@@ -746,6 +746,8 @@ check "a YAML of another kit naming the agents' skill is refused" refused only_g
   "echo '# /opt/node/skills/glassworks-agents' >>node/node.yaml"
 check "a dockerfile of another kit bringing the skill tdd is refused" refused only_glassworks_brings_agents \
   "echo 'COPY text.md /opt/node/skills/tdd/SKILL.md' >>node/node.dockerfile"
+check "a YAML of another kit declaring the skill diagnosing-bugs is refused" refused only_glassworks_brings_agents \
+  "echo '      path: /opt/node/skills/diagnosing-bugs' >>node/node.yaml"
 check "an agent asking for a permission mode is refused" refused agents_ask_for_no_more \
   "sed -i '2a permissionMode: bypassPermissions' glassworks/agents/scout.md"
 check "a hidden agent is refused" refused agents_ask_for_no_more \
