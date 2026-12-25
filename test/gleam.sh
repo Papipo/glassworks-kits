@@ -41,17 +41,17 @@ has_no_compiler() {
   grep -q 'cc: not found' "$tmp/build"
 }
 
+# Rules and skills refer to a rule of the Gleam standards by its number alone.
+gleam_rules_have_unique_numbers() {
+  numbers=$(grep -o '^[0-9]*\. ' "$root/gleam/CODING_STANDARDS.md") &&
+    ! echo "$numbers" | sort | uniq -d | grep .
+}
+
 rule_is_the_standards() {
   {
     printf '%s\n' '---' 'paths: ["**/*.gleam", "**/gleam.toml"]' '---'
     cat "$root/gleam/CODING_STANDARDS.md"
   } | diff - "$HOME/.claude/rules/gleam.md"
-}
-
-# Rules and skills refer to a rule of the Gleam standards by its number alone.
-gleam_rules_have_unique_numbers() {
-  numbers=$(grep -o '^[0-9]*\. ' "$root/gleam/CODING_STANDARDS.md") &&
-    ! echo "$numbers" | sort | uniq -d | grep .
 }
 
 fresh_project project
