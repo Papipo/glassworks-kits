@@ -351,16 +351,23 @@ another_base_fails() { ! base_passes release && says_why; }
 no_base_fails() { ! base_passes '' && says_why && ! base_passes && says_why; }
 says_why() { grep -qF "the pull request isn't into main" "$runner/log" || { cat "$runner/log"; return 1; }; }
 
+# own_lines LINE: the job or step of CI's workflow that starts with this line,
+# without its comments and scripts.
+own_lines() {
+  awk -v first="$1" '
+    BEGIN { match(first, /[^ ]/); indent = RSTART }
+    /^ *(#|$)/ { next }
+    script && /^          / { next }
+    { script = 0; match($0, /[^ ]/) }
+    RSTART <= indent { on = $0 == first }
+    on { print; script = /^        run:/ }
+  ' "$root/.github/workflows/test.yml"
+}
+
 # The tests that run the step hold its script. This holds the rest: that it always
 # runs, can fail the job, and is given the base by GitHub.
 base_is_always_checked() {
-  awk '
-    /^ *(#|$)/ { next }
-    script && /^          / { next }
-    { script = 0 }
-    !/^       / { on = $0 == "      - name: Check the base" }
-    on { print; script = /^        run:/ }
-  ' "$root/.github/workflows/test.yml" >"$tmp/held"
+  own_lines '      - name: Check the base' >"$tmp/held"
   diff - "$tmp/held" <<'END'
       - name: Check the base
         env:
