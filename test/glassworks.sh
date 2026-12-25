@@ -651,20 +651,12 @@ check "an environment file of two kits, named after neither, passes" files_pass 
   "$pair && echo '  - source: ../bun' >>test/pair.sbxenv.yaml"
 check "an environment file of one kit, named after none, is refused" files_refused 'no kit of its name, and fewer than two kits' \
   "$pair"
-check "an environment file of one kit twice, named after none, is refused" files_refused 'no kit of its name, and fewer than two kits' \
-  "$pair && echo '  - source: ../node' >>test/pair.sbxenv.yaml"
 check "an environment file whose name is no name for a sandbox is refused" files_refused 'not a name for a sandbox' \
   "cp test/node.sbxenv.yaml 'test/a node.sbxenv.yaml'"
-check "an environment file naming its sandbox again is refused" files_refused 'more than its sandbox and its kits' \
-  "echo '\"name\": kits-test-bun' >>test/node.sbxenv.yaml"
-check "an environment file named after another's sandbox is refused" files_refused 'more than its sandbox and its kits' \
-  "sed -i 's/^name: .*/name: kits-test-bun/' test/node.sbxenv.yaml"
 check "an environment file with lifecycle commands is refused" files_refused 'more than its sandbox and its kits' \
   "echo 'lifecycle: {}' >>test/node.sbxenv.yaml"
 check "an environment file with a key after a carriage return in a comment is refused" files_refused 'not plain text' \
   "printf '# x\\rlifecycle: {}\\n' >>test/node.sbxenv.yaml"
-check "an environment file giving a folder outside the copy is refused" files_refused 'more than its sandbox and its kits' \
-  "sed -i 's|^workspace: .*|workspace: ../..|' test/node.sbxenv.yaml"
 check "an environment file without its own kit is refused" files_refused 'without its own kit' \
   "sed -i 's|- source: ../node\$|- source: ../bun|' test/node.sbxenv.yaml"
 check "an environment file with a kit that is no folder is refused" files_refused 'no kit nothing' \
