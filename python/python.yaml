@@ -24,6 +24,6 @@ capabilities:
 
         This sandbox's Python is the image's own: `python3` and `python`, with `uv` and `uvx` beside them in `/usr/bin`. Add nothing to that interpreter: a project's packages go in the project's environment, `.venv`.
 
-        Make the environment before the first `uv run` in a project: `uv venv --system-site-packages --python /usr/bin/python3`. It then sees the libraries a kit put beside the interpreter, which the environment `uv run` makes by itself does not; if there is one of those already, replace it by adding `--clear`. `--python /usr/bin/python3` makes it on the image's interpreter; `uv run` still looks for another if the project's `requires-python` excludes that one.
+        Make the environment before the first `uv run` in a project: `uv venv --system-site-packages --python /usr/bin/python3`. It then sees the libraries a kit put beside the interpreter, which the environment `uv run` makes by itself does not; if there is a `.venv` already, remove it first. `--python /usr/bin/python3` makes it on the image's interpreter; `uv run` still looks for another if the project's `requires-python` or its `.python-version` excludes that one.
 
         `uv run --frozen COMMAND` installs what the project's `uv.lock` lists and runs the command there: `uv run --frozen pytest`, `uv run --frozen ruff check`, `uv run --frozen ruff format`. The project lists `pytest` and `ruff` among its own development dependencies.
