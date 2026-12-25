@@ -1,6 +1,6 @@
 #!/bin/sh
-# Tests the glassworks kit, and what the kits' files must hold together. Run it
-# inside the sandbox that glassworks.sbxenv.yaml declares: see README.md.
+# Tests the glassworks kit, what the kits' files must hold together, and CI's
+# workflow. Run it inside the sandbox that glassworks.sbxenv.yaml declares: see README.md.
 . "$(dirname "$0")/lib.sh"
 
 # kits_agree KIT KIT ARG...: the two kits, made for one sandbox, have the same
@@ -362,6 +362,212 @@ agents_load_what_they_share() {
   done
 }
 
+# take_step NAME: that step's script of CI's workflow, as $runner/step. $runner is
+# a new folder, for the step to use as GitHub's RUNNER_TEMP.
+take_step() {
+  runner=$tmp/runner
+  rm -rf "$runner" && mkdir "$runner" || return 1
+  awk -v name="      - name: $1" '
+    script && /[^ ]/ && !/^          / { exit }
+    script { sub(/^          /, ""); print }
+    /^      - / { on = $0 == name }
+    on && /^        run: \|$/ { script = 1; next }
+    on && sub(/^        run: /, "") { print; exit }
+  ' "$root/.github/workflows/test.yml" >"$runner/step"
+  [ -s "$runner/step" ] || { echo "no script of the step: $1"; return 1; }
+}
+
+# base_passes [BASE]: the step of CI's workflow that checks the base passes for a
+# pull request into that branch, or for one with no base named.
+base_passes() {
+  take_step 'Check the base' || return 1
+  env -u BASE_REF ${1+"BASE_REF=$1"} bash -e "$runner/step" >"$runner/log" 2>&1
+}
+
+# The log shows that the step ran, and refused the base.
+another_base_fails() { ! base_passes release && says_the_base_isnt_main; }
+no_base_fails() { ! base_passes '' && says_the_base_isnt_main && ! base_passes && says_the_base_isnt_main; }
+says_the_base_isnt_main() { says "the pull request isn't into main"; }
+# says TEXT: the log of the step that ran has this text. It shows if it doesn't.
+says() { grep -qF "$1" "$runner/log" || { cat "$runner/log"; return 1; }; }
+
+# new_repository: an empty repository, as $tmp/repository, whose commits have a made-up
+# identity.
+new_repository() {
+  rm -rf "$tmp/repository" && git init -q "$tmp/repository" &&
+    git -C "$tmp/repository" config user.name test && git -C "$tmp/repository" config user.email test@example.invalid
+}
+
+# merge_passes MAIN BASE: the step of CI's workflow that checks the merge passes for
+# a pull request merged into the commit BASE, with origin's main at MAIN, or missing
+# if that is empty. The commits are main's first and second, and another branch's other.
+merge_passes() {
+  take_step 'Check the merge' || return 1
+  new_repository || return 1
+  (
+    cd "$tmp/repository" || exit 1
+    made_up first && made_up second -p first && made_up other -p first && made_up change -p first &&
+      made_up merge -p "$2" -p change && git checkout -q --detach merge || exit 1
+    [ -z "$1" ] || git update-ref refs/remotes/origin/main "$1" || exit 1
+    bash -e "$runner/step"
+  ) >"$runner/log" 2>&1
+}
+
+# made_up NAME [-p PARENT]...: an empty commit, tagged with its name.
+made_up() {
+  name=$1
+  shift
+  commit=$(git commit-tree "$(git write-tree)" -m "$name" "$@") &&
+    git update-ref "refs/tags/$name" "$commit"
+}
+
+merge_into_main_passes() { merge_passes first first; }
+merge_without_main_fails() { ! merge_passes '' first && says "the merge isn't into main"; }
+another_branchs_merge_fails() { ! merge_passes first other && says "the merge isn't into main"; }
+
+# own_lines LINE: the job or step of CI's workflow that starts with this line,
+# without its comments and scripts.
+own_lines() {
+  awk -v first="$1" '
+    BEGIN { match(first, /[^ ]/); indent = RSTART }
+    /^ *(#|$)/ { next }
+    script && /^          / { next }
+    { script = 0; match($0, /[^ ]/) }
+    RSTART <= indent { on = $0 == first }
+    on { print; script = /^        run:/ }
+  ' "$root/.github/workflows/test.yml"
+}
+
+# The tests that run the step hold its script. This holds its other lines alone, not
+# the job's: no condition, no failure forgiven, and the base that GitHub gives.
+base_is_always_checked() {
+  own_lines '      - name: Check the base' >"$tmp/held"
+  diff - "$tmp/held" <<'END'
+      - name: Check the base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+END
+}
+
+# The tests that run its step hold the script.
+required_check_always_looks_at_both_jobs() {
+  own_lines '  tests-into-main:' >"$tmp/held"
+  diff - "$tmp/held" <<'END'
+  tests-into-main:
+    needs: [list, sandbox]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Every sandbox's tests passed
+        env:
+          LIST_RESULT: ${{ needs.list.result }}
+          SANDBOXES_RESULT: ${{ needs.sandbox.result }}
+        run: |
+END
+}
+
+# own_lines sees one job or step: another could be skipped or forgiven too.
+no_step_is_skipped_or_forgiven() {
+  awk '
+    /^ *#/ { next }
+    /^  [^ ]/ || /^      - / { owner = $0 }
+    /continue-on-error|defaults|(^|[^a-zA-Z_-])(if|shell)["\047 ]*:/ { print owner; print }
+  ' "$root/.github/workflows/test.yml" >"$tmp/held"
+  diff - "$tmp/held" <<'END'
+      - name: Sign out of Docker
+        if: always()
+  tests-into-main:
+    if: always()
+END
+}
+
+# required_check_passes LIST SANDBOXES: the script of the required check passes when
+# the two jobs had these results.
+required_check_passes() {
+  take_step "Every sandbox's tests passed" || return 1
+  LIST_RESULT=$1 SANDBOXES_RESULT=$2 bash -e "$runner/step" >"$runner/log" 2>&1
+}
+
+required_check_needs_both_jobs() {
+  required_check_passes success success || { cat "$runner/log"; return 1; }
+  for result in failure cancelled skipped ""; do
+    ! required_check_passes "$result" success || { echo "passes with the list: $result"; return 1; }
+    ! required_check_passes success "$result" || { echo "passes with the sandboxes: $result"; return 1; }
+  done
+}
+
+# choose_sandboxes FILE...: runs the step of CI's workflow that chooses the
+# sandboxes, as GitHub does, for a pull request that changes these files.
+choose_sandboxes() {
+  take_step 'Choose the sandboxes' || return 1
+  for changed; do printf '%s\n' "$changed"; done >"$runner/changed"
+  (cd "$root" && RUNNER_TEMP="$runner" GITHUB_OUTPUT="$runner/output" bash -e "$runner/step") >"$runner/log"
+}
+
+# starts SANDBOXES FILE...: a pull request that changes these files starts these
+# sandboxes, or every one, and no other.
+starts() {
+  wanted=$1 list=
+  shift
+  for file in "$root"/test/*.sbxenv.yaml; do
+    sandbox=$(basename "$file" .sbxenv.yaml)
+    case " $wanted " in " every one " | *" $sandbox "*) list="$list,\"$sandbox\"" ;; esac
+  done
+  choose_sandboxes "$@" && echo "sandboxes=[${list#,}]" | diff - "$runner/output"
+}
+
+no_change_starts_glassworks() { starts 'glassworks'; }
+kit_starts_those_that_build_it() { starts 'erlang glassworks gleam sql' erlang/erlang.yaml; }
+unknown_file_starts_every_one() { starts 'every one' LICENSE; }
+
+log_says_why() {
+  choose_sandboxes bun/README.md playwright/README.md playwright/playwright.yaml || return 1
+  for line in 'starts glassworks: always' 'starts playwright: playwright/README.md' 'leaves node'; do
+    grep -qxF "$line" "$runner/log" || { echo "not said: $line"; cat "$runner/log"; return 1; }
+  done
+}
+
+log_gives_the_runner_no_command() {
+  choose_sandboxes 'node/##[add-mask]node' && grep '^starts node: ' "$runner/log" && ! grep -F '##[' "$runner/log"
+}
+
+# lists WANTED BEFORE CHANGE: the step of CI's workflow that lists the changed files
+# lists the WANTED ones, one a line, for a pull request that makes this CHANGE to
+# a repository that BEFORE made. Both are shell commands that stage what they do.
+lists() (
+  take_step 'List the changed files' || return 1
+  new_repository && cd "$tmp/repository" || return 1
+  for commands in "$2" "$3"; do
+    sh -ec "$commands" && git commit -q --allow-empty -m made-up || return 1
+  done
+  RUNNER_TEMP=$runner bash -e "$runner/step" && printf '%s\n' "$1" | diff - "$runner/changed"
+)
+
+moved_file_is_listed_under_both_names() {
+  lists 'bun/tool.sh
+c/tool.sh' 'mkdir c && echo tool >c/tool.sh && git add c' 'mkdir bun && git mv c/tool.sh bun/tool.sh'
+}
+
+submodule_told_to_be_ignored_is_listed() {
+  lists 'linked' '
+    git config -f .gitmodules submodule.linked.path linked
+    git config -f .gitmodules submodule.linked.url https://example.invalid/linked
+    git config -f .gitmodules submodule.linked.ignore all
+    git add .gitmodules
+    git update-index --add --cacheinfo 160000,1111111111111111111111111111111111111111,linked
+  ' 'git update-index --cacheinfo 160000,2222222222222222222222222222222222222222,linked'
+}
+
+file_named_head_is_listed() { lists 'HEAD' : 'echo x >HEAD && git add ./HEAD'; }
+
+# CI chooses the sandboxes by a changed file's path, which for a link isn't the
+# file that its tests read.
+no_file_is_a_link() {
+  links=$(cd "$root" && find . -path ./.git -prune -o -type l -print) && [ -z "$links" ] || { echo "$links"; return 1; }
+}
+
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
 check "the sql and image-tools kits are made in the same image, from the same snapshot" kits_agree sql image-tools imageDigest snapshot
@@ -426,6 +632,77 @@ check "an environment file that is a link is refused" refused sandboxes_are_only
   "mv test/node.sbxenv.yaml test/node.yaml && ln -s node.yaml test/node.sbxenv.yaml"
 check "an environment file whose script can't be executed is refused" refused sandboxes_are_only_their_kits \
   "chmod a-x test/node.sh"
+
+check "no file of the repository is a symbolic link" no_file_is_a_link
+check "a script that links to another kit's file is refused" refused no_file_is_a_link \
+  "mv test/bun.sh c/bun.sh && ln -s ../c/bun.sh test/bun.sh"
+check "a link at the root is refused" refused no_file_is_a_link "ln -s bun/bun.yaml linked"
+check "a file moved to another kit is listed under both names" moved_file_is_listed_under_both_names
+check "a list that follows renames is refused" refused moved_file_is_listed_under_both_names \
+  "sed -i 's/ --no-renames//' .github/workflows/test.yml"
+check "a submodule that .gitmodules says to ignore is listed" submodule_told_to_be_ignored_is_listed
+check "a file named HEAD is listed" file_named_head_is_listed
+check "a pull request into main passes" base_passes main
+check "a pull request into another branch than main fails, and says why" another_base_fails
+check "a pull request with no base named fails, and says why" no_base_fails
+check "a step that lets another base through is refused" refused another_base_fails \
+  "sed -i 's/ = main \]/ != ignored ]/' .github/workflows/test.yml"
+check "a step that takes no base for main is refused" refused no_base_fails \
+  "sed -i 's/{BASE_REF-}/{BASE_REF:-main}/' .github/workflows/test.yml"
+check "the step that checks the base has no condition, and the base that GitHub gives" base_is_always_checked
+check "a check of the base that never runs is refused" refused base_is_always_checked \
+  "sed -i 's/^      - name: Check the base\$/&\n        if: false/' .github/workflows/test.yml"
+check "a check of a base that the pull request's author names is refused" refused base_is_always_checked \
+  "sed -i 's/github\.base_ref/github.head_ref/' .github/workflows/test.yml"
+check "a merge into main's last commit passes" merge_into_main_passes
+check "a merge into a commit that main has moved on from passes" merge_passes second first
+check "a merge into another branch than main fails, and says why" another_branchs_merge_fails
+check "a merge fails if main is missing, and says why" merge_without_main_fails
+check "a step that looks for the merge itself in main is refused" refused merge_into_main_passes \
+  "sed -i 's/ HEAD^1 refs/ HEAD refs/' .github/workflows/test.yml"
+check "a step that lets another branch's merge through is refused" refused another_branchs_merge_fails \
+  "sed -i 's/merge-base --is-ancestor/merge-base/' .github/workflows/test.yml"
+check "a step that lets a merge through if main is missing is refused" refused merge_without_main_fails \
+  "sed -i 's/git merge-base/! git rev-parse -q --verify refs\/remotes\/origin\/main || &/' .github/workflows/test.yml"
+check "the required check is tests-into-main, which always runs and is given both jobs' results" required_check_always_looks_at_both_jobs
+check "a required check named test, as in earlier workflows, is refused" refused required_check_always_looks_at_both_jobs \
+  "sed -i 's/^  tests-into-main:/  test:/' .github/workflows/test.yml"
+check "a required check that a failed job skips is refused" refused required_check_always_looks_at_both_jobs \
+  "sed -i '/^    if: always()$/d' .github/workflows/test.yml"
+check "the required check passes only if both jobs succeeded" required_check_needs_both_jobs
+check "a required check that passes when the sandboxes were skipped is refused" refused required_check_needs_both_jobs \
+  "sed -i 's/\[ \(.[$]SANDBOXES_RESULT.\) = success \]/[[ \1 = @(success|skipped) ]]/' .github/workflows/test.yml"
+check "the workflow has no if: but two always(), no continue-on-error, no shell: and no defaults" no_step_is_skipped_or_forgiven
+check "a list of the changed files that may fail is refused" refused no_step_is_skipped_or_forgiven \
+  "sed -i 's/^      - name: List the changed files$/&\n        continue-on-error: true/' .github/workflows/test.yml"
+check "a first job that never runs is refused" refused no_step_is_skipped_or_forgiven \
+  "sed -i 's/^  list:$/&\n    if: false/' .github/workflows/test.yml"
+check "a step whose shell doesn't run its script is refused" refused no_step_is_skipped_or_forgiven \
+  "sed -i 's/^      - name: Check the merge$/&\n        shell: bash -n {0}/' .github/workflows/test.yml"
+check "a workflow with defaults is refused" refused no_step_is_skipped_or_forgiven \
+  "sed -i 's/^jobs:$/defaults:\n  run:\n    working-directory: test\n\n&/' .github/workflows/test.yml"
+check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
+check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
+check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
+check "a sandbox's script starts it and glassworks alone" starts 'glassworks node' test/node.sh
+check "a sandbox's environment file starts it and glassworks alone" starts 'erlang glassworks' test/erlang.sbxenv.yaml
+check "files of two kits start the sandboxes of both" starts 'bun c glassworks sql' bun/bun.yaml c/README.md
+check "test/lib.sh starts every sandbox" starts 'every one' test/lib.sh
+check "a file of a project under test/ starts every sandbox" starts 'every one' test/numbers/package.json
+check "a file at the root starts every sandbox" unknown_file_starts_every_one
+check "a file under .github/ starts every sandbox" starts 'every one' .github/workflows/test.yml
+check "a name that git quotes starts every sandbox" starts 'every one' '"node/caf\303\251.md"'
+check "a file of a kit that is gone starts every sandbox" starts 'every one' gone/gone.yaml
+check "an unknown file after a kit's starts every sandbox" starts 'every one' node/README.md LICENSE
+check "no changed file starts the glassworks sandbox alone" no_change_starts_glassworks
+check "the log says which sandboxes start, and why" log_says_why
+check "a file's name gives the runner no command" log_gives_the_runner_no_command
+check "a choice without the glassworks sandbox is refused" refused no_change_starts_glassworks \
+  "sed -i 's/=(\[glassworks\]=always)\$//' .github/workflows/test.yml"
+check "a choice of a kit's own sandbox alone is refused" refused kit_starts_those_that_build_it \
+  "sed -i 's/for kit in .*; do\$/for kit in \$sandbox; do/' .github/workflows/test.yml"
+check "a choice of nothing for an unknown file is refused" refused unknown_file_starts_every_one \
+  "sed -i 's/-\$every}/-}/' .github/workflows/test.yml"
 
 check "the agents ask for no more than their job" agents_ask_for_no_more
 check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
