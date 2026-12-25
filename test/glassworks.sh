@@ -335,7 +335,8 @@ skill_asks_for_no_more() {
   # Not file, which plain_text sets.
   for entry in $(skill_files); do
     path=$root/glassworks/skills/$entry
-    [ ! -L "$path" ] && runs_no_command "$path" && plain_text "$path" || { echo "$entry"; return 1; }
+    # A newline in a path can make one file read as two of the list.
+    [ -f "$path" ] && [ ! -L "$path" ] && runs_no_command "$path" && plain_text "$path" || { echo "$entry"; return 1; }
     case $entry in */SKILL.md) names_and_describes_alone "$path" || return 1 ;; esac
   done
 }
