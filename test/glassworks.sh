@@ -339,6 +339,13 @@ take_step() {
   [ -s "$runner/step" ] || { echo "no script of the step: $1"; return 1; }
 }
 
+# base_passes [BASE]: the step of CI's workflow that checks the base passes for a
+# pull request into that branch, or for one with no base named.
+base_passes() {
+  take_step 'Check the base' || return 1
+  env -u BASE_REF ${1+"BASE_REF=$1"} bash -e "$runner/step" >"$runner/log" 2>&1
+}
+
 # choose_sandboxes FILE...: runs the step of CI's workflow that chooses the
 # sandboxes, as GitHub does, for a pull request into $base that changes these files.
 base=main
@@ -488,6 +495,7 @@ check "a list that follows renames is refused" refused moved_file_is_listed_unde
   "sed -i 's/ --no-renames//' .github/workflows/test.yml"
 check "a submodule that .gitmodules says to ignore is listed" submodule_told_to_be_ignored_is_listed
 check "a file named HEAD is listed" file_named_head_is_listed
+check "a pull request into main passes" base_passes main
 check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
