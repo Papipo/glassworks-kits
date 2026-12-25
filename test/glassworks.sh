@@ -803,6 +803,8 @@ check "a copied skill named otherwise is refused" refused skill_asks_for_no_more
   "sed -i 's/^name: .*/name: glassworks-agents/' glassworks/skills/tdd/SKILL.md"
 check "invisible text in a copied skill's other file is refused" refused skill_asks_for_no_more \
   "printf '\\342\\200\\213' >>glassworks/skills/tdd/mocking.md"
+check "a file whose path reads as two of the list is refused" refused skill_asks_for_no_more \
+  "cd glassworks/skills/tdd && rm mocking.md tests.md && folder=\$(printf 'mocking.md\\ntdd') && mkdir \"\$folder\" && echo id >\"\$folder/tests.md\""
 check "a linked folder of a copied skill is refused" refused skill_asks_for_no_more \
   "mv glassworks/skills/tdd glassworks/t2 && ln -s ../t2 glassworks/skills/tdd"
 check "a fourth skill is refused" refused skill_asks_for_no_more \
