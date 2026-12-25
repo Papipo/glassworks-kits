@@ -27,3 +27,9 @@ actions:
     command: [gleam, format]
     writes: ["**/*.gleam"]
     check: commit
+tests:
+  paths: ["test/**"]
+  time_limit_seconds: 120
+  build: [gleam, build, --warnings-as-errors, --target, "{targets}"]
+  run: [gleam, test, --target, "{targets}", --, --test, "{test}"]
+  changed: {name: "{module}.{definition}", only: "*_test"}
