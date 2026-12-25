@@ -1,6 +1,6 @@
 #!/bin/sh
-# Tests the glassworks kit, and what the kits' files must hold together. Run it
-# inside the sandbox that glassworks.sbxenv.yaml declares: see README.md.
+# Tests the glassworks kit, what the kits' files must hold together, and CI's
+# workflow. Run it inside the sandbox that glassworks.sbxenv.yaml declares: see README.md.
 . "$(dirname "$0")/lib.sh"
 
 # kits_agree KIT KIT ARG...: the two kits, made for one sandbox, have the same
