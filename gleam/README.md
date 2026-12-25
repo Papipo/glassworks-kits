@@ -19,6 +19,16 @@ It exits as `gleam test` did. Don't rely on that alone:
 - `gleam-cover` removes an old document, but not an old report of unitest's: give each run a new path for it.
 - Both are written inside the run they tell of, so the code under test can write anything there: trust them as far as you trust that code.
 
+## checks.yaml
+
+What a Gleam project's checks are: data that nothing reads yet, and that no sandbox gets. `{targets}` stands for each target of the project, and `{test}` for a test's name, such as `project_test.positive_test`.
+
+- `build`: `gleam build --warnings-as-errors`, for each target.
+- `test`: `gleam test`, for each target.
+- `unitest`: a package with a `test` folder lists `unitest` in its `gleam.toml`, for no other runner reads `--test`.
+- `format`: `gleam format`, which writes, and is checked again on commit.
+- One named test: `gleam test -- --test NAME`, for each target.
+
 ## Args
 
 `version` is the Gleam release, and `sha256Amd64` and `sha256Arm64` are the checksums of its two Linux archives: set the three together. A version with no release, or a checksum that doesn't match, fails the image's build.
