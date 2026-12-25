@@ -390,10 +390,14 @@ says_the_base_isnt_main() { says "the pull request isn't into main"; }
 # says TEXT: the log of the step that ran has this text. It shows if it doesn't.
 says() { grep -qF "$1" "$runner/log" || { cat "$runner/log"; return 1; }; }
 
-sandbox_files_pass() {
-  take_step "Check each sandbox's file" || return 1
+# kits_pass STEP: that step of CI's workflow passes on the kits.
+kits_pass() {
+  take_step "$1" || return 1
   (cd "$root" && bash -e "$runner/step") >"$runner/log" 2>&1 || { cat "$runner/log"; return 1; }
 }
+
+sandbox_files_pass() { kits_pass "Check each sandbox's file"; }
+kit_files_pass() { kits_pass "Check each kit's files"; }
 
 # sandbox_refused TEXT CHANGE: the step refuses the kits after this CHANGE, and its
 # log has this text: a refusal for another reason would hide a missing one.
@@ -578,8 +582,38 @@ log_says_why() {
   done
 }
 
-log_gives_the_runner_no_command() {
-  choose_sandboxes 'node/##[add-mask]node' && grep '^starts node: ' "$runner/log" && ! grep -F '##[' "$runner/log"
+# GitHub's runner obeys a ##[command] anywhere in a line, and a ::command:: after blanks.
+log_gives_the_runner_no_command() { ! grep -E '##\[|^[[:space:]]*::' "$runner/log"; }
+
+choice_gives_the_runner_no_command() {
+  choose_sandboxes 'node/##[add-mask]node' && grep '^starts node: ' "$runner/log" && log_gives_the_runner_no_command
+}
+
+# Of two names, because bash's %q leaves the [ as it is in a text with a line end.
+attributes_give_the_runner_no_command() {
+  checkout_refused 'git holds a .gitattributes' \
+    "mkdir -p 'a/##[warning]made up' b && touch 'a/##[warning]made up/.gitattributes' b/.gitattributes" &&
+    log_gives_the_runner_no_command
+}
+
+links_give_the_runner_no_command() {
+  checkout_refused 'git holds a link' "ln -s x '##[warning]made up' && ln -s x b" && log_gives_the_runner_no_command
+}
+
+sandbox_file_gives_the_runner_no_command() {
+  for command in '##[warning]' '::warning::'; do
+    sandbox_refused 'not a name for a sandbox' \
+      "mv test/node.sbxenv.yaml \"\$(printf 'test/a\n${command}made up.sbxenv.yaml')\"" &&
+      log_gives_the_runner_no_command || return 1
+  done
+}
+
+kit_gives_the_runner_no_command() {
+  runner=$tmp/runner
+  for command in '##[warning]' '::warning::'; do
+    refused kit_files_pass "mkdir \"\$(printf 'a\n${command}made up')\"" && says 'not a name for a kit' &&
+      log_gives_the_runner_no_command || return 1
+  done
 }
 
 # lists WANTED BEFORE CHANGE: the step of CI's workflow that lists the changed files
@@ -790,7 +824,11 @@ check "a file of a kit that is gone starts every sandbox" starts 'every one' gon
 check "an unknown file after a kit's starts every sandbox" starts 'every one' node/README.md LICENSE
 check "no changed file starts the glassworks sandbox alone" no_change_starts_glassworks
 check "the log says which sandboxes start, and why" log_says_why
-check "a file's name gives the runner no command" log_gives_the_runner_no_command
+check "a changed file's name gives the runner no command" choice_gives_the_runner_no_command
+check "the name of a .gitattributes gives the runner no command" attributes_give_the_runner_no_command
+check "a link's name gives the runner no command" links_give_the_runner_no_command
+check "an environment file's name gives the runner no command" sandbox_file_gives_the_runner_no_command
+check "a folder's name gives the runner no command" kit_gives_the_runner_no_command
 check "a choice without the glassworks sandbox is refused" refused no_change_starts_glassworks \
   "sed -i 's/=(\[glassworks\]=always)\$//' .github/workflows/test.yml"
 check "a choice of a kit's own sandbox alone is refused" refused kit_starts_those_that_build_it \
