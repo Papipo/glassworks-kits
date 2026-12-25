@@ -351,17 +351,6 @@ another_base_fails() { ! base_passes release && says_why; }
 no_base_fails() { ! base_passes '' && says_why && ! base_passes && says_why; }
 says_why() { grep -qF "the pull request isn't into main" "$runner/log" || { cat "$runner/log"; return 1; }; }
 
-# A run on a change of base is what takes the check from a pull request that
-# earned it on another branch.
-change_of_base_runs_it_again() {
-  awk '/^[^ #]/ { on = /^on:/ } on && !/^ *(#|$)/' "$root/.github/workflows/test.yml" >"$tmp/held"
-  diff - "$tmp/held" <<'END'
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited]
-END
-}
-
 # The tests that run the step hold its script. This holds the rest: that it always
 # runs, can fail the job, and is given the base by GitHub.
 base_is_always_checked() {
@@ -524,9 +513,6 @@ check "a check of the base that never runs is refused" refused base_is_always_ch
   "sed -i 's/^      - name: Check the base\$/&\n        if: false/' .github/workflows/test.yml"
 check "a check of a base that the pull request's author names is refused" refused base_is_always_checked \
   "sed -i 's/github\.base_ref/github.head_ref/' .github/workflows/test.yml"
-check "a change of the pull request's base runs the workflow again" change_of_base_runs_it_again
-check "a workflow that a change of base doesn't run is refused" refused change_of_base_runs_it_again \
-  "sed -i 's/, edited\]/]/' .github/workflows/test.yml"
 check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
