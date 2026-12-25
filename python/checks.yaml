@@ -22,7 +22,7 @@ actions:
   - name: install
     load: heavy
     in: "{projects}"
-    command: [sh, -c, "rm -rf .venv && uv venv --system-site-packages --python /usr/bin/python3 -q && uv sync --frozen"]
+    command: [sh, -c, "rm -rf .venv && uv venv --system-site-packages --python /usr/bin/python3 -q && uv sync --frozen --python /usr/bin/python3"]
     writes: [".venv/**"]
   - name: format
     load: light
