@@ -48,6 +48,11 @@ rule_is_the_standards() {
   } | diff - "$HOME/.claude/rules/gleam.md"
 }
 
+# Rules and skills refer to a rule of the Gleam standards by its number alone.
+gleam_rules_have_unique_numbers() {
+  ! grep -o '^[0-9]*\. ' "$root/gleam/CODING_STANDARDS.md" | sort | uniq -d | grep .
+}
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -69,5 +74,8 @@ fresh_project lookup
 check "without the c kit, a project that depends on sqlight fails to build for lack of a compiler" has_no_compiler
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
+check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
+check "Gleam standards with a number twice are refused" refused gleam_rules_have_unique_numbers \
+  "sed -i 's/^43\\. /42. /' gleam/CODING_STANDARDS.md"
 
 exit "$failed"

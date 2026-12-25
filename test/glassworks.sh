@@ -362,11 +362,6 @@ agents_load_what_they_share() {
   done
 }
 
-# Rules and skills refer to a rule of the Gleam standards by its number alone.
-gleam_rules_have_unique_numbers() {
-  ! grep -o '^[0-9]*\. ' "$root/gleam/CODING_STANDARDS.md" | sort | uniq -d | grep .
-}
-
 # take_step NAME: that step's script of CI's workflow, as $runner/step. $runner is
 # a new folder, for the step to use as GitHub's RUNNER_TEMP.
 take_step() {
@@ -793,8 +788,5 @@ check "a planner without an effort is refused" refused agents_are_as_listed \
 for agent in "$root"/glassworks/agents/*.md; do
   check "agent $(basename "$agent" .md)" diff "$agent" "$HOME/.claude/agents/$(basename "$agent")"
 done
-check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
-check "Gleam standards with a number twice are refused" refused gleam_rules_have_unique_numbers \
-  "sed -i 's/^43\\. /42. /' gleam/CODING_STANDARDS.md"
 
 exit "$failed"
