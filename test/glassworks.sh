@@ -388,7 +388,6 @@ log_says_the_base_is_not_main() (
   grep -qxF "starts node: the pull request isn't into main" "$runner/log" || { cat "$runner/log"; return 1; }
 )
 
-# The runner obeys a ##[command] anywhere in a line of the log.
 log_gives_the_runner_no_command() {
   choose_sandboxes 'node/##[add-mask]node' && grep '^starts node: ' "$runner/log" && ! grep -F '##[' "$runner/log"
 }
@@ -489,11 +488,11 @@ check "a list that follows renames is refused" refused moved_file_is_listed_unde
   "sed -i 's/ --no-renames//' .github/workflows/test.yml"
 check "a submodule that .gitmodules says to ignore is listed" submodule_told_to_be_ignored_is_listed
 check "a file named HEAD is listed" file_named_head_is_listed
-check "a file of a kit no other sandbox builds starts its own" starts 'glassworks playwright' playwright/README.md
+check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
-check "a sandbox's script starts it alone" starts 'glassworks node' test/node.sh
-check "a sandbox's environment file starts it alone" starts 'erlang glassworks' test/erlang.sbxenv.yaml
+check "a sandbox's script starts it and glassworks alone" starts 'glassworks node' test/node.sh
+check "a sandbox's environment file starts it and glassworks alone" starts 'erlang glassworks' test/erlang.sbxenv.yaml
 check "files of two kits start the sandboxes of both" starts 'bun c glassworks sql' bun/bun.yaml c/README.md
 check "test/lib.sh starts every sandbox" starts 'every one' test/lib.sh
 check "a file of a project under test/ starts every sandbox" starts 'every one' test/numbers/package.json
