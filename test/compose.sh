@@ -8,6 +8,10 @@ service_starts() {
   run_check compose up && docker compose exec -T service true
 }
 
+service_is_gone() {
+  run_check compose down && left=$(docker compose ps --all --quiet) && [ -z "$left" ]
+}
+
 # The first request of a push that writes. Docker Hub's own answer to it, without
 # an account, is 401, so a 403 is sbx's.
 upload_is_refused() {
@@ -26,5 +30,6 @@ services:
 END
 check "up pulls a service's image and starts it" service_starts
 check "a push to Docker Hub is refused" upload_is_refused
+check "down removes the service" service_is_gone
 
 exit "$failed"
