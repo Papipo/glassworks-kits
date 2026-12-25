@@ -753,6 +753,12 @@ check "a first job that signs in to Docker is refused" refused sandbox_files_are
   "sed -i 's/^      - name: Check each kit.s files\$/      - run: sbx login\n&/' .github/workflows/test.yml"
 check "a first job with a script that is given Docker's token is refused" refused sandbox_files_are_checked_first \
   "sed -i 's/^          found=\$/          echo \${{ secrets.DOCKER_PAT }}\n&/' .github/workflows/test.yml"
+check "a third job that signs in to Docker is refused" refused sandbox_files_are_checked_first \
+  "sed -i 's/^  tests-into-main:\$/  other:\n    steps:\n      - run: sbx login\n&/' .github/workflows/test.yml"
+check "a third job that is given Docker's token is refused" refused sandbox_files_are_checked_first \
+  "sed -i 's/^  tests-into-main:\$/  other:\n    env:\n      PAT: \${{ secrets.DOCKER_PAT }}\n&/' .github/workflows/test.yml"
+check "a sandboxes' job that doesn't wait for the first is refused" refused sandbox_files_are_checked_first \
+  "sed -i '/^    needs: list\$/d' .github/workflows/test.yml"
 
 check "a script reads only the kits its sandbox has" scripts_read_only_their_kits
 check "a script that reads a kit its sandbox lacks is refused" refused scripts_read_only_their_kits \
