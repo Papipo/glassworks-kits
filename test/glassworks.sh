@@ -410,6 +410,16 @@ moved_file_is_listed_under_both_names() {
 c/tool.sh' 'mkdir c && echo tool >c/tool.sh && git add c' 'mkdir bun && git mv c/tool.sh bun/tool.sh'
 }
 
+submodule_told_to_be_ignored_is_listed() {
+  lists 'linked' '
+    git config -f .gitmodules submodule.linked.path linked
+    git config -f .gitmodules submodule.linked.url https://example.invalid/linked
+    git config -f .gitmodules submodule.linked.ignore all
+    git add .gitmodules
+    git update-index --add --cacheinfo 160000,1111111111111111111111111111111111111111,linked
+  ' 'git update-index --cacheinfo 160000,2222222222222222222222222222222222222222,linked'
+}
+
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
 check "the playwright and image-tools kits are made in the same image, from the same snapshot" kits_agree playwright image-tools imageDigest snapshot
 check "the sql and image-tools kits are made in the same image, from the same snapshot" kits_agree sql image-tools imageDigest snapshot
@@ -466,6 +476,7 @@ check "an environment file whose script can't be executed is refused" refused sa
 check "a file moved to another kit is listed under both names" moved_file_is_listed_under_both_names
 check "a list that follows renames is refused" refused moved_file_is_listed_under_both_names \
   "sed -i 's/ --no-renames//' .github/workflows/test.yml"
+check "a submodule that .gitmodules says to ignore is listed" submodule_told_to_be_ignored_is_listed
 check "a file of a kit no other sandbox builds starts its own" starts 'glassworks playwright' playwright/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
