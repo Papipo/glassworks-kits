@@ -362,6 +362,24 @@ on:
 END
 }
 
+# The tests that run the step hold its script. This holds the rest: that it always
+# runs, can fail the job, and is given the base by GitHub.
+base_is_always_checked() {
+  awk '
+    /^ *(#|$)/ { next }
+    script && /^          / { next }
+    { script = 0 }
+    !/^       / { on = $0 == "      - name: Check the base" }
+    on { print; script = /^        run:/ }
+  ' "$root/.github/workflows/test.yml" >"$tmp/held"
+  diff - "$tmp/held" <<'END'
+      - name: Check the base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+END
+}
+
 # choose_sandboxes FILE...: runs the step of CI's workflow that chooses the
 # sandboxes, as GitHub does, for a pull request that changes these files.
 choose_sandboxes() {
@@ -501,6 +519,7 @@ check "a step that lets another base through is refused" refused another_base_fa
   "sed -i 's/ = main \]/ != ignored ]/' .github/workflows/test.yml"
 check "a step that takes no base for main is refused" refused no_base_fails \
   "sed -i 's/{BASE_REF-}/{BASE_REF:-main}/' .github/workflows/test.yml"
+check "the step that checks the base always runs, on the base that GitHub gives" base_is_always_checked
 check "a change of the pull request's base runs the workflow again" change_of_base_runs_it_again
 check "a workflow that a change of base doesn't run is refused" refused change_of_base_runs_it_again \
   "sed -i 's/, edited\]/]/' .github/workflows/test.yml"
