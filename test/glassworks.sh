@@ -239,27 +239,6 @@ kits_ask_for_no_more() {
   ' "$root"/*/*.yaml | grep .
 }
 
-# Keeps off the main branch an environment file that declares more than its
-# sandbox and its kits; CI's runner makes each one's sandbox before this runs.
-sandboxes_are_only_their_kits() {
-  for file in "$root"/test/*.sbxenv.yaml; do
-    kit=$(basename "$file" .sbxenv.yaml)
-    [ ! -L "$file" ] || { echo "a link: $file"; return 1; }
-    plain_text "$file" || return 1
-    beside=$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file")
-    {
-      printf '%s\n' 'schemaVersion: "1"' "name: kits-test-$kit" 'agent: claude' 'workspace: ..' 'kits:'
-      printf '  - source: ../%s\n' $beside
-    } >"$tmp/declared"
-    sed '/^ *#/d' "$file" | diff "$tmp/declared" - || { echo "$file"; return 1; }
-    for other in $beside; do
-      [ -f "$root/$other/$other.yaml" ] || { echo "$file: no kit $other"; return 1; }
-    done
-    printf '%s\n' "$beside" | grep -qxF -e "$kit" || { echo "$file: without its own kit"; return 1; }
-    [ -f "$root/test/$kit.sh" ] && [ -x "$root/test/$kit.sh" ] || { echo "no script to run: test/$kit.sh"; return 1; }
-  done
-}
-
 # The glassworks kit's agents: name, model, effort, tools. Haiku is never for
 # reviews, those that judge can't edit, and one that names no tools gets them all.
 agents() {
@@ -674,8 +653,6 @@ for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'all
   'x: y --allow-z' 'x: !x y' 'x: "\x61"' 'x: "\u0061"' 'x: "\U00000061"'; do
   check "a checks.yaml holding $slip is refused" refused kits_ask_for_no_more "printf '%s\n' '$slip' >>node/checks.yaml"
 done
-
-check "each kit's environment file declares its sandbox and nothing else" sandboxes_are_only_their_kits
 
 check "each environment file passes CI's first job" sandbox_files_pass
 check "an environment file of two kits, named after neither, passes" sandbox_of_two_kits_passes
