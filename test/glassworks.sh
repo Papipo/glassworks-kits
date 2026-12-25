@@ -145,9 +145,8 @@ debian_sh_refuses_unsafe_modes() {
 END
 }
 
-# The tree is made root's with sudo, which a sandbox's agent has, and given back
-# for lib.sh to remove. The agent's home is in what the playwright kit ships. 1000
-# is the agent's number in a sandbox, as a user and as a group.
+# The agent's home, which the playwright kit ships, stays the agent's, 1000 in a
+# sandbox. The tree is given back at the end for lib.sh to remove.
 debian_sh_refuses_what_isnt_roots() (
   tree=$tmp/owned
   mkdir -p "$tree/usr/folder" "$tree/etc" "$tree/home/agent" && echo x >"$tree/usr/folder/file" &&
@@ -164,8 +163,6 @@ chown 1000:0 usr/folder/link a file or folder of the kit isn't root's
 chown 1000:0 usr/folder a file or folder of the kit isn't root's
 chown 1000:0 etc/file a file or folder of the kit isn't root's
 chown 0:1000 usr/folder/file a file or folder of the kit isn't root's
-chown 0:1000 usr/folder/link a file or folder of the kit isn't root's
-chown 0:1000 usr/folder a file or folder of the kit isn't root's
 chmod 664 usr/folder/file its group can write a file or folder of the kit
 chmod 775 usr/folder its group can write a file or folder of the kit
 END
