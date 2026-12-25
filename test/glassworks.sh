@@ -414,12 +414,16 @@ sandbox_of_two_kits_passes() (
     sh -c "$pair && echo '  - source: ../bun' >>test/pair.sbxenv.yaml" && root=$tmp/pair && sandbox_files_pass
 )
 
-# Only the job list is sure to end before a runner that is signed in to Docker
-# reads a sandbox's file, and only if it doesn't sign in itself. own_lines leaves
-# out the scripts, which could.
+# The job sandbox alone signs in to Docker, and it waits for the job list, which
+# checks the files. A sign-in is seen by these two spellings, in scripts too.
 sandbox_files_are_checked_first() {
   own_lines '  list:' | grep -xF "      - name: Check each sandbox's file" &&
-    ! sed -n '/^  list:$/,/^  [a-z]/p' "$root/.github/workflows/test.yml" | grep -E 'sbx login|DOCKER_PAT'
+    own_lines '  sandbox:' | grep -xF '    needs: list' || return 1
+  for text in 'sbx login' DOCKER_PAT; do
+    awk -v text="$text" '/^(  )?[^ #]/ { job = $0 } index($0, text) { print job }' \
+      "$root/.github/workflows/test.yml" | sort -u >"$tmp/held"
+    echo '  sandbox:' | diff - "$tmp/held" || return 1
+  done
 }
 
 # new_repository: an empty repository, as $tmp/repository, whose commits have a made-up
