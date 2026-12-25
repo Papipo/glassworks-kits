@@ -256,9 +256,14 @@ kits_ask_for_no_more() {
       if ($0 ~ /schemaVersion|kind|capabilities|type:|allow|!|\\[xuU]/) no()
       next
     }
+    # The only path a kit may give: it narrows its entry.
+    hosts && /^ *  paths: \[\/v2\/\*\*\]$/ { next }
     /[*!]|\\[xuU]/ { no() }
-    /type:/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@1|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
+    /type:/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@[12]|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
     /allow/ { hosts = 1; if ($0 !~ /^ *allow:$/) no(); next }
+    /^ *(#|$)/ { next }
+    hosts && /^ *(- hosts: \[[a-z0-9.-]+\]|  methods: \[GET, HEAD\])$/ { next }
+    /hosts:|methods:|paths:/ { no() }
     hosts && /^ *-/ { if ($0 !~ /^ *- [a-z0-9.-]+$/) no(); next }
     { hosts = 0 }
   ' "$root"/*/*.yaml | grep .
@@ -659,6 +664,12 @@ check "a folder that the agent can't read doesn't pass as one it can't write in"
 check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
 check "a kit allowing hosts by a wildcard is refused" refused kits_ask_for_no_more \
   "sed -i 's/- registry\.npmjs\.org\$/- \"*.npmjs.org\"/' node/node.yaml"
+check "a kit allowing a host for writing is refused" refused kits_ask_for_no_more \
+  "sed -i 's/methods: \[GET, HEAD\]\$/methods: [GET, HEAD, POST]/' gleam/gleam.yaml"
+check "a kit allowing hosts by path is refused" refused kits_ask_for_no_more \
+  "sed -i 's/^\( *\)methods: .*/&\n\1paths: [\/api]/' gleam/gleam.yaml"
+check "an entry that isn't a host's name, after one with methods, is refused" refused kits_ask_for_no_more \
+  "sed -i 's/^\( *\)  methods: .*/&\n\1- Hex.pm/' gleam/gleam.yaml"
 check "a kit asking sbx for another kind of thing is refused" refused kits_ask_for_no_more \
   "sed -i 's/network-policy@1\$/credentials@1/' node/node.yaml"
 check "a checks.yaml in any kit is refused a capability" refused kits_ask_for_no_more \

@@ -1,0 +1,6 @@
+schemaVersion: "1"
+name: kits-test-compose
+agent: claude
+workspace: ..
+kits:
+  - source: ../compose

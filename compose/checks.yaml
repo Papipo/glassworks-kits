@@ -1,0 +1,22 @@
+# A project with no compose file has no services, and passes. The names are those
+# Compose looks for.
+actions:
+  - name: up
+    before: checks
+    load: light
+    command:
+      - sh
+      - -c
+      - |
+        test -f compose.yaml || test -f compose.yml || test -f docker-compose.yml || test -f docker-compose.yaml || exit 0
+        exec docker compose up --wait
+    writes: []
+  - name: down
+    load: light
+    command:
+      - sh
+      - -c
+      - |
+        test -f compose.yaml || test -f compose.yml || test -f docker-compose.yml || test -f docker-compose.yaml || exit 0
+        exec docker compose down -v
+    writes: []
