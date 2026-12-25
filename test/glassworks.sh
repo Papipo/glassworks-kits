@@ -332,10 +332,11 @@ END
 skill_asks_for_no_more() {
   [ ! -L "$root/glassworks/skills" ] &&
     [ "$(cd "$root/glassworks/skills" && find . ! -type d | sed 's|^\./||' | LC_ALL=C sort)" = "$(skill_files)" ] || return 1
-  for file in $(skill_files); do
-    path=$root/glassworks/skills/$file
-    [ ! -L "$path" ] && runs_no_command "$path" && plain_text "$path" || { echo "$file"; return 1; }
-    case $file in */SKILL.md) names_and_describes_alone "$path" || return 1 ;; esac
+  # Not file, which plain_text sets.
+  for entry in $(skill_files); do
+    path=$root/glassworks/skills/$entry
+    [ ! -L "$path" ] && runs_no_command "$path" && plain_text "$path" || { echo "$entry"; return 1; }
+    case $entry in */SKILL.md) names_and_describes_alone "$path" || return 1 ;; esac
   done
 }
 
