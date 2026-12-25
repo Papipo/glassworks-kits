@@ -16,6 +16,7 @@ refuse_attributes() {
 # The checks below can't see that a folder such as test is a link.
 refuse_links() {
   entries="$(git ls-files --stage)"
+  # 120000 is git's mode for a link.
   ! grep -q '^120000 ' <<< "$entries" || refuse "git must hold no link: git ls-files --stage | grep '^120000' finds it"
 }
 
@@ -42,7 +43,8 @@ refuse_unexpected_environment_files() {
     sandbox="${file#test/}"
     sandbox="${sandbox%.sbxenv.yaml}"
     case "$sandbox" in *[!a-z0-9-]*) refuse "an environment file's name may have only a-z, 0-9 and - before .sbxenv.yaml" ;; esac
-    # Another byte, such as a carriage return, can end a line for sbx alone.
+    # Tab, line end and printable ASCII alone: another byte, such as a carriage
+    # return, can end a line for sbx only.
     [ "$(LC_ALL=C tr -d '\011\012\040-\176' < "$file" | wc -c)" = 0 ] || refuse "an environment file may have only printable ASCII, tabs and line ends: $file"
     kits="$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file")"
     {
