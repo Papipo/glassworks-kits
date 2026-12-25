@@ -78,22 +78,35 @@ gleam_runs() (
   "$@"
 )
 
+# gleam_refuses TEXT NAME [TEST]: the command that gleam_runs runs fails, and
+# prints TEXT.
+gleam_refuses() {
+  text=$1
+  shift
+  if gleam_runs "$@" >"$tmp/refusal" 2>&1; then
+    cat "$tmp/refusal"
+    return 1
+  fi
+  cat "$tmp/refusal"
+  grep -qF "$text" "$tmp/refusal"
+}
+
 builds_without_warnings() {
   gleam_runs build || return 1
   printf '\npub fn warned() {\n  let unused = 1\n  2\n}\n' >>src/project.gleam
-  ! gleam_runs build >"$tmp/build" 2>&1 && grep -q 'Unused variable' "$tmp/build"
+  gleam_refuses 'Unused variable' build
 }
 
 tests_the_project() {
   gleam_runs test || return 1
   sed -i 's/== "positive"/== "negative"/' test/project_test.gleam
-  ! gleam_runs test >"$tmp/tests" 2>&1 && grep -q positive_test "$tmp/tests"
+  gleam_refuses positive_test test
 }
 
 asks_for_unitest() {
   gleam_runs unitest || return 1
   sed -i '/^unitest/d' gleam.toml
-  ! gleam_runs unitest >"$tmp/unitest" && grep -q 'no unitest' "$tmp/unitest" || return 1
+  gleam_refuses 'no unitest' unitest || return 1
   rm -r test
   gleam_runs unitest
 }
@@ -108,7 +121,7 @@ formats_a_file() {
 runs_the_named_test() {
   printf '\npub fn failing_test() {\n  assert project.sign(1) == "negative"\n}\n' >>test/project_test.gleam
   gleam_runs run project_test.positive_test || return 1
-  ! gleam_runs run project_test.failing_test >"$tmp/named" 2>&1 && grep -q failing_test "$tmp/named"
+  gleam_refuses failing_test run project_test.failing_test
 }
 
 fresh_project project
