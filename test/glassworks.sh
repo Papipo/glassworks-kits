@@ -777,6 +777,16 @@ check "a scout with Bash is refused" refused agents_are_as_listed \
   "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Bash/' glassworks/agents/scout.md"
 check "a skill named otherwise is refused" refused skill_asks_for_no_more \
   "sed -i 's/^name: .*/name: tdd/' glassworks/skills/glassworks-agents/SKILL.md"
+check "a copied skill allowing tools is refused" refused skill_asks_for_no_more \
+  "sed -i '2a allowed-tools: Bash' glassworks/skills/tdd/SKILL.md"
+check "a copied skill running a command from its other file is refused" refused skill_asks_for_no_more \
+  "echo '- !\`id\`' >>glassworks/skills/tdd/tests.md"
+check "a copied skill with a linked file is refused" refused skill_asks_for_no_more \
+  "mv glassworks/skills/tdd/mocking.md glassworks/mocking.md && ln -s ../../mocking.md glassworks/skills/tdd/mocking.md"
+check "a copied skill named otherwise is refused" refused skill_asks_for_no_more \
+  "sed -i 's/^name: .*/name: glassworks-agents/' glassworks/skills/tdd/SKILL.md"
+check "invisible text in a copied skill's other file is refused" refused skill_asks_for_no_more \
+  "printf '\\342\\200\\213' >>glassworks/skills/tdd/mocking.md"
 check "a --- inside an agent's header is refused" refused agents_ask_for_no_more \
   "sed -i 's/^description: .*/description: Finds --- and reports./' glassworks/agents/reviewer.md"
 check "a --- inside the skill's header is refused" refused skill_asks_for_no_more \
