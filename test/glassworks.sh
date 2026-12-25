@@ -602,6 +602,8 @@ check "a merge into a commit that main has moved on from passes" merge_passes se
 check "a merge into another branch than main fails, and says why" another_branchs_merge_fails
 check "a step that looks for the merge itself in main is refused" refused merge_into_main_passes \
   "sed -i 's/ HEAD^1 refs/ HEAD refs/' .github/workflows/test.yml"
+check "a step that lets another branch's merge through is refused" refused another_branchs_merge_fails \
+  "sed -i 's/merge-base --is-ancestor/merge-base/' .github/workflows/test.yml"
 check "the required check is tests-into-main, which always runs and is given both jobs' results" required_check_always_looks_at_both_jobs
 check "a required check named test, as in earlier workflows, is refused" refused required_check_always_looks_at_both_jobs \
   "sed -i 's/^  tests-into-main:/  test:/' .github/workflows/test.yml"
