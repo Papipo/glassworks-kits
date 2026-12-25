@@ -227,34 +227,20 @@ kits_ask_for_no_more() {
   plain_text "$root"/*/*.yaml || return 1
   ! awk '
     function no() { print FILENAME ": " $0 }
-    function indent() { match($0, /^ */); return RLENGTH }
-    # without_methods is an entry whose methods are yet to come: with none it
-    # allows any request.
-    function refuse_without_methods() {
-      if (without_methods) print without_methods ": the next line must be methods: [GET, HEAD], aligned with hosts"
-      without_methods = ""
-    }
-    FNR == 1 { refuse_without_methods(); in_allow = 0 }
-    without_methods && indent() == methods_indent && /^ *methods: \[GET, HEAD\]$/ { without_methods = ""; next }
-    { refuse_without_methods() }
     # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
     FILENAME ~ /\/checks\.yaml$/ {
       if ($0 ~ /schemaVersion|kind|capabilities|type:|allow|!|\\[xuU]/) no()
       next
     }
     /[*!]|\\[xuU]/ { no() }
-    /type:/ { in_allow = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@[12]|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
-    /allow/ { in_allow = 1; allow_indent = indent(); if ($0 !~ /^ *allow:$/) no(); next }
+    /type:/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@[12]|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
+    /allow/ { hosts = 1; if ($0 !~ /^ *allow:$/) no(); next }
     /^ *(#|$)/ { next }
-    in_allow && /^ *- hosts: \[[a-z0-9.-]+\]$/ {
-      without_methods = FILENAME ": " $0
-      methods_indent = indent() + 2
-      next
-    }
-    in_allow && /^ *-/ { if ($0 !~ /^ *- [a-z0-9.-]+$/) no(); next }
-    in_allow && indent() > allow_indent { no(); next }
-    { in_allow = 0 }
-    END { refuse_without_methods() }
+    # Without methods an entry allows what a bare name does, so nothing checks that they follow.
+    hosts && /^ *(- hosts: \[[a-z0-9.-]+\]|  methods: \[GET, HEAD\])$/ { next }
+    /hosts:|methods:|paths:/ { no() }
+    hosts && /^ *-/ { if ($0 !~ /^ *- [a-z0-9.-]+$/) no(); next }
+    { hosts = 0 }
   ' "$root"/*/*.yaml | grep .
 }
 
@@ -645,8 +631,6 @@ check "a kit allowing hosts by a wildcard is refused" refused kits_ask_for_no_mo
   "sed -i 's/- registry\.npmjs\.org\$/- \"*.npmjs.org\"/' node/node.yaml"
 check "a kit allowing a host for writing is refused" refused kits_ask_for_no_more \
   "sed -i 's/methods: \[GET, HEAD\]\$/methods: [GET, HEAD, POST]/' gleam/gleam.yaml"
-check "a kit allowing a host by an entry without methods is refused" refused kits_ask_for_no_more \
-  "sed -i '/methods: /d' gleam/gleam.yaml"
 check "a kit allowing hosts by path is refused" refused kits_ask_for_no_more \
   "sed -i 's/^\( *\)methods: .*/&\n\1paths: [\/api]/' gleam/gleam.yaml"
 check "an entry that isn't a host's name, after one with methods, is refused" refused kits_ask_for_no_more \
