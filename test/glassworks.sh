@@ -349,7 +349,33 @@ base_passes() {
 # The log shows that the step ran, and refused the base.
 another_base_fails() { ! base_passes release && says_why; }
 no_base_fails() { ! base_passes '' && says_why && ! base_passes && says_why; }
-says_why() { grep -qF "the pull request isn't into main" "$runner/log" || { cat "$runner/log"; return 1; }; }
+says_why() { says "the pull request isn't into main"; }
+says() { grep -qF "$1" "$runner/log" || { cat "$runner/log"; return 1; }; }
+
+# merge_passes MAIN BASE: the step of CI's workflow that checks the merge passes for
+# a pull request merged into the commit BASE, with origin's main at MAIN, or missing
+# if that is empty. The commits are main's first and second, and another branch's other.
+merge_passes() {
+  take_step 'Check the merge' || return 1
+  rm -rf "$tmp/repository" && git init -q "$tmp/repository" || return 1
+  (
+    cd "$tmp/repository" || exit 1
+    made_up first && made_up second -p first && made_up other -p first && made_up change -p first &&
+      made_up merge -p "$2" -p change && git checkout -q --detach merge || exit 1
+    [ -z "$1" ] || git update-ref refs/remotes/origin/main "$1" || exit 1
+    bash -e "$runner/step"
+  ) >"$runner/log" 2>&1
+}
+
+# made_up NAME [-p PARENT]...: an empty commit, tagged with its name.
+made_up() {
+  name=$1
+  shift
+  commit=$(git -c user.name=test -c user.email=test@example.invalid commit-tree "$(git write-tree)" -m "$name" "$@") &&
+    git update-ref "refs/tags/$name" "$commit"
+}
+
+another_branchs_merge_fails() { ! merge_passes first other && says "the merge isn't into main"; }
 
 # own_lines LINE: the job or step of CI's workflow that starts with this line,
 # without its comments and scripts.
@@ -570,6 +596,7 @@ check "a check of the base that never runs is refused" refused base_is_always_ch
   "sed -i 's/^      - name: Check the base\$/&\n        if: false/' .github/workflows/test.yml"
 check "a check of a base that the pull request's author names is refused" refused base_is_always_checked \
   "sed -i 's/github\.base_ref/github.head_ref/' .github/workflows/test.yml"
+check "a merge into another branch than main fails, and says why" another_branchs_merge_fails
 check "the required check is tests-into-main, which always runs and is given both jobs' results" required_check_always_looks_at_both_jobs
 check "a required check named test, as in earlier workflows, is refused" refused required_check_always_looks_at_both_jobs \
   "sed -i 's/^  tests-into-main:/  test:/' .github/workflows/test.yml"
