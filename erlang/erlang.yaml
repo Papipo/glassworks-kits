@@ -15,6 +15,8 @@ args:
     pattern: '^[0-9]+$'
     description: OTP major version; must match the release inside otpDigest's image
     buildArg: OTP_VERSION
+  # An image on trixie, as the sandbox's is: the kit ships its libsctp, and the
+  # tag names no release.
   otpDigest:
     default: "sha256:2110a9edc88a9788c07069e78fab3662fc91477b7902433a8b8bad9c852b0d1b"
     pattern: '^sha256:[0-9a-f]{64}$'
