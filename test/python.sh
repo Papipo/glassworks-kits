@@ -22,6 +22,16 @@ python_installs() {
     [ -x .venv/bin/pytest ] && [ -x .venv/bin/ruff ]
 }
 
+# The program stands for one in a .venv that a branch committed. It passes too, so
+# what the tests print tells which of the two ran.
+install_replaces_a_program() {
+  printf '%s\n' '#!/bin/sh' 'echo "not the locked pytest"' >.venv/bin/pytest &&
+    python_runs install &&
+    printed=$(python_runs test) &&
+    echo "$printed" &&
+    echo "$printed" | grep -q '^1 passed'
+}
+
 # ruff_formats COMMAND...: the command formats a file of the current folder.
 ruff_formats() {
   echo "x = { 'a':1 }" >badly.py &&
@@ -54,6 +64,7 @@ check "uv finds a package in PyPI's index" uv_asks_the_index
 fresh_project greeting
 check "the python kit's install makes a project's environment on the image's interpreter" python_installs
 check "the python kit's install passes where an environment it made is already there" python_installs
+check "the python kit's test runs the locked pytest, not a program that was in .venv before install" install_replaces_a_program
 check "the python kit's test passes" python_runs test
 check "the python kit's lint passes" python_runs lint
 check "the python kit's format formats a file" ruff_formats python_runs format
