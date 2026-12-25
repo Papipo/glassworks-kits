@@ -12,3 +12,5 @@ The network policy allows two hosts:
 ## checks.yaml
 
 What a Python project's checks are: data that nothing reads yet, and that no sandbox gets. A project brings a `uv.lock` that lists `pytest` and `ruff`. A folder with a `pyproject.toml` and no `uv.lock` is no project to these checks, and isn't checked.
+
+`install` deletes the `.venv` that is already there, even one that git tracks, and makes it again from `uv.lock`: the checks then run the programs that the lock names, not those a branch committed. Whatever else was put in `.venv` is lost.
