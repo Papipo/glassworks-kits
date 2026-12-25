@@ -653,6 +653,11 @@ check "an environment file that is a link is refused" refused sandboxes_are_only
 check "an environment file whose script can't be executed is refused" refused sandboxes_are_only_their_kits \
   "chmod a-x test/node.sh"
 
+check "a script reads only the kits its sandbox has" scripts_read_only_their_kits
+check "a script that reads a kit its sandbox lacks is refused" refused scripts_read_only_their_kits \
+  "echo 'cat \"\$root/bun/bun.yaml\"' >>test/node.sh"
+check "a script that reads such a kit by another spelling is refused" refused scripts_read_only_their_kits \
+  "echo 'cat \"\${root}\"/bun/bun.yaml' >>test/node.sh"
 check "no file of the repository is a symbolic link" no_file_is_a_link
 check "a script that links to another kit's file is refused" refused no_file_is_a_link \
   "mv test/bun.sh c/bun.sh && ln -s ../c/bun.sh test/bun.sh"
