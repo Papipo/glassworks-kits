@@ -792,6 +792,8 @@ check "a copied skill allowing tools is refused" refused skill_asks_for_no_more 
   "sed -i '2a allowed-tools: Bash' glassworks/skills/tdd/SKILL.md"
 check "a skill without a name is refused" refused skill_asks_for_no_more \
   "sed -i '/^name: /d' glassworks/skills/tdd/SKILL.md"
+check "a skill without a description is refused" refused skill_asks_for_no_more \
+  "sed -i '/^description: /d' glassworks/skills/tdd/SKILL.md"
 check "a copied skill running a command from its other file is refused" refused skill_asks_for_no_more \
   "echo '- !\`id\`' >>glassworks/skills/tdd/tests.md"
 check "a copied skill with a linked file is refused" refused skill_asks_for_no_more \
