@@ -364,8 +364,8 @@ own_lines() {
   ' "$root/.github/workflows/test.yml"
 }
 
-# The tests that run the step hold its script. This holds the rest: that it always
-# runs, can fail the job, and is given the base by GitHub.
+# The tests that run the step hold its script. This holds its other lines alone, not
+# the job's: no condition, no failure forgiven, and the base that GitHub gives.
 base_is_always_checked() {
   own_lines '      - name: Check the base' >"$tmp/held"
   diff - "$tmp/held" <<'END'
@@ -565,7 +565,7 @@ check "a step that lets another base through is refused" refused another_base_fa
   "sed -i 's/ = main \]/ != ignored ]/' .github/workflows/test.yml"
 check "a step that takes no base for main is refused" refused no_base_fails \
   "sed -i 's/{BASE_REF-}/{BASE_REF:-main}/' .github/workflows/test.yml"
-check "the step that checks the base always runs, on the base that GitHub gives" base_is_always_checked
+check "the step that checks the base has no condition, and the base that GitHub gives" base_is_always_checked
 check "a check of the base that never runs is refused" refused base_is_always_checked \
   "sed -i 's/^      - name: Check the base\$/&\n        if: false/' .github/workflows/test.yml"
 check "a check of a base that the pull request's author names is refused" refused base_is_always_checked \
