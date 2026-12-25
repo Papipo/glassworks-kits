@@ -77,5 +77,9 @@ check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
 check "Gleam standards with a number twice are refused" refused gleam_rules_have_unique_numbers \
   "sed -i 's/^43\\. /42. /' gleam/CODING_STANDARDS.md"
+check "missing Gleam standards are refused" refused gleam_rules_have_unique_numbers \
+  "rm gleam/CODING_STANDARDS.md"
+check "empty Gleam standards are refused" refused gleam_rules_have_unique_numbers \
+  ": >gleam/CODING_STANDARDS.md"
 
 exit "$failed"
