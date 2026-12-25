@@ -10,13 +10,18 @@ kind: mixin
 version: "0.1.0"
 
 capabilities:
-  - type: com.docker.sandbox/network-policy@1
+  - type: com.docker.sandbox/network-policy@2
     config:
       runtime:
         allow:
-          - registry-1.docker.io
-          - auth.docker.io
-          # Images are downloaded from these two.
+          # Uploads go to this host too.
+          - hosts: [registry-1.docker.io]
+            methods: [GET, HEAD]
+            paths: [/v2/**]
+          - hosts: [auth.docker.io]
+            methods: [GET, HEAD]
+          # Images are downloaded from these two. They have no limit: sbx refuses
+          # a limited host whose traffic it can't read.
           - production.cloudfront.docker.com
           - production.cloudflare.docker.com
 

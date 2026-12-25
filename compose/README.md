@@ -1,12 +1,14 @@
 # compose kit
 
-The way to Docker Hub, so that a sandbox can start the services of a project's own compose file. The kit installs nothing, and has no image of its own: Docker and Compose are the sandbox image's.
+The way to Docker Hub, for pulling only, so that a sandbox can start the services of a project's own compose file. The kit installs nothing, and has no image of its own: Docker and Compose are the sandbox image's.
 
 The network policy allows four hosts:
 
-- `registry-1.docker.io`, Docker Hub's registry, which says what an image is made of.
-- `auth.docker.io`, which gives the token that the registry asks for, even without an account.
+- `registry-1.docker.io`, Docker Hub's registry, which says what an image is made of. A push uploads to it too, so it is open for reading only, under `/v2/`.
+- `auth.docker.io`, which gives the token that the registry asks for, even without an account. For reading only.
 - `production.cloudfront.docker.com` and `production.cloudflare.docker.com`, where the images are downloaded from.
+
+sbx allows what any rule allows, so a machine's own policy or another kit that allows the first two lifts their limit.
 
 Images and volumes count against the sandbox's own Docker disk.
 
