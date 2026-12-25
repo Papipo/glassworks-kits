@@ -361,11 +361,16 @@ agents_load_what_they_share() {
   done
 }
 
-# take_step NAME: that step's script of CI's workflow, as $runner/step. $runner is
-# a new folder, for the step to use as GitHub's RUNNER_TEMP.
-take_step() {
+# new_runner: a new folder, as $runner, for what CI's first job runs to use as
+# GitHub's RUNNER_TEMP, and for its log.
+new_runner() {
   runner=$tmp/runner
-  rm -rf "$runner" && mkdir "$runner" || return 1
+  rm -rf "$runner" && mkdir "$runner"
+}
+
+# take_step NAME: that step's script of CI's workflow, as $runner/step.
+take_step() {
+  new_runner || return 1
   awk -v name="      - name: $1" '
     script && /[^ ]/ && !/^          / { exit }
     script { sub(/^          /, ""); print }
@@ -387,32 +392,25 @@ base_passes() {
 another_base_fails() { ! base_passes release && says_the_base_isnt_main; }
 no_base_fails() { ! base_passes '' && says_the_base_isnt_main && ! base_passes && says_the_base_isnt_main; }
 says_the_base_isnt_main() { says "the pull request isn't into main"; }
-# says TEXT: the log of the step that ran has this text. It shows if it doesn't.
+# says TEXT: the log of what ran has this text. It shows if it doesn't.
 says() { grep -qF "$1" "$runner/log" || { cat "$runner/log"; return 1; }; }
 
-# kits_pass STEP: that step of CI's workflow passes on the kits.
-kits_pass() {
-  take_step "$1" || return 1
-  (cd "$root" && bash -e "$runner/step") >"$runner/log" 2>&1 || { cat "$runner/log"; return 1; }
+# files_pass [CHANGE]: CI's check of the files passes in a repository that holds the
+# kits after this CHANGE, a shell command.
+files_pass() {
+  new_runner && copy_kits "$tmp/files" || return 1
+  (
+    cd "$tmp/files" && git init -q && sh -ec "${1-:}" && git add . &&
+      bash .github/scripts/check-files.sh
+  ) >"$runner/log" 2>&1 || { cat "$runner/log"; return 1; }
 }
 
-sandbox_files_pass() { kits_pass "Check each sandbox's file"; }
-kit_files_pass() { kits_pass "Check each kit's files"; }
-
-# sandbox_refused TEXT CHANGE: the step refuses the kits after this CHANGE, and its
-# log has this text: a refusal for another reason would hide a missing one.
-sandbox_refused() {
-  runner=$tmp/runner
-  refused sandbox_files_pass "$2" && says "$1"
-}
+# files_refused TEXT CHANGE: the check fails, and its log has this text: a refusal
+# for another reason would hide a missing one.
+files_refused() { ! files_pass "$2" && says "$1"; }
 
 # A sandbox named pair, of the node kit and of those that this adds.
 pair="sed 's/kits-test-node/kits-test-pair/' test/node.sbxenv.yaml >test/pair.sbxenv.yaml && cp test/node.sh test/pair.sh"
-
-sandbox_of_two_kits_passes() (
-  copy_kits "$tmp/pair" && cd "$tmp/pair" &&
-    sh -c "$pair && echo '  - source: ../bun' >>test/pair.sbxenv.yaml" && root=$tmp/pair && sandbox_files_pass
-)
 
 # The job sandbox alone signs in to Docker, and it waits for the job list, which
 # checks the files. A sign-in is seen by these two spellings, in scripts too.
@@ -447,19 +445,6 @@ merge_passes() {
     bash -e "$runner/step"
   ) >"$runner/log" 2>&1
 }
-
-# checkout_passes CHANGE: the step of CI's workflow that refuses attributes and links
-# passes in a repository that holds what the shell command CHANGE makes.
-checkout_passes() {
-  take_step 'Check for attributes and links' || return 1
-  new_repository || return 1
-  (cd "$tmp/repository" && sh -ec "$1" && git add . && bash -e "$runner/step") >"$runner/log" 2>&1
-}
-
-files_alone_pass() { checkout_passes 'mkdir test && echo x >test/file && echo x >file' || { cat "$runner/log"; return 1; }; }
-
-# checkout_refused TEXT CHANGE: the step fails, and its log has this text.
-checkout_refused() { ! checkout_passes "$2" && says "$1"; }
 
 # The step after it already reads files that a link could stand for.
 checkout_is_checked_first() {
@@ -595,27 +580,26 @@ choice_gives_the_runner_no_command() {
 
 # Of two names, because bash's %q leaves the [ as it is in a text with a line end.
 attributes_give_the_runner_no_command() {
-  checkout_refused 'git holds a .gitattributes' \
+  files_refused 'git holds a .gitattributes' \
     "mkdir -p 'a/##[warning]made up' b && touch 'a/##[warning]made up/.gitattributes' b/.gitattributes" &&
     log_gives_the_runner_no_command
 }
 
 links_give_the_runner_no_command() {
-  checkout_refused 'git holds a link' "ln -s x '##[warning]made up' && ln -s x b" && log_gives_the_runner_no_command
+  files_refused 'git holds a link' "ln -s x '##[warning]made up' && ln -s x b" && log_gives_the_runner_no_command
 }
 
 sandbox_file_gives_the_runner_no_command() {
   for command in '##[warning]' '::warning::'; do
-    sandbox_refused 'not a name for a sandbox' \
-      "mv test/node.sbxenv.yaml \"\$(printf 'test/a\n${command}made up.sbxenv.yaml')\"" &&
+    files_refused 'not a name for a sandbox' \
+      "cp test/node.sbxenv.yaml \"\$(printf 'test/a\n${command}made up.sbxenv.yaml')\"" &&
       log_gives_the_runner_no_command || return 1
   done
 }
 
 kit_gives_the_runner_no_command() {
-  runner=$tmp/runner
   for command in '##[warning]' '::warning::'; do
-    refused kit_files_pass "mkdir \"\$(printf 'a\n${command}made up')\"" && says 'not a name for a kit' &&
+    files_refused 'not a name for a kit' "mkdir \"\$(printf 'a\n${command}made up')\"" &&
       log_gives_the_runner_no_command || return 1
   done
 }
@@ -716,39 +700,39 @@ for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'all
   check "a checks.yaml holding $slip is refused" refused kits_ask_for_no_more "printf '%s\n' '$slip' >>node/checks.yaml"
 done
 
-check "a repository of files alone passes CI's first job" files_alone_pass
-check "a .gitattributes at the root is refused" checkout_refused 'git holds a .gitattributes' "echo '* text' >.gitattributes"
-check "a .gitattributes in a folder is refused" checkout_refused 'git holds a .gitattributes' \
+check "the kits' files pass CI's first job" files_pass
+check "a .gitattributes at the root is refused" files_refused 'git holds a .gitattributes' "echo '* text' >.gitattributes"
+check "a .gitattributes in a folder is refused" files_refused 'git holds a .gitattributes' \
   "mkdir -p test/inner && echo '* text' >test/inner/.gitattributes"
-check "a link that git holds is refused" checkout_refused 'git holds a link' "mkdir kit && ln -s kit test"
+check "a link that git holds is refused" files_refused 'git holds a link' "mv test kit && ln -s kit test"
 check "attributes and links are refused before any file is checked" checkout_is_checked_first
 check "a check for them in the sandboxes' own job is refused" refused checkout_is_checked_first \
   "sed -i 's/^      - name: Check for attributes and links\$/  other:\n    steps:\n&/' .github/workflows/test.yml"
-check "each environment file passes CI's first job" sandbox_files_pass
-check "an environment file of two kits, named after neither, passes" sandbox_of_two_kits_passes
-check "an environment file of one kit, named after none, is refused" sandbox_refused 'no kit of its name, and fewer than two kits' \
+check "an environment file of two kits, named after neither, passes" files_pass \
+  "$pair && echo '  - source: ../bun' >>test/pair.sbxenv.yaml"
+check "an environment file of one kit, named after none, is refused" files_refused 'no kit of its name, and fewer than two kits' \
   "$pair"
-check "an environment file of one kit twice, named after none, is refused" sandbox_refused 'no kit of its name, and fewer than two kits' \
+check "an environment file of one kit twice, named after none, is refused" files_refused 'no kit of its name, and fewer than two kits' \
   "$pair && echo '  - source: ../node' >>test/pair.sbxenv.yaml"
-check "an environment file whose name is no name for a sandbox is refused" sandbox_refused 'not a name for a sandbox' \
-  "mv test/node.sbxenv.yaml 'test/a node.sbxenv.yaml'"
-check "an environment file naming its sandbox again is refused" sandbox_refused 'more than its sandbox and its kits' \
+check "an environment file whose name is no name for a sandbox is refused" files_refused 'not a name for a sandbox' \
+  "cp test/node.sbxenv.yaml 'test/a node.sbxenv.yaml'"
+check "an environment file naming its sandbox again is refused" files_refused 'more than its sandbox and its kits' \
   "echo '\"name\": kits-test-bun' >>test/node.sbxenv.yaml"
-check "an environment file named after another's sandbox is refused" sandbox_refused 'more than its sandbox and its kits' \
+check "an environment file named after another's sandbox is refused" files_refused 'more than its sandbox and its kits' \
   "sed -i 's/^name: .*/name: kits-test-bun/' test/node.sbxenv.yaml"
-check "an environment file with lifecycle commands is refused" sandbox_refused 'more than its sandbox and its kits' \
+check "an environment file with lifecycle commands is refused" files_refused 'more than its sandbox and its kits' \
   "echo 'lifecycle: {}' >>test/node.sbxenv.yaml"
-check "an environment file with a key after a carriage return in a comment is refused" sandbox_refused 'not plain text' \
+check "an environment file with a key after a carriage return in a comment is refused" files_refused 'not plain text' \
   "printf '# x\\rlifecycle: {}\\n' >>test/node.sbxenv.yaml"
-check "an environment file giving a folder outside the copy is refused" sandbox_refused 'more than its sandbox and its kits' \
+check "an environment file giving a folder outside the copy is refused" files_refused 'more than its sandbox and its kits' \
   "sed -i 's|^workspace: .*|workspace: ../..|' test/node.sbxenv.yaml"
-check "an environment file without its own kit is refused" sandbox_refused 'without its own kit' \
+check "an environment file without its own kit is refused" files_refused 'without its own kit' \
   "sed -i 's|- source: ../node\$|- source: ../bun|' test/node.sbxenv.yaml"
-check "an environment file with a kit that is no folder is refused" sandbox_refused 'no kit nothing' \
+check "an environment file with a kit that is no folder is refused" files_refused 'no kit nothing' \
   "echo '  - source: ../nothing' >>test/node.sbxenv.yaml"
-check "an environment file that is a link is refused" sandbox_refused 'a link' \
-  "mv test/node.sbxenv.yaml test/node.yaml && ln -s node.yaml test/node.sbxenv.yaml"
-check "an environment file whose script can't be executed is refused" sandbox_refused 'no script to run' \
+check "an environment file that is a link, which git doesn't hold, is refused" files_refused 'a link' \
+  "mv test/node.sbxenv.yaml test/node.yaml && ln -s node.yaml test/node.sbxenv.yaml && echo node.sbxenv.yaml >.git/info/exclude"
+check "an environment file whose script can't be executed is refused" files_refused 'no script to run' \
   "chmod a-x test/node.sh"
 check "the environment files are checked before a runner signs in to Docker" sandbox_files_are_checked_first
 check "a check of the environment files in the sandboxes' own job is refused" refused sandbox_files_are_checked_first \
