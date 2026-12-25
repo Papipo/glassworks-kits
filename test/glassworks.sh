@@ -351,6 +351,17 @@ another_base_fails() { ! base_passes release && says_why; }
 no_base_fails() { ! base_passes '' && says_why && ! base_passes && says_why; }
 says_why() { grep -qF "the pull request isn't into main" "$runner/log" || { cat "$runner/log"; return 1; }; }
 
+# A run on a change of base is what takes the check from a pull request that
+# earned it on another branch.
+change_of_base_runs_it_again() {
+  awk '/^[^ #]/ { on = /^on:/ } on && !/^ *(#|$)/' "$root/.github/workflows/test.yml" >"$tmp/held"
+  diff - "$tmp/held" <<'END'
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+END
+}
+
 # choose_sandboxes FILE...: runs the step of CI's workflow that chooses the
 # sandboxes, as GitHub does, for a pull request that changes these files.
 choose_sandboxes() {
@@ -490,6 +501,7 @@ check "a step that lets another base through is refused" refused another_base_fa
   "sed -i 's/ = main \]/ != ignored ]/' .github/workflows/test.yml"
 check "a step that takes no base for main is refused" refused no_base_fails \
   "sed -i 's/{BASE_REF-}/{BASE_REF:-main}/' .github/workflows/test.yml"
+check "a change of the pull request's base runs the workflow again" change_of_base_runs_it_again
 check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
