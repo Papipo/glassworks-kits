@@ -315,12 +315,22 @@ agents_ask_for_no_more() {
   ' "$root"/glassworks/agents/*.md | grep .
 }
 
+skill_files() {
+  cat <<'END'
+glassworks-agents/SKILL.md
+tdd/LICENSE
+tdd/SKILL.md
+tdd/mocking.md
+tdd/tests.md
+END
+}
+
 # The agents' skill goes to the host with them, and a skill's header can hold
 # hooks or tools allowed without asking: it holds a name and a description,
 # and runs no command.
 skill_asks_for_no_more() {
   [ ! -L "$root/glassworks/skills" ] &&
-    [ "$(cd "$root/glassworks/skills" && find . ! -type d)" = ./glassworks-agents/SKILL.md ] &&
+    [ "$(cd "$root/glassworks/skills" && find . ! -type d | sed 's|^\./||' | LC_ALL=C sort)" = "$(skill_files)" ] &&
     [ ! -L "$root/glassworks/skills/glassworks-agents/SKILL.md" ] || return 1
   runs_no_command "$root/glassworks/skills/glassworks-agents/SKILL.md" &&
     plain_text "$root/glassworks/skills/glassworks-agents/SKILL.md" || return 1
