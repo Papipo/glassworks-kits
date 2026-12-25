@@ -353,12 +353,19 @@ says_the_base_isnt_main() { says "the pull request isn't into main"; }
 # says TEXT: the log of the step that ran has this text. It shows if it doesn't.
 says() { grep -qF "$1" "$runner/log" || { cat "$runner/log"; return 1; }; }
 
+# new_repository: an empty repository, as $tmp/repository, whose commits have a made-up
+# identity.
+new_repository() {
+  rm -rf "$tmp/repository" && git init -q "$tmp/repository" &&
+    git -C "$tmp/repository" config user.name test && git -C "$tmp/repository" config user.email test@example.invalid
+}
+
 # merge_passes MAIN BASE: the step of CI's workflow that checks the merge passes for
 # a pull request merged into the commit BASE, with origin's main at MAIN, or missing
 # if that is empty. The commits are main's first and second, and another branch's other.
 merge_passes() {
   take_step 'Check the merge' || return 1
-  rm -rf "$tmp/repository" && git init -q "$tmp/repository" || return 1
+  new_repository || return 1
   (
     cd "$tmp/repository" || exit 1
     made_up first && made_up second -p first && made_up other -p first && made_up change -p first &&
@@ -372,7 +379,7 @@ merge_passes() {
 made_up() {
   name=$1
   shift
-  commit=$(git -c user.name=test -c user.email=test@example.invalid commit-tree "$(git write-tree)" -m "$name" "$@") &&
+  commit=$(git commit-tree "$(git write-tree)" -m "$name" "$@") &&
     git update-ref "refs/tags/$name" "$commit"
 }
 
@@ -493,9 +500,9 @@ log_gives_the_runner_no_command() {
 # a repository that BEFORE made. Both are shell commands that stage what they do.
 lists() (
   take_step 'List the changed files' || return 1
-  rm -rf "$tmp/repository" && git init -q "$tmp/repository" && cd "$tmp/repository" || return 1
+  new_repository && cd "$tmp/repository" || return 1
   for commands in "$2" "$3"; do
-    sh -ec "$commands" && git -c user.name=test -c user.email=test@example.invalid commit -q --allow-empty -m made-up || return 1
+    sh -ec "$commands" && git commit -q --allow-empty -m made-up || return 1
   done
   RUNNER_TEMP=$runner bash -e "$runner/step" && printf '%s\n' "$1" | diff - "$runner/changed"
 )
