@@ -14,4 +14,4 @@ Images and volumes count against the sandbox's own Docker disk.
 
 ## checks.yaml
 
-The step before a project's checks: data that nothing reads yet, and that no sandbox gets. `up` starts the services and waits until they are ready. A project with no compose file in its folder passes.
+The step before a project's checks, and the one that undoes it: data that nothing reads yet, and that no sandbox gets. `up` starts the services and waits until they are ready; `down` removes them, and deletes the project's volumes. A project with no compose file in its folder passes.
