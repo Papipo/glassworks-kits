@@ -13,8 +13,7 @@ jobs:
     outputs:
       sandboxes: ${{ steps.sandboxes.outputs.sandboxes }}
     steps:
-      # The sandboxes run the merge's tests, which another branch could have made to
-      # pass whatever happens. This step goes by the event, before anything is fetched.
+      # This step goes by the event, before anything is fetched.
       # Pointed at main later, the pull request keeps the failed check until its next run.
       - name: Check the base
         env:
@@ -31,24 +30,60 @@ jobs:
       - name: Check the merge
         run: |
           git merge-base --is-ancestor HEAD^1 refs/remotes/origin/main || { echo "the merge isn't into main: its base could supply tests that pass whatever happens" >&2; exit 1; }
+      # By a .gitattributes, git could write the job sandbox other bytes than those
+      # checked here. The checks below can't see that a folder such as test is a link.
+      - name: Check for attributes and links
+        run: |
+          # The first name alone: %q leaves a ##[command] as it is in a text with a line end.
+          refuse() { printf '%s: %q\n' "$1" "${2%%$'\n'*}" >&2; exit 1; }
+          attributes="$(git ls-files -- ':(glob)**/.gitattributes')"
+          [ -z "$attributes" ] || refuse "git holds a .gitattributes" "$attributes"
+          entries="$(git ls-files --stage)"
+          links="$(sed -n 's/^120000 [^\t]*\t//p' <<< "$entries")"
+          [ -z "$links" ] || refuse "git holds a link" "$links"
+      # The runner obeys commands in the log, so here and in the next step a name that
+      # fails its check isn't printed.
       # Every folder but test is a kit. One without a file that its tests need
       # fails here: no other job would notice.
       - name: Check each kit's files
         run: |
-          kits=
+          found=
           for folder in */; do
             kit="${folder%/}"
             [ "$kit" != test ] || continue
-            case "$kit" in *[!a-z0-9-]*) echo "not a name for a kit: $kit" >&2; exit 1 ;; esac
+            case "$kit" in *[!a-z0-9-]*) echo "a folder's name is not a name for a kit" >&2; exit 1 ;; esac
             for file in "$kit/$kit.yaml" "test/$kit.sbxenv.yaml" "test/$kit.sh"; do
               [ -f "$file" ] || { echo "missing: $file" >&2; exit 1; }
             done
-            kits="$kits,\"$kit\""
+            found=yes
           done
-          [ -n "$kits" ] || { echo "no kit" >&2; exit 1; }
+          [ -n "$found" ] || { echo "no kit" >&2; exit 1; }
+      # sbx runs the commands that an environment file can hold, on a runner that is
+      # signed in to Docker. So each is refused here if it holds more than it needs.
+      - name: Check each sandbox's file
+        run: |
+          refuse() { echo "$1: $file" >&2; exit 1; }
           for file in test/*.sbxenv.yaml; do
-            kit="${file#test/}"
-            case "$kits," in *",\"${kit%.sbxenv.yaml}\","*) ;; *) echo "no kit's: $file" >&2; exit 1 ;; esac
+            sandbox="${file#test/}"
+            sandbox="${sandbox%.sbxenv.yaml}"
+            case "$sandbox" in *[!a-z0-9-]*) echo "an environment file's name is not a name for a sandbox" >&2; exit 1 ;; esac
+            [ ! -L "$file" ] || refuse "a link"
+            # Another byte, such as a carriage return, can end a line for sbx alone.
+            [ "$(LC_ALL=C tr -d '\011\012\040-\176' < "$file" | wc -c)" = 0 ] || refuse "not plain text"
+            kits="$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file")"
+            {
+              printf '%s\n' 'schemaVersion: "1"' "name: kits-test-$sandbox" 'agent: claude' 'workspace: ..' 'kits:'
+              printf '  - source: ../%s\n' $kits
+            } | cmp -s - <(sed '/^ *#/d' "$file") || refuse "more than its sandbox and its kits, or less"
+            for kit in $kits; do
+              [ -f "$kit/$kit.yaml" ] || refuse "no kit $kit"
+            done
+            if [ -d "$sandbox" ]; then
+              grep -qxF -e "$sandbox" <<< "$kits" || refuse "without its own kit"
+            else
+              [ "$(sort -u <<< "$kits" | wc -l)" -ge 2 ] || refuse "no kit of its name, and fewer than two kits"
+            fi
+            [ -f "test/$sandbox.sh" ] && [ -x "test/$sandbox.sh" ] || refuse "no script to run"
           done
       # A moved file is listed under both names, and a submodule even where
       # .gitmodules says to ignore it. The -- is for a file named HEAD.
@@ -73,12 +108,13 @@ jobs:
               starts["$kit/"]+=" $sandbox"
             done
           done
-          # Its test holds the checks across kits, which a file of any kit can break.
+          # glassworks' test holds the checks across kits, which a file of any kit can break.
           declare -A why=([glassworks]=always)
           while IFS= read -r file; do
             key="$file"
             case "$file" in test/*) ;; */*) key="${file%%/*}/" ;; esac
-            # %q, because the runner obeys a ##[command] anywhere in a line.
+            # The runner obeys a ##[command] anywhere in a line. %q escapes its [,
+            # as git has already quoted a name with a control character.
             printf -v name %q "$file"
             for sandbox in ${starts["$key"]-$every}; do
               why["$sandbox"]="${why["$sandbox"]-$name}"
