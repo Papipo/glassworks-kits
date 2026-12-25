@@ -317,6 +317,8 @@ agents_ask_for_no_more() {
 
 skill_files() {
   cat <<'END'
+diagnosing-bugs/LICENSE
+diagnosing-bugs/SKILL.md
 glassworks-agents/SKILL.md
 tdd/LICENSE
 tdd/SKILL.md
