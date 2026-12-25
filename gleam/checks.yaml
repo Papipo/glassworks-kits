@@ -1,0 +1,11 @@
+projects:
+  marker: ["gleam.toml"]
+worktree:
+  carry: ["build/packages"]
+  when_same: ["manifest.toml"]
+  built: ["build/dev"]
+checks:
+  - name: build
+    load: heavy
+    in: "{projects}"
+    command: [gleam, build, --warnings-as-errors, --target, "{targets}"]
