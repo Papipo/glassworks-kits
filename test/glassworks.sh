@@ -145,6 +145,32 @@ debian_sh_refuses_unsafe_modes() {
 END
 }
 
+# The tree is made root's with sudo, which a sandbox's agent has, and given back
+# for lib.sh to remove. The agent's home is in what the playwright kit ships. 1000
+# is the agent's number in a sandbox, as a user and as a group.
+debian_sh_refuses_what_isnt_roots() (
+  tree=$tmp/owned
+  mkdir -p "$tree/usr/folder" "$tree/etc" "$tree/home/agent" && echo x >"$tree/usr/folder/file" &&
+    ln -s file "$tree/usr/folder/link" && echo x >"$tree/etc/file" || exit 1
+  trap 'sudo -n chown -R "$(id -u):$(id -g)" "$tree"' EXIT
+  while read -r program value path message; do
+    sudo -n chown -R 0:0 "$tree/usr" "$tree/etc" && sudo -n chmod -R u=rwX,go=rX "$tree/usr" "$tree/etc" || exit 1
+    sh "$root/sql/debian.sh" only_root_writes "$tree" || exit 1
+    sudo -n "$program" -h "$value" "$tree/$path" || exit 1
+    debian_sh_refuses "$message: $tree/$path" only_root_writes "$tree" || exit 1
+  done <<'END'
+chown 1000:0 usr/folder/file a file or folder of the kit isn't root's
+chown 1000:0 usr/folder/link a file or folder of the kit isn't root's
+chown 1000:0 usr/folder a file or folder of the kit isn't root's
+chown 1000:0 etc/file a file or folder of the kit isn't root's
+chown 0:1000 usr/folder/file a file or folder of the kit isn't root's
+chown 0:1000 usr/folder/link a file or folder of the kit isn't root's
+chown 0:1000 usr/folder a file or folder of the kit isn't root's
+chmod 664 usr/folder/file its group can write a file or folder of the kit
+chmod 775 usr/folder its group can write a file or folder of the kit
+END
+)
+
 # prepare and collect compare two lists: empty ones would show no change. With
 # the second status, dpkg-query fails.
 debian_sh_refuses_an_empty_list() {
@@ -156,17 +182,17 @@ debian_sh_refuses_an_empty_list() {
 }
 
 # Reads the script's text: a build that would show it can't run in a test. No
-# snapshot is called none, so copy stops at its first check here.
+# snapshot is called none, so link_added stops at its first check here.
 debian_sh_collects_with_its_checks() {
-  SNAPSHOT=none debian_sh_refuses "apt didn't use the snapshot's list: debian_none_dists_trixie" copy kit || return 1
-  for call in copy collect; do
+  SNAPSHOT=none debian_sh_refuses "apt didn't use the snapshot's list: debian_none_dists_trixie" link_added kit || return 1
+  for call in link_added collect; do
     sed -n "/^$call() {\$/,/^}\$/p" "$root/sql/debian.sh" >"$tmp/$call.sh"
     cat "$tmp/$call.sh"
   done
-  grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/copy.sh" &&
-    grep -qxF '  files | comm -13 /tmp/had - | shipped >/tmp/added' "$tmp/copy.sh" &&
-    grep -qxF '  link /out </tmp/added' "$tmp/copy.sh" &&
-    printf '%s\n' 'collect() {' '  copy "$1"' '  safe /out' '}' | diff - "$tmp/collect.sh"
+  grep -qxF '  unchanged /tmp/image /tmp/after' "$tmp/link_added.sh" &&
+    grep -qxF '  files | comm -13 /tmp/had - | shipped >/tmp/added' "$tmp/link_added.sh" &&
+    grep -qxF '  link /out </tmp/added' "$tmp/link_added.sh" &&
+    printf '%s\n' 'collect() {' '  link_added "$1"' '  safe /out' '  only_root_writes /out' '}' | diff - "$tmp/collect.sh"
 }
 
 # Reads the dockerfiles' text, for the same reason. The sql kit's other stages
@@ -177,7 +203,8 @@ builds_go_through_debian_sh() {
     case $kit in
       playwright)
         printf '%s\n' 'sh /tmp/debian.sh prepare' '/tmp/node_modules/.bin/playwright install-deps' \
-          'sh /tmp/debian.sh copy playwright' 'sh /tmp/debian.sh safe /out' 'sh /tmp/debian.sh safe /tmp/ms-playwright'
+          'sh /tmp/debian.sh link_added playwright' 'sh /tmp/debian.sh safe /out' \
+          'sh /tmp/debian.sh only_root_writes /out' 'sh /tmp/debian.sh safe /tmp/ms-playwright'
         ;;
       *) printf '%s\n' 'sh /tmp/debian.sh prepare' 'apt-get update' 'apt-get install' "sh /tmp/debian.sh collect $kit" ;;
     esac >"$tmp/expected"
@@ -598,6 +625,7 @@ check "a kit's build is refused if installing changes or removes a package of th
 check "a kit ships no documentation, nor what installing leaves in /etc" debian_sh_ships_what_a_program_needs
 check "two names of one file are still one file in what a kit ships" debian_sh_keeps_a_second_name
 check "a kit with a setuid or setgid file, or one that others can write, is refused" debian_sh_refuses_unsafe_modes
+check "a kit with a file or folder under /usr or /etc that isn't root's, or that its group can write, is refused" debian_sh_refuses_what_isnt_roots
 check "a kit's build is refused if dpkg lists no installed package" debian_sh_refuses_an_empty_list
 check "a kit's build compares the image's packages, and checks what it ships" debian_sh_collects_with_its_checks
 check "a build that doesn't compare the image's packages is refused" refused debian_sh_collects_with_its_checks \
@@ -606,13 +634,17 @@ check "a build that ships every new file is refused" refused debian_sh_collects_
   "sed -i 's/ | shipped//' sql/debian.sh"
 check "a build that doesn't end by checking what it ships is refused" refused debian_sh_collects_with_its_checks \
   "sed -i '/^  safe /d' sql/debian.sh"
+check "a build that ships what isn't root's is refused" refused debian_sh_collects_with_its_checks \
+  "sed -i '/^  only_root_writes /d' sql/debian.sh"
 check "the sql, c, image-tools and playwright kits' builds go through debian.sh" builds_go_through_debian_sh
 check "a build that collects under another kit's name is refused" refused builds_go_through_debian_sh \
   "sed -i 's/debian.sh collect image-tools;/debian.sh collect sql;/' image-tools/image-tools.dockerfile"
 check "a build that installs before it prepares is refused" refused builds_go_through_debian_sh \
   "sed -i -e '/debian.sh prepare;/{h;d}' -e '/apt-get install/G' c/c.dockerfile"
-check "a build that changes what it copied and doesn't check it after is refused" refused builds_go_through_debian_sh \
+check "a build that changes what it linked and doesn't check it after is refused" refused builds_go_through_debian_sh \
   "sed -i '/debian.sh safe \/out;/d' playwright/playwright.dockerfile"
+check "a build that doesn't check that what it ships is root's is refused" refused builds_go_through_debian_sh \
+  "sed -i '/debian.sh only_root_writes \/out;/d' playwright/playwright.dockerfile"
 check "every kit's debian.sh is the same" kits_share_debian_sh
 check "a kit whose debian.sh differs by a byte is refused" refused kits_share_debian_sh \
   "sed '1s/\$/ /' sql/debian.sh >node/debian.sh"
