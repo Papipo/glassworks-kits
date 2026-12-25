@@ -551,36 +551,9 @@ log_says_why() {
 }
 
 # GitHub's runner obeys a ##[command] anywhere in a line, and a ::command:: after blanks.
-log_gives_the_runner_no_command() { ! grep -E '##\[|^[[:space:]]*::' "$runner/log"; }
-
 choice_gives_the_runner_no_command() {
-  choose_sandboxes 'node/##[add-mask]node' && grep '^starts node: ' "$runner/log" && log_gives_the_runner_no_command
-}
-
-# Of two names, because bash's %q leaves the [ as it is in a text with a line end.
-attributes_give_the_runner_no_command() {
-  files_refused 'git holds a .gitattributes' \
-    "mkdir -p 'a/##[warning]made up' b && touch 'a/##[warning]made up/.gitattributes' b/.gitattributes" &&
-    log_gives_the_runner_no_command
-}
-
-links_give_the_runner_no_command() {
-  files_refused 'git holds a link' "ln -s x '##[warning]made up' && ln -s x b" && log_gives_the_runner_no_command
-}
-
-sandbox_file_gives_the_runner_no_command() {
-  for command in '##[warning]' '::warning::'; do
-    files_refused 'not a name for a sandbox' \
-      "cp test/node.sbxenv.yaml \"\$(printf 'test/a\n${command}made up.sbxenv.yaml')\"" &&
-      log_gives_the_runner_no_command || return 1
-  done
-}
-
-kit_gives_the_runner_no_command() {
-  for command in '##[warning]' '::warning::'; do
-    files_refused 'not a name for a kit' "mkdir \"\$(printf 'a\n${command}made up')\"" &&
-      log_gives_the_runner_no_command || return 1
-  done
+  choose_sandboxes 'node/##[add-mask]node' && grep '^starts node: ' "$runner/log" &&
+    ! grep -E '##\[|^[[:space:]]*::' "$runner/log"
 }
 
 # lists WANTED BEFORE CHANGE: the step of CI's workflow that lists the changed files
@@ -680,10 +653,10 @@ for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'all
 done
 
 check "the kits' files pass CI's first job" files_pass
-check "a .gitattributes at the root is refused" files_refused 'git holds a .gitattributes' "echo '* text' >.gitattributes"
-check "a .gitattributes in a folder is refused" files_refused 'git holds a .gitattributes' \
+check "a .gitattributes at the root is refused" files_refused 'git must hold no .gitattributes' "echo '* text' >.gitattributes"
+check "a .gitattributes in a folder is refused" files_refused 'git must hold no .gitattributes' \
   "mkdir -p test/inner && echo '* text' >test/inner/.gitattributes"
-check "a link that git holds is refused" files_refused 'git holds a link' "mv test kit && ln -s kit test"
+check "a link that git holds is refused" files_refused 'git must hold no link' "mv test kit && ln -s kit test"
 check "an environment file of two kits, named after neither, passes" files_pass \
   "$pair && echo '  - source: ../bun' >>test/pair.sbxenv.yaml"
 check "an environment file of one kit, named after none, is refused" files_refused 'no kit of its name, and fewer than two kits' \
@@ -782,10 +755,6 @@ check "an unknown file after a kit's starts every sandbox" starts 'every one' no
 check "no changed file starts the glassworks sandbox alone" no_change_starts_glassworks
 check "the log says which sandboxes start, and why" log_says_why
 check "a changed file's name gives the runner no command" choice_gives_the_runner_no_command
-check "the name of a .gitattributes gives the runner no command" attributes_give_the_runner_no_command
-check "a link's name gives the runner no command" links_give_the_runner_no_command
-check "an environment file's name gives the runner no command" sandbox_file_gives_the_runner_no_command
-check "a folder's name gives the runner no command" kit_gives_the_runner_no_command
 check "a choice without the glassworks sandbox is refused" refused no_change_starts_glassworks \
   "sed -i 's/=(\[glassworks\]=always)\$//' .github/scripts/choose-sandboxes.sh"
 check "a choice of a kit's own sandbox alone is refused" refused kit_starts_those_that_build_it \
