@@ -368,6 +368,12 @@ log_says_why() {
   done
 }
 
+log_says_the_base_is_not_main() (
+  base=release
+  choose_sandboxes bun/README.md || return 1
+  grep -qxF "starts node: the pull request isn't into main" "$runner/log" || { cat "$runner/log"; return 1; }
+)
+
 # The runner obeys a ##[command] anywhere in a line of the log.
 log_gives_the_runner_no_command() {
   choose_sandboxes 'node/##[add-mask]node' && grep '^starts node: ' "$runner/log" && ! grep -F '##[' "$runner/log"
@@ -442,6 +448,7 @@ check "an unknown file after a kit's starts every sandbox" starts 'every one' no
 check "a pull request into another branch than main starts every sandbox" another_base_starts_every_one
 check "no changed file starts the glassworks sandbox alone" no_change_starts_glassworks
 check "the log says which sandboxes start, and why" log_says_why
+check "the log says that every sandbox starts because the base isn't main" log_says_the_base_is_not_main
 check "a file's name gives the runner no command" log_gives_the_runner_no_command
 check "a choice without the glassworks sandbox is refused" refused no_change_starts_glassworks \
   "sed -i 's/=(\[glassworks\]=always)\$//' .github/workflows/test.yml"
