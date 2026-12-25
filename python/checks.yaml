@@ -16,9 +16,9 @@ checks:
 actions:
   # A shell, for uv sync can't make an environment that sees the libraries a kit
   # put beside the interpreter, and uv venv installs nothing.
-  # It throws away the .venv that is there, which a branch may have committed: uv
-  # sync compares its packages' metadata with uv.lock, not its programs. uv venv
-  # --clear would fail for a link, a file or a folder that is no environment.
+  # A branch may have committed a .venv, and uv sync compares its packages'
+  # metadata with uv.lock, not its programs. uv venv --clear would follow a link,
+  # and fail for a file or a folder that is no environment.
   - name: install
     load: heavy
     in: "{projects}"
