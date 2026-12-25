@@ -614,7 +614,8 @@ file_named_head_is_listed() { lists 'HEAD' : 'echo x >HEAD && git add ./HEAD'; }
 
 # CI chooses the sandboxes by the kits their files name, so a script that reads
 # another kit wouldn't run when that one changes. What lib.sh reads of a kit, it
-# reads for the script that calls it.
+# reads for the script that calls it. This sees $root/KIT/ alone: not a kit named to
+# one of lib.sh's functions, nor another path to one.
 scripts_read_only_their_kits() {
   for script in "$root"/test/*.sh; do
     sandbox=$(basename "$script" .sh)
