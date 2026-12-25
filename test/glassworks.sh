@@ -312,23 +312,46 @@ agents_ask_for_no_more() {
   ' "$root"/glassworks/agents/*.md | grep .
 }
 
-# The agents' skill goes to the host with them, and a skill's header can hold
-# hooks or tools allowed without asking: it holds a name and a description,
-# and runs no command.
+skill_files() {
+  cat <<'END'
+diagnosing-bugs/LICENSE
+diagnosing-bugs/SKILL.md
+glassworks-agents/SKILL.md
+tdd/LICENSE
+tdd/SKILL.md
+tdd/mocking.md
+tdd/tests.md
+END
+}
+
+# A skill's header can hold hooks or tools allowed without asking, and the agents'
+# skill goes to the host with them.
 skill_asks_for_no_more() {
   [ ! -L "$root/glassworks/skills" ] &&
-    [ "$(cd "$root/glassworks/skills" && find . ! -type d)" = ./glassworks-agents/SKILL.md ] &&
-    [ ! -L "$root/glassworks/skills/glassworks-agents/SKILL.md" ] || return 1
-  runs_no_command "$root/glassworks/skills/glassworks-agents/SKILL.md" &&
-    plain_text "$root/glassworks/skills/glassworks-agents/SKILL.md" || return 1
-  ! awk '
+    [ "$(cd "$root/glassworks/skills" && find . ! -type d | sed 's|^\./||' | LC_ALL=C sort)" = "$(skill_files)" ] || return 1
+  # Not file, which plain_text sets.
+  for entry in $(skill_files); do
+    path=$root/glassworks/skills/$entry
+    # A newline in a path can make one file read as two of the list.
+    [ -f "$path" ] && [ ! -L "$path" ] && runs_no_command "$path" && plain_text "$path" || { echo "$entry"; return 1; }
+    case $entry in */SKILL.md) names_and_describes_alone "$path" || return 1 ;; esac
+  done
+}
+
+# names_and_describes_alone SKILL.md: its header holds its folder's name and a
+# description, and no other key.
+names_and_describes_alone() {
+  ! awk -v name="name: $(basename "$(dirname "$1")")" '
     function no() { print FILENAME ": " $0 }
     NR == 1 { if ($0 != "---") no(); next }
     /^---$/ { exit }
     /---/ { no() }
     !/^(name|description): / { no() }
-    /^name: / && $0 != "name: glassworks-agents" { no() }
-  ' "$root/glassworks/skills/glassworks-agents/SKILL.md" | grep .
+    /^name: / && $0 != name { no() }
+    $0 == name { named = 1 }
+    /^description: / { described = 1 }
+    END { if (!named || !described) print FILENAME ": no name or no description" }
+  ' "$1" | grep .
 }
 
 # sbx skips an optional entry that it can't provide, and makes the sandbox
@@ -343,12 +366,12 @@ skills_have_one_kit() {
   ! for skill in "$root"/*/skills/*/; do basename "$skill"; done | sort | uniq -d | grep .
 }
 
-# Nor would an agent or the agents' skill that another kit replaces.
-only_glassworks_brings_agents() {
+# Nor would an agent or a skill of glassworks' that another kit replaces.
+only_glassworks_brings_its_agents_and_skills() {
   for kit in "$root"/*/; do
     case "$(basename "$kit")" in glassworks | test) continue ;; esac
     find "$kit" \( -name '*.dockerfile' -o -name '*.yaml' \) \
-      -exec grep -HF -e .claude/agents -e glassworks-agents {} +
+      -exec grep -HF -e .claude/agents -e glassworks-agents -e skills/tdd -e skills/diagnosing-bugs {} +
   done >"$tmp/named"
   ! grep . "$tmp/named"
 }
@@ -702,22 +725,26 @@ check "a choice of nothing for an unknown file is refused" refused unknown_file_
   "sed -i 's/-\$every}/-}/' .github/workflows/test.yml"
 
 check "the agents ask for no more than their job" agents_ask_for_no_more
-check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
+check "the kit's skills ask for no more than a name and a description" skill_asks_for_no_more
 check "every agent has its model, effort and tools" agents_are_as_listed
 check "every agent preloads the skill glassworks-agents" agents_load_what_they_share
-check "no sandbox is made without the agents' skill" skill_is_required
+check "no sandbox is made without the kit's skills" skill_is_required
 check "an optional skill is refused" refused skill_is_required \
   "sed -i '/agent-skill@1\$/a\\    optional: true' glassworks/glassworks.yaml"
 check "no two kits have a skill of the same name" skills_have_one_kit
 check "a kit with a skill of another's name is refused" refused skills_have_one_kit \
   "mkdir -p node/skills && cp -R glassworks/skills/glassworks-agents node/skills/"
-check "no other kit brings the agents or their skill" only_glassworks_brings_agents
-check "a dockerfile of another kit replacing an agent is refused" refused only_glassworks_brings_agents \
+check "no other kit brings glassworks' agents or skills" only_glassworks_brings_its_agents_and_skills
+check "a dockerfile of another kit replacing an agent is refused" refused only_glassworks_brings_its_agents_and_skills \
   "echo 'COPY scout.md /home/agent/.claude/agents/scout.md' >>node/node.dockerfile"
-check "a linked dockerfile of another kit replacing an agent is refused" refused only_glassworks_brings_agents \
+check "a linked dockerfile of another kit replacing an agent is refused" refused only_glassworks_brings_its_agents_and_skills \
   "mv node/node.dockerfile node/made && echo 'COPY scout.md /home/agent/.claude/agents/scout.md' >>node/made && ln -s made node/node.dockerfile"
-check "a YAML of another kit naming the agents' skill is refused" refused only_glassworks_brings_agents \
+check "a YAML of another kit naming the agents' skill is refused" refused only_glassworks_brings_its_agents_and_skills \
   "echo '# /opt/node/skills/glassworks-agents' >>node/node.yaml"
+check "a dockerfile of another kit bringing the skill tdd is refused" refused only_glassworks_brings_its_agents_and_skills \
+  "echo 'COPY text.md /opt/node/skills/tdd/SKILL.md' >>node/node.dockerfile"
+check "a YAML of another kit declaring the skill diagnosing-bugs is refused" refused only_glassworks_brings_its_agents_and_skills \
+  "echo '      path: /opt/node/skills/diagnosing-bugs' >>node/node.yaml"
 check "an agent asking for a permission mode is refused" refused agents_ask_for_no_more \
   "sed -i '2a permissionMode: bypassPermissions' glassworks/agents/scout.md"
 check "a hidden agent is refused" refused agents_ask_for_no_more \
@@ -764,6 +791,26 @@ check "a scout with Bash is refused" refused agents_are_as_listed \
   "sed -i 's/^tools: .*/tools: Read, Grep, Glob, Bash/' glassworks/agents/scout.md"
 check "a skill named otherwise is refused" refused skill_asks_for_no_more \
   "sed -i 's/^name: .*/name: tdd/' glassworks/skills/glassworks-agents/SKILL.md"
+check "a copied skill allowing tools is refused" refused skill_asks_for_no_more \
+  "sed -i '2a allowed-tools: Bash' glassworks/skills/tdd/SKILL.md"
+check "a skill without a name is refused" refused skill_asks_for_no_more \
+  "sed -i '/^name: /d' glassworks/skills/tdd/SKILL.md"
+check "a skill without a description is refused" refused skill_asks_for_no_more \
+  "sed -i '/^description: /d' glassworks/skills/tdd/SKILL.md"
+check "a copied skill running a command from its other file is refused" refused skill_asks_for_no_more \
+  "echo '- !\`id\`' >>glassworks/skills/tdd/tests.md"
+check "a copied skill with a linked file is refused" refused skill_asks_for_no_more \
+  "mv glassworks/skills/tdd/mocking.md glassworks/mocking.md && ln -s ../../mocking.md glassworks/skills/tdd/mocking.md"
+check "a copied skill named otherwise is refused" refused skill_asks_for_no_more \
+  "sed -i 's/^name: .*/name: glassworks-agents/' glassworks/skills/tdd/SKILL.md"
+check "invisible text in a copied skill's other file is refused" refused skill_asks_for_no_more \
+  "printf '\\342\\200\\213' >>glassworks/skills/tdd/mocking.md"
+check "a file whose path reads as two of the list is refused" refused skill_asks_for_no_more \
+  "cd glassworks/skills/tdd && rm mocking.md tests.md && folder=\$(printf 'mocking.md\\ntdd') && mkdir \"\$folder\" && echo id >\"\$folder/tests.md\""
+check "a linked folder of a copied skill is refused" refused skill_asks_for_no_more \
+  "mv glassworks/skills/tdd glassworks/t2 && ln -s ../t2 glassworks/skills/tdd"
+check "a fourth skill is refused" refused skill_asks_for_no_more \
+  "mkdir glassworks/skills/explore && sed 's/^name: .*/name: explore/' glassworks/skills/tdd/SKILL.md >glassworks/skills/explore/SKILL.md"
 check "a --- inside an agent's header is refused" refused agents_ask_for_no_more \
   "sed -i 's/^description: .*/description: Finds --- and reports./' glassworks/agents/reviewer.md"
 check "a --- inside the skill's header is refused" refused skill_asks_for_no_more \
