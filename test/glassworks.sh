@@ -325,23 +325,29 @@ tdd/tests.md
 END
 }
 
-# The agents' skill goes to the host with them, and a skill's header can hold
-# hooks or tools allowed without asking: it holds a name and a description,
-# and runs no command.
+# A skill's header can hold hooks or tools allowed without asking, and the agents'
+# skill goes to the host with them.
 skill_asks_for_no_more() {
   [ ! -L "$root/glassworks/skills" ] &&
-    [ "$(cd "$root/glassworks/skills" && find . ! -type d | sed 's|^\./||' | LC_ALL=C sort)" = "$(skill_files)" ] &&
-    [ ! -L "$root/glassworks/skills/glassworks-agents/SKILL.md" ] || return 1
-  runs_no_command "$root/glassworks/skills/glassworks-agents/SKILL.md" &&
-    plain_text "$root/glassworks/skills/glassworks-agents/SKILL.md" || return 1
-  ! awk '
+    [ "$(cd "$root/glassworks/skills" && find . ! -type d | sed 's|^\./||' | LC_ALL=C sort)" = "$(skill_files)" ] || return 1
+  for file in $(skill_files); do
+    path=$root/glassworks/skills/$file
+    [ ! -L "$path" ] && runs_no_command "$path" && plain_text "$path" || { echo "$file"; return 1; }
+    case $file in */SKILL.md) names_and_describes_alone "$path" || return 1 ;; esac
+  done
+}
+
+# names_and_describes_alone SKILL.md: its header holds its folder's name and a
+# description, and no other key.
+names_and_describes_alone() {
+  ! awk -v name="name: $(basename "$(dirname "$1")")" '
     function no() { print FILENAME ": " $0 }
     NR == 1 { if ($0 != "---") no(); next }
     /^---$/ { exit }
     /---/ { no() }
     !/^(name|description): / { no() }
-    /^name: / && $0 != "name: glassworks-agents" { no() }
-  ' "$root/glassworks/skills/glassworks-agents/SKILL.md" | grep .
+    /^name: / && $0 != name { no() }
+  ' "$1" | grep .
 }
 
 # sbx skips an optional entry that it can't provide, and makes the sandbox
@@ -715,7 +721,7 @@ check "a choice of nothing for an unknown file is refused" refused unknown_file_
   "sed -i 's/-\$every}/-}/' .github/workflows/test.yml"
 
 check "the agents ask for no more than their job" agents_ask_for_no_more
-check "the agents' skill asks for no more than a name and a description" skill_asks_for_no_more
+check "the kit's skills ask for no more than a name and a description" skill_asks_for_no_more
 check "every agent has its model, effort and tools" agents_are_as_listed
 check "every agent preloads the skill glassworks-agents" agents_load_what_they_share
 check "no sandbox is made without the agents' skill" skill_is_required
