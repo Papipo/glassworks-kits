@@ -80,7 +80,9 @@ safe() {
   for folder in "$1/usr" "$1/etc"; do
     # Not every kit adds files to both.
     [ -d "$folder" ] || continue
-    found=$(find "$folder" ! -uid 0 -o ! -gid 0)
+    # Below the folder: it is the image's own, and in sbx's image /usr is the
+    # agent's.
+    found=$(find "$folder" -mindepth 1 \( ! -uid 0 -o ! -gid 0 \))
     [ -z "$found" ] || fail "a file or folder of the kit isn't root's: $found"
     found=$(find "$folder" ! -type l -perm /020)
     [ -z "$found" ] || fail "its group can write a file or folder of the kit: $found"
