@@ -1,0 +1,35 @@
+projects:
+  marker: ["gleam.toml"]
+worktree:
+  carry: ["build/packages"]
+  when_same: ["manifest.toml"]
+  built: ["build/dev"]
+checks:
+  - name: build
+    load: heavy
+    in: "{projects}"
+    command: [gleam, build, --warnings-as-errors, --target, "{targets}"]
+  - name: test
+    load: heavy
+    in: "{projects}"
+    command: [gleam, test, --target, "{targets}"]
+  - name: unitest
+    load: light
+    in: "{projects}"
+    command:
+      - sh
+      - -c
+      - "[ -d test ] || exit 0; grep -qE '^[[:space:]]*unitest[[:space:]]*=' gleam.toml && exit 0; echo 'package has tests and no unitest: the kit runs one test with gleam test -- --test, which only unitest reads; gleeunit runs the whole suite'; exit 1"
+actions:
+  - name: format
+    load: light
+    in: "{projects}"
+    command: [gleam, format]
+    writes: ["**/*.gleam"]
+    check: commit
+tests:
+  paths: ["test/**"]
+  time_limit_seconds: 120
+  build: [gleam, build, --warnings-as-errors, --target, "{targets}"]
+  run: [gleam, test, --target, "{targets}", --, --test, "{test}"]
+  changed: {name: "{module}.{definition}", only: "*_test"}

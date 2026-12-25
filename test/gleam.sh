@@ -54,6 +54,90 @@ rule_is_the_standards() {
   } | diff - "$HOME/.claude/rules/gleam.md"
 }
 
+# gleam_runs NAME [TEST]: runs the command that the gleam kit's checks.yaml has
+# for that check or action, or for one named test if NAME is run. It reads lists
+# on one line or one item a line, but no item with a comma in the first.
+gleam_runs() (
+  command=$(awk -v name="$1" '
+    function item(text) { gsub(/^"|"$/, "", text); print text }
+    /^[a-z]/ { on = 0 }
+    /^  - name: / { on = $3 == name }
+    name == "run" && /^  run: / { on = 1 }
+    on && sub(/^ *(command|run): \[/, "") && sub(/\]$/, "") { count = split($0, items, /, /); for (i = 1; i <= count; i++) item(items[i]) }
+    on && sub(/^      - /, "") { item($0) }
+  ' "$root/gleam/checks.yaml")
+  [ -n "$command" ] || { echo "no command: $1"; return 1; }
+  test=${2:-}
+  # Each line is an argument, taken as it is.
+  set -f
+  IFS='
+'
+  set -- $command
+  for item; do
+    shift
+    case $item in
+      '{targets}') item=erlang ;;
+      '{test}') item=$test ;;
+    esac
+    set -- "$@" "$item"
+  done
+  "$@"
+)
+
+# gleam_refuses TEXT NAME [TEST]: the command that gleam_runs runs fails, and
+# prints TEXT.
+gleam_refuses() {
+  text=$1
+  shift
+  if gleam_runs "$@" >"$tmp/refusal" 2>&1; then
+    cat "$tmp/refusal"
+    return 1
+  fi
+  cat "$tmp/refusal"
+  grep -qF "$text" "$tmp/refusal"
+}
+
+# gleam_runs_on_erlang NAME [TEST]: as gleam_runs, in a project whose own target
+# is JavaScript, so only the command's --target can have chosen Erlang.
+gleam_runs_on_erlang() {
+  sed -i '1i target = "javascript"' gleam.toml
+  gleam_runs "$@" || return 1
+  [ -d build/dev/erlang ] && [ ! -e build/dev/javascript ] || { echo "not built for Erlang alone:"; ls build/dev; return 1; }
+}
+
+builds_without_warnings() {
+  gleam_runs_on_erlang build || return 1
+  printf '\npub fn warned() {\n  let unused = 1\n  2\n}\n' >>src/project.gleam
+  gleam_refuses 'Unused variable' build
+}
+
+tests_the_project() {
+  gleam_runs_on_erlang test || return 1
+  sed -i 's/== "positive"/== "negative"/' test/project_test.gleam
+  gleam_refuses positive_test test
+}
+
+asks_for_unitest() {
+  gleam_runs unitest || return 1
+  sed -i '/^unitest/d' gleam.toml
+  gleam_refuses 'no unitest' unitest || return 1
+  rm -r test
+  gleam_runs unitest
+}
+
+formats_a_file() {
+  echo 'pub fn  badly( ) { 1 }' >src/badly.gleam
+  ! gleam format --check || return 1
+  gleam_runs format && gleam format --check
+}
+
+# Of two tests one fails, so the exit status tells which of them ran.
+runs_the_named_test() {
+  printf '\npub fn failing_test() {\n  assert project.sign(1) == "negative"\n}\n' >>test/project_test.gleam
+  gleam_runs_on_erlang run project_test.positive_test || return 1
+  gleam_refuses failing_test run project_test.failing_test
+}
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -73,6 +157,21 @@ check "gleam-cover, the code doesn't compile" covers_nothing
 
 fresh_project lookup
 check "without the c kit, a project that depends on sqlight fails to build for lack of a compiler" has_no_compiler
+
+fresh_project project
+check "the gleam kit's build passes, and fails on a warning" builds_without_warnings
+
+fresh_project project
+check "the gleam kit's test passes, and fails when a test does" tests_the_project
+
+fresh_project project
+check "the gleam kit's unitest fails only for a package with tests and no unitest" asks_for_unitest
+
+fresh_project project
+check "the gleam kit's format formats a file" formats_a_file
+
+fresh_project project
+check "the gleam kit's command for one named test runs that test and no other" runs_the_named_test
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
