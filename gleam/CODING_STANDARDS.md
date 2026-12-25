@@ -74,6 +74,14 @@ The skill `gleam-otp` shows each with the packages' functions.
     }
     ```
 43. Use a function capture, `list.any(_, is_valid)`, instead of an anonymous function that only passes its one argument on.
+45. Return early on a condition with `bool.guard`. When the branch needs a value bound first, write a `case` instead.
+46. Match on the values themselves, not on a chain of `&&` or `||` over them: each pattern then says which case it is, and an error can say what is wrong. Rules 17 and 42 are cases of this.
+47. Match characters as strings, such as `"a"`, not as the numbers of their codepoints, wherever a pattern or a comparison of strings can do it.
+48. Values that travel together are a record or a custom type, not a tuple: a field has a name, and two values of one type can't change places unnoticed.
+
+### Comments
+
+22. Comment only a why that the name, the type and the code can't show, in a sentence or two. Unclear code is made clear, not commented.
 
 ### A pure core
 
@@ -95,7 +103,6 @@ The skill `gleam-otp` shows each with the packages' functions.
 ## When useful
 
 21. Error types describe the domain, each variant carries details, and a lower-level error can be a field.
-22. Comment only a why that the name, the type and the code can't show, in a sentence or two. Unclear code is made clear, not commented.
 23. Make invalid states impossible with custom types.
 24. Replace bools with descriptive custom types.
 26. Builders for records with many optional fields: `button.new(text: "Continue") |> button.large`.
