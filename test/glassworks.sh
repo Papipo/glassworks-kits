@@ -325,7 +325,8 @@ agents_load_what_they_share() {
 }
 
 # choose_sandboxes FILE...: runs the step of CI's workflow that chooses the
-# sandboxes, as GitHub does, for a pull request that changes these files.
+# sandboxes, as GitHub does, for a pull request into $base that changes these files.
+base=main
 choose_sandboxes() {
   runner=$tmp/runner
   rm -rf "$runner" && mkdir "$runner" || return 1
@@ -337,7 +338,7 @@ choose_sandboxes() {
   ' "$root/.github/workflows/test.yml" >"$runner/step"
   [ -s "$runner/step" ] || { echo "no step chooses the sandboxes"; return 1; }
   for changed; do printf '%s\n' "$changed"; done >"$runner/changed"
-  (cd "$root" && RUNNER_TEMP=$runner GITHUB_OUTPUT=$runner/output bash -e "$runner/step") >"$runner/log"
+  (cd "$root" && env -u BASE_REF ${base+"BASE_REF=$base"} RUNNER_TEMP="$runner" GITHUB_OUTPUT="$runner/output" bash -e "$runner/step") >"$runner/log"
 }
 
 # starts SANDBOXES FILE...: a pull request that changes these files starts these
@@ -355,6 +356,10 @@ starts() {
 no_change_starts_glassworks() { starts 'glassworks'; }
 kit_starts_those_that_build_it() { starts 'erlang glassworks gleam sql' erlang/erlang.yaml; }
 unknown_file_starts_every_one() { starts 'every one' LICENSE; }
+another_base_starts_every_one() (
+  base=release
+  starts 'every one' bun/README.md
+)
 
 log_says_why() {
   choose_sandboxes bun/README.md playwright/README.md playwright/playwright.yaml || return 1
@@ -434,6 +439,7 @@ check "a file under .github/ starts every sandbox" starts 'every one' .github/wo
 check "a name that git quotes starts every sandbox" starts 'every one' '"node/caf\303\251.md"'
 check "a file of a kit that is gone starts every sandbox" starts 'every one' gone/gone.yaml
 check "an unknown file after a kit's starts every sandbox" starts 'every one' node/README.md LICENSE
+check "a pull request into another branch than main starts every sandbox" another_base_starts_every_one
 check "no changed file starts the glassworks sandbox alone" no_change_starts_glassworks
 check "the log says which sandboxes start, and why" log_says_why
 check "a file's name gives the runner no command" log_gives_the_runner_no_command
