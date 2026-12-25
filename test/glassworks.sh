@@ -374,6 +374,7 @@ starts() {
 no_change_starts_glassworks() { starts 'glassworks'; }
 kit_starts_those_that_build_it() { starts 'erlang glassworks gleam sql' erlang/erlang.yaml; }
 unknown_file_starts_every_one() { starts 'every one' LICENSE; }
+
 log_says_why() {
   choose_sandboxes bun/README.md playwright/README.md playwright/playwright.yaml || return 1
   for line in 'starts glassworks: always' 'starts playwright: playwright/README.md' 'leaves node'; do
@@ -476,6 +477,7 @@ check "an environment file whose script can't be executed is refused" refused sa
 check "no file of a kit, of test/ or of .github/ is a symbolic link" no_file_is_a_link
 check "a script that links to another kit's file is refused" refused no_file_is_a_link \
   "mv test/bun.sh c/bun.sh && ln -s ../c/bun.sh test/bun.sh"
+check "a link at the root is refused" refused no_file_is_a_link "ln -s bun/bun.yaml linked"
 check "a file moved to another kit is listed under both names" moved_file_is_listed_under_both_names
 check "a list that follows renames is refused" refused moved_file_is_listed_under_both_names \
   "sed -i 's/ --no-renames//' .github/workflows/test.yml"
@@ -487,7 +489,7 @@ check "a pull request with no base named fails, and says why" no_base_fails
 check "a step that lets another base through is refused" refused another_base_fails \
   "sed -i 's/ = main \]/ != ignored ]/' .github/workflows/test.yml"
 check "a step that takes no base for main is refused" refused no_base_fails \
-  "sed -i 's/\[ \"\${BASE_REF-}\" = main/[ \"\${BASE_REF:-main}\" = main/' .github/workflows/test.yml"
+  "sed -i 's/{BASE_REF-}/{BASE_REF:-main}/' .github/workflows/test.yml"
 check "a file of a kit no other sandbox builds starts its own and glassworks" starts 'glassworks playwright' playwright/README.md
 check "a file of the erlang kit starts the sandboxes that build it" kit_starts_those_that_build_it
 check "a file of the node kit starts the sandboxes that build it" starts 'glassworks node playwright' node/node.dockerfile
