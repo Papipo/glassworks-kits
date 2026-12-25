@@ -411,6 +411,33 @@ says_the_base_isnt_main() { says "the pull request isn't into main"; }
 # says TEXT: the log of the step that ran has this text. It shows if it doesn't.
 says() { grep -qF "$1" "$runner/log" || { cat "$runner/log"; return 1; }; }
 
+# sandbox_files_pass: the step of CI's workflow that checks each sandbox's file passes.
+sandbox_files_pass() {
+  take_step "Check each sandbox's file" || return 1
+  (cd "$root" && bash -e "$runner/step") >"$runner/log" 2>&1 || { cat "$runner/log"; return 1; }
+}
+
+# sandbox_refused TEXT CHANGE: the step refuses the kits after this CHANGE, and its
+# log has this text: a refusal for another reason would hide a missing one.
+sandbox_refused() {
+  runner=$tmp/runner
+  refused sandbox_files_pass "$2" && says "$1"
+}
+
+# A sandbox named pair, of the node kit and of those that this adds.
+pair="sed 's/kits-test-node/kits-test-pair/' test/node.sbxenv.yaml >test/pair.sbxenv.yaml && cp test/node.sh test/pair.sh"
+
+sandbox_of_two_kits_passes() (
+  mkdir "$tmp/pair" && cp -R "$root"/*/ "$root/.github" "$tmp/pair" && cd "$tmp/pair" &&
+    sh -c "$pair && echo '  - source: ../bun' >>test/pair.sbxenv.yaml" && root=$tmp/pair && sandbox_files_pass
+)
+
+# Only the job list is sure to end before a runner that is signed in to Docker
+# reads a sandbox's file.
+sandbox_files_are_checked_first() {
+  own_lines '  list:' | grep -xF "      - name: Check each sandbox's file"
+}
+
 # new_repository: an empty repository, as $tmp/repository, whose commits have a made-up
 # identity.
 new_repository() {
@@ -649,24 +676,36 @@ for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'all
 done
 
 check "each kit's environment file declares its sandbox and nothing else" sandboxes_are_only_their_kits
-check "an environment file naming its sandbox again is refused" refused sandboxes_are_only_their_kits \
+
+check "each environment file passes CI's first job" sandbox_files_pass
+check "an environment file of two kits, named after neither, passes" sandbox_of_two_kits_passes
+check "an environment file of one kit, named after none, is refused" sandbox_refused 'no kit of its name, and fewer than two kits' \
+  "$pair"
+check "an environment file of one kit twice, named after none, is refused" sandbox_refused 'no kit of its name, and fewer than two kits' \
+  "$pair && echo '  - source: ../node' >>test/pair.sbxenv.yaml"
+check "an environment file whose name is no name for a sandbox is refused" sandbox_refused 'not a name for a sandbox' \
+  "mv test/node.sbxenv.yaml 'test/a node.sbxenv.yaml'"
+check "an environment file naming its sandbox again is refused" sandbox_refused 'more than its sandbox and its kits' \
   "echo '\"name\": kits-test-bun' >>test/node.sbxenv.yaml"
-check "an environment file named after another's sandbox is refused" refused sandboxes_are_only_their_kits \
+check "an environment file named after another's sandbox is refused" sandbox_refused 'more than its sandbox and its kits' \
   "sed -i 's/^name: .*/name: kits-test-bun/' test/node.sbxenv.yaml"
-check "an environment file with lifecycle commands is refused" refused sandboxes_are_only_their_kits \
+check "an environment file with lifecycle commands is refused" sandbox_refused 'more than its sandbox and its kits' \
   "echo 'lifecycle: {}' >>test/node.sbxenv.yaml"
-check "an environment file with a key after a carriage return in a comment is refused" refused sandboxes_are_only_their_kits \
+check "an environment file with a key after a carriage return in a comment is refused" sandbox_refused 'not plain text' \
   "printf '# x\\rlifecycle: {}\\n' >>test/node.sbxenv.yaml"
-check "an environment file giving a folder outside the copy is refused" refused sandboxes_are_only_their_kits \
+check "an environment file giving a folder outside the copy is refused" sandbox_refused 'more than its sandbox and its kits' \
   "sed -i 's|^workspace: .*|workspace: ../..|' test/node.sbxenv.yaml"
-check "an environment file without its own kit is refused" refused sandboxes_are_only_their_kits \
+check "an environment file without its own kit is refused" sandbox_refused 'without its own kit' \
   "sed -i 's|- source: ../node\$|- source: ../bun|' test/node.sbxenv.yaml"
-check "an environment file with a kit that is no folder is refused" refused sandboxes_are_only_their_kits \
+check "an environment file with a kit that is no folder is refused" sandbox_refused 'no kit nothing' \
   "echo '  - source: ../nothing' >>test/node.sbxenv.yaml"
-check "an environment file that is a link is refused" refused sandboxes_are_only_their_kits \
+check "an environment file that is a link is refused" sandbox_refused 'a link' \
   "mv test/node.sbxenv.yaml test/node.yaml && ln -s node.yaml test/node.sbxenv.yaml"
-check "an environment file whose script can't be executed is refused" refused sandboxes_are_only_their_kits \
+check "an environment file whose script can't be executed is refused" sandbox_refused 'no script to run' \
   "chmod a-x test/node.sh"
+check "the environment files are checked before a runner signs in to Docker" sandbox_files_are_checked_first
+check "a check of the environment files in the sandboxes' own job is refused" refused sandbox_files_are_checked_first \
+  "sed -i 's/^      - name: Check each kit.s files\$/  other:\n    steps:\n&/' .github/workflows/test.yml"
 
 check "a script reads only the kits its sandbox has" scripts_read_only_their_kits
 check "a script that reads a kit its sandbox lacks is refused" refused scripts_read_only_their_kits \
