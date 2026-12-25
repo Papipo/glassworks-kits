@@ -418,7 +418,7 @@ file_named_head_is_listed() { lists 'HEAD' : 'echo x >HEAD && git add ./HEAD'; }
 # CI chooses the sandboxes by a changed file's path, which for a link isn't the
 # file that its tests read.
 no_file_is_a_link() {
-  ! for folder in "$root"/*/ "$root/.github"; do find "${folder%/}" -type l; done | grep .
+  links=$(cd "$root" && find . -path ./.git -prune -o -type l -print) && [ -z "$links" ] || { echo "$links"; return 1; }
 }
 
 check "the image-tools and python-ml kits are made in the same image" kits_agree image-tools python-ml imageDigest
@@ -474,7 +474,7 @@ check "an environment file that is a link is refused" refused sandboxes_are_only
 check "an environment file whose script can't be executed is refused" refused sandboxes_are_only_their_kits \
   "chmod a-x test/node.sh"
 
-check "no file of a kit, of test/ or of .github/ is a symbolic link" no_file_is_a_link
+check "no file of the repository is a symbolic link" no_file_is_a_link
 check "a script that links to another kit's file is refused" refused no_file_is_a_link \
   "mv test/bun.sh c/bun.sh && ln -s ../c/bun.sh test/bun.sh"
 check "a link at the root is refused" refused no_file_is_a_link "ln -s bun/bun.yaml linked"
