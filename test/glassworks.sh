@@ -390,7 +390,6 @@ says_the_base_isnt_main() { says "the pull request isn't into main"; }
 # says TEXT: the log of the step that ran has this text. It shows if it doesn't.
 says() { grep -qF "$1" "$runner/log" || { cat "$runner/log"; return 1; }; }
 
-# sandbox_files_pass: the step of CI's workflow that checks each sandbox's file passes.
 sandbox_files_pass() {
   take_step "Check each sandbox's file" || return 1
   (cd "$root" && bash -e "$runner/step") >"$runner/log" 2>&1 || { cat "$runner/log"; return 1; }

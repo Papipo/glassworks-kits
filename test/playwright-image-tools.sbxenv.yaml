@@ -1,4 +1,3 @@
-# Both kits bring libraries, and playwright replaces the loader's list of them.
 # node runs the project whose tests drive the browsers.
 schemaVersion: "1"
 name: kits-test-playwright-image-tools
