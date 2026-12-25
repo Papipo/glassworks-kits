@@ -21,13 +21,11 @@ It exits as `gleam test` did. Don't rely on that alone:
 
 ## checks.yaml
 
-What a Gleam project's checks are: data that nothing reads yet, and that no sandbox gets. `{targets}` stands for each target of the project, and `{test}` for a test's name, such as `project_test.positive_test`.
+What a Gleam project's checks are: data that nothing reads yet, and that no sandbox gets. They are `build`, which fails on a warning, `test` and `unitest`, the action `format`, and the command that runs one named test. `{targets}` stands for each target of the project, and `{test}` for a test's name, such as `project_test.positive_test`.
 
-- `build`: `gleam build --warnings-as-errors`, for each target.
-- `test`: `gleam test`, for each target.
-- `unitest`: a package with a `test` folder lists `unitest` in its `gleam.toml`, for no other runner reads `--test`.
-- `format`: `gleam format`, which writes, and is checked again on commit.
-- One named test: `gleam test -- --test NAME`, for each target.
+A package with a `test` folder lists `unitest` in its `gleam.toml`: no other runner reads `--test`, which names the test to run. The `unitest` check looks for a line that sets `unitest`, anywhere in the file: it catches a dependency someone forgot, and proves nothing of a branch that means to pass.
+
+The folders under `worktree`, `build/packages` and `build/dev`, are written by the code under test: whoever carries or keeps them trusts them as far as that code.
 
 ## Args
 
