@@ -16,3 +16,7 @@ To update a copy, put the new version's files over it, `LICENSE` included, make 
 - A project's own `.claude/agents` comes first: its file of the same name replaces an agent. The rule glassworks installs has a session tell the owner.
 - In a sandbox the agent owns `~/.claude`, settings and hooks included, can write with `sudo` in `/opt`, where the reviewer reads standards from, and a branch can bring its own `.claude/`. Keeping a run's reviews out of the implementer's reach is the orchestrator's: [The orchestrator](https://github.com/Papipo/glassworks/issues/20).
 - The agents keep off GitHub, and the planner and the two reviewers change nothing, only because they are told to.
+
+## gitleaks
+
+`gitleaks`, from its official release, in `/usr/local/bin`: glassworks' own secrets check runs it, and a sandbox can't download it. Set the args `gitleaksVersion`, `gitleaksSha256Amd64` and `gitleaksSha256Arm64` together.
