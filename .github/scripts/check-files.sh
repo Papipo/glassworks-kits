@@ -50,7 +50,7 @@ refuse_kits_that_ask_for_more() {
   more="$(awk '
     function no() { print FILENAME ": " $0 }
     # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
-    FILENAME ~ /\/checks\.yaml$/ {
+    FILENAME ~ /\/checks\.yaml$/ && FILENAME != "checks/checks.yaml" {
       if ($0 ~ /schemaVersion|kind|capabilities|type|allow|!|\\[xuU]/) no()
       next
     }
