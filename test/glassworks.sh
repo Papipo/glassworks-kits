@@ -367,6 +367,17 @@ agents_load_what_they_share() {
   done
 }
 
+# The clean scan comes first to show that the second fails for the token, and not
+# because gitleaks can't run. The token is made up, and put together here so that
+# no file of the repository holds it whole.
+finds_a_staged_token() (
+  git init -q "$tmp/scanned" && cd "$tmp/scanned" &&
+    echo clean >file && git add file &&
+    without_network gitleaks git --staged --redact --no-banner &&
+    printf 'ghp_%s\n' zyxwvutsrqponmlkjihgfedcba9876543210 >file && git add file &&
+    ! without_network gitleaks git --staged --redact --no-banner
+)
+
 # new_runner: a new folder, as $runner, for what CI's first job runs to use as
 # GitHub's RUNNER_TEMP, and for its log.
 new_runner() {
@@ -862,5 +873,8 @@ check "a planner without an effort is refused" refused agents_are_as_listed \
 for agent in "$root"/glassworks/agents/*.md; do
   check "agent $(basename "$agent" .md)" diff "$agent" "$HOME/.claude/agents/$(basename "$agent")"
 done
+check "gitleaks is the kit's" come_from /usr/local/bin gitleaks
+check "gitleaks is the release the kit's YAML names" is_the_release_asked_for gitleaks glassworks gitleaksVersion
+check "gitleaks finds a token in a staged file, with no network" finds_a_staged_token
 
 exit "$failed"
