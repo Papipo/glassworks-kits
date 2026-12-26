@@ -36,6 +36,38 @@ refuse_incomplete_kits() {
   [ -n "$found" ] || refuse "there must be a kit: a folder at the root"
 }
 
+# Another byte, such as a carriage return, can end a line for sbx only.
+refuse_yaml_that_isnt_plain_text() {
+  for file in */*.yaml; do
+    [ "$(LC_ALL=C tr -d '\011\012\040-\176' < "$file" | wc -c)" = 0 ] || refuse "a YAML file may have only printable ASCII, tabs and line ends: $file"
+  done
+}
+
+# This catches a slip, not a pull request made to get past it: a kit's YAML is still
+# read in review. sbx env create --force approves whatever its YAML asks for,
+# such as the Docker token, on a runner that is signed in to Docker.
+refuse_kits_that_ask_for_more() {
+  more="$(awk '
+    function no() { print FILENAME ": " $0 }
+    # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
+    FILENAME ~ /\/checks\.yaml$/ && FILENAME != "checks/checks.yaml" {
+      if ($0 ~ /schemaVersion|kind|capabilities|type|allow|!|\\[xuU]/) no()
+      next
+    }
+    # The only path a kit may give: it narrows its entry.
+    hosts && /^ *  paths: \[\/v2\/\*\*\]$/ { next }
+    /[*!]|\\([xuU]|$)/ { no() }
+    /type/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@[12]|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
+    /allow/ { hosts = 1; if ($0 !~ /^ *allow:$/) no(); next }
+    /^ *(#|$)/ { next }
+    hosts && /^ *(- hosts: \[[a-z0-9.-]+\]|  methods: \[GET, HEAD\])$/ { next }
+    /hosts:|methods:|paths:/ { no() }
+    hosts && /^ *-/ { if ($0 !~ /^ *- [a-z0-9.-]+$/) no(); next }
+    { hosts = 0 }
+  ' */*.yaml)"
+  [ -z "$more" ] || refuse "a kit may ask sbx only for hosts by name, skills and context: $more"
+}
+
 # sbx runs the commands that an environment file can hold, on a runner that is
 # signed in to Docker. So each is refused here if it holds more than it needs.
 refuse_unexpected_environment_files() {
@@ -43,9 +75,6 @@ refuse_unexpected_environment_files() {
     sandbox="${file#test/}"
     sandbox="${sandbox%.sbxenv.yaml}"
     case "$sandbox" in *[!a-z0-9-]*) refuse "an environment file's name may have only a-z, 0-9 and - before .sbxenv.yaml" ;; esac
-    # Tab, line end and printable ASCII alone: another byte, such as a carriage
-    # return, can end a line for sbx only.
-    [ "$(LC_ALL=C tr -d '\011\012\040-\176' < "$file" | wc -c)" = 0 ] || refuse "an environment file may have only printable ASCII, tabs and line ends: $file"
     kits="$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file")"
     {
       printf '%s\n' 'schemaVersion: "1"' "name: kits-test-$sandbox" 'agent: claude' 'workspace: ..' 'kits:'
@@ -66,4 +95,6 @@ refuse_unexpected_environment_files() {
 refuse_attributes
 refuse_links
 refuse_incomplete_kits
+refuse_yaml_that_isnt_plain_text
+refuse_kits_that_ask_for_more
 refuse_unexpected_environment_files

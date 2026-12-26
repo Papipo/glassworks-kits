@@ -245,30 +245,6 @@ folder_the_agent_cannot_read_is_no_pass() {
   [ "$readable" -eq 0 ] && [ "$unreadable" -ne 0 ]
 }
 
-# A kit allows hosts by name, and asks sbx for these four kinds of thing. This
-# catches a slip: a pull request can change this script too, so a kit's YAML is
-# still read in review.
-kits_ask_for_no_more() {
-  ! awk '
-    function no() { print FILENAME ": " $0 }
-    # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
-    FILENAME ~ /\/checks\.yaml$/ {
-      if ($0 ~ /schemaVersion|kind|capabilities|type:|allow|!|\\[xuU]/) no()
-      next
-    }
-    # The only path a kit may give: it narrows its entry.
-    hosts && /^ *  paths: \[\/v2\/\*\*\]$/ { next }
-    /[*!]|\\[xuU]/ { no() }
-    /type:/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@[12]|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
-    /allow/ { hosts = 1; if ($0 !~ /^ *allow:$/) no(); next }
-    /^ *(#|$)/ { next }
-    hosts && /^ *(- hosts: \[[a-z0-9.-]+\]|  methods: \[GET, HEAD\])$/ { next }
-    /hosts:|methods:|paths:/ { no() }
-    hosts && /^ *-/ { if ($0 !~ /^ *- [a-z0-9.-]+$/) no(); next }
-    { hosts = 0 }
-  ' "$root"/*/*.yaml | grep .
-}
-
 # The glassworks kit's agents: name, model, effort, tools. Haiku is never for
 # reviews, those that judge can't edit, and one that names no tools gets them all.
 agents() {
@@ -661,23 +637,6 @@ check "a kit made from an Ubuntu image is refused" refused no_kit_names_ubuntu \
   "sed -i 's/^FROM node:[^ ]*/FROM Ubuntu:26.04/' node/node.dockerfile"
 check "the playwright kit is built on the node kit's Node.js" kits_agree node playwright version=nodeVersion digest=nodeDigest
 check "a folder that the agent can't read doesn't pass as one it can't write in" folder_the_agent_cannot_read_is_no_pass
-check "the kits allow hosts by name and ask sbx for no more" kits_ask_for_no_more
-check "a kit allowing hosts by a wildcard is refused" refused kits_ask_for_no_more \
-  "sed -i 's/- registry\.npmjs\.org\$/- \"*.npmjs.org\"/' node/node.yaml"
-check "a kit allowing a host for writing is refused" refused kits_ask_for_no_more \
-  "sed -i 's/methods: \[GET, HEAD\]\$/methods: [GET, HEAD, POST]/' gleam/gleam.yaml"
-check "a kit allowing hosts by path is refused" refused kits_ask_for_no_more \
-  "sed -i 's/^\( *\)methods: .*/&\n\1paths: [\/api]/' gleam/gleam.yaml"
-check "an entry that isn't a host's name, after one with methods, is refused" refused kits_ask_for_no_more \
-  "sed -i 's/^\( *\)  methods: .*/&\n\1- Hex.pm/' gleam/gleam.yaml"
-check "a kit asking sbx for another kind of thing is refused" refused kits_ask_for_no_more \
-  "sed -i 's/network-policy@1\$/credentials@1/' node/node.yaml"
-check "a checks.yaml in any kit is refused a capability" refused kits_ask_for_no_more \
-  "printf '%s\n' 'capabilities:' '  - type: com.docker.sandbox/network-policy@1' >glassworks/checks.yaml"
-for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'allow: [example.com]' '"allow": [example.com]' \
-  'x: y --allow-z' 'x: !x y' 'x: "\x61"' 'x: "\u0061"' 'x: "\U00000061"'; do
-  check "a checks.yaml holding $slip is refused" refused kits_ask_for_no_more "printf '%s\n' '$slip' >>node/checks.yaml"
-done
 
 check "the kits' files pass CI's first job" files_pass
 check "a .gitattributes at the root is refused" files_refused 'git must hold no .gitattributes' "echo '* text' >.gitattributes"
@@ -694,6 +653,32 @@ check "an environment file with lifecycle commands is refused" files_refused "ho
   "echo 'lifecycle: {}' >>test/node.sbxenv.yaml"
 check "an environment file with a key after a carriage return in a comment is refused" files_refused 'may have only printable ASCII' \
   "printf '# x\\rlifecycle: {}\\n' >>test/node.sbxenv.yaml"
+asks_for_more='a kit may ask sbx only for'
+check "a kit allowing hosts by a wildcard is refused" files_refused "$asks_for_more" \
+  "sed -i 's/- registry\.npmjs\.org\$/- \"*.npmjs.org\"/' node/node.yaml"
+check "a kit allowing a host for writing is refused" files_refused "$asks_for_more" \
+  "sed -i 's/methods: \[GET, HEAD\]\$/methods: [GET, HEAD, POST]/' gleam/gleam.yaml"
+check "a kit allowing hosts by path is refused" files_refused "$asks_for_more" \
+  "sed -i 's/^\( *\)methods: .*/&\n\1paths: [\/api]/' gleam/gleam.yaml"
+check "an entry that isn't a host's name, after one with methods, is refused" files_refused "$asks_for_more" \
+  "sed -i 's/^\( *\)  methods: .*/&\n\1- Hex.pm/' gleam/gleam.yaml"
+check "a kit asking sbx for another kind of thing is refused" files_refused "$asks_for_more" \
+  "sed -i 's/network-policy@1\$/credentials@1/' node/node.yaml"
+for key in 'in quotes|"type": ' 'before a space|type : ' 'on a line of its own|? type\n    : ' 'split by a backslash|? "ty\\\n      pe"\n    : '; do
+  check "a kit asking for another kind of thing by the key type ${key%%|*} is refused" files_refused "$asks_for_more" \
+    "sed -i 's/- type: \(.*\)network-policy@1\$/- ${key#*|}\1credentials@1/' node/node.yaml"
+done
+check "a kit named checks is refused another kind of thing" files_refused "$asks_for_more" \
+  "mkdir checks && cp test/node.sh test/checks.sh && sed 's/node/checks/' test/node.sbxenv.yaml >test/checks.sbxenv.yaml &&
+    printf '%s\n' '? \"capa\\' '  bilities\"' ': - ? \"ty\\' '      pe\"' '    : com.docker.sandbox/credentials@1' >checks/checks.yaml"
+check "a checks.yaml in any kit is refused a capability" files_refused "$asks_for_more" \
+  "printf '%s\n' 'capabilities:' '  - type: com.docker.sandbox/network-policy@1' >glassworks/checks.yaml"
+for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'allow: [example.com]' '"allow": [example.com]' \
+  'x: y --allow-z' 'x: !x y' 'x: "\x61"' 'x: "\u0061"' 'x: "\U00000061"'; do
+  check "a checks.yaml holding $slip is refused" files_refused "$asks_for_more" "printf '%s\n' '$slip' >>node/checks.yaml"
+done
+check "a kit's YAML with a key after a carriage return in a comment is refused" files_refused 'may have only printable ASCII' \
+  "printf '# x\\rcapabilities: []\\n' >>node/node.yaml"
 check "an environment file without its own kit is refused" files_refused 'the sandbox node must have the kit node' \
   "sed -i 's|- source: ../node\$|- source: ../bun|' test/node.sbxenv.yaml"
 check "an environment file with a kit that is no folder is refused" files_refused 'names the kit nothing, which must have' \
