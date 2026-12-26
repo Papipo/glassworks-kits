@@ -664,6 +664,10 @@ check "an entry that isn't a host's name, after one with methods, is refused" fi
   "sed -i 's/^\( *\)  methods: .*/&\n\1- Hex.pm/' gleam/gleam.yaml"
 check "a kit asking sbx for another kind of thing is refused" files_refused "$more" \
   "sed -i 's/network-policy@1\$/credentials@1/' node/node.yaml"
+for key in '"type": ' 'type : ' '? type\n    : '; do
+  check "a kit asking for another kind of thing by the key $key is refused" files_refused "$more" \
+    "sed -i 's/- type: \(.*\)network-policy@1\$/- $key\1credentials@1/' node/node.yaml"
+done
 check "a checks.yaml in any kit is refused a capability" files_refused "$more" \
   "printf '%s\n' 'capabilities:' '  - type: com.docker.sandbox/network-policy@1' >glassworks/checks.yaml"
 for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'allow: [example.com]' '"allow": [example.com]' \
