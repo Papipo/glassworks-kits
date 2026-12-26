@@ -56,7 +56,7 @@ refuse_kits_that_ask_for_more() {
     }
     # The only path a kit may give: it narrows its entry.
     hosts && /^ *  paths: \[\/v2\/\*\*\]$/ { next }
-    /[*!]|\\[xuU]/ { no() }
+    /[*!]|\\([xuU]|$)/ { no() }
     /type/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@[12]|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
     /allow/ { hosts = 1; if ($0 !~ /^ *allow:$/) no(); next }
     /^ *(#|$)/ { next }
