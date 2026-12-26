@@ -43,6 +43,31 @@ refuse_yaml_that_isnt_plain_text() {
   done
 }
 
+# A kit may allow hosts by name, to read alone where it gives methods, and bring
+# skills and context. sbx env create --force approves whatever else its YAML asks
+# for, such as the Docker token, on a runner that is signed in to Docker.
+refuse_kits_that_ask_for_more() {
+  more="$(awk '
+    function no() { print FILENAME ": " $0 }
+    # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
+    FILENAME ~ /\/checks\.yaml$/ {
+      if ($0 ~ /schemaVersion|kind|capabilities|type:|allow|!|\\[xuU]/) no()
+      next
+    }
+    # The only path a kit may give: it narrows its entry.
+    hosts && /^ *  paths: \[\/v2\/\*\*\]$/ { next }
+    /[*!]|\\[xuU]/ { no() }
+    /type:/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@[12]|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
+    /allow/ { hosts = 1; if ($0 !~ /^ *allow:$/) no(); next }
+    /^ *(#|$)/ { next }
+    hosts && /^ *(- hosts: \[[a-z0-9.-]+\]|  methods: \[GET, HEAD\])$/ { next }
+    /hosts:|methods:|paths:/ { no() }
+    hosts && /^ *-/ { if ($0 !~ /^ *- [a-z0-9.-]+$/) no(); next }
+    { hosts = 0 }
+  ' */*.yaml)"
+  [ -z "$more" ] || refuse "a kit may ask sbx only for hosts by name, skills and context: $more"
+}
+
 # sbx runs the commands that an environment file can hold, on a runner that is
 # signed in to Docker. So each is refused here if it holds more than it needs.
 refuse_unexpected_environment_files() {
@@ -71,4 +96,5 @@ refuse_attributes
 refuse_links
 refuse_incomplete_kits
 refuse_yaml_that_isnt_plain_text
+refuse_kits_that_ask_for_more
 refuse_unexpected_environment_files
