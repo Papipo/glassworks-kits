@@ -36,6 +36,13 @@ refuse_incomplete_kits() {
   [ -n "$found" ] || refuse "there must be a kit: a folder at the root"
 }
 
+# Another byte, such as a carriage return, can end a line for sbx only.
+refuse_yaml_that_isnt_plain_text() {
+  for file in */*.yaml; do
+    [ "$(LC_ALL=C tr -d '\011\012\040-\176' < "$file" | wc -c)" = 0 ] || refuse "a YAML file may have only printable ASCII, tabs and line ends: $file"
+  done
+}
+
 # sbx runs the commands that an environment file can hold, on a runner that is
 # signed in to Docker. So each is refused here if it holds more than it needs.
 refuse_unexpected_environment_files() {
@@ -43,9 +50,6 @@ refuse_unexpected_environment_files() {
     sandbox="${file#test/}"
     sandbox="${sandbox%.sbxenv.yaml}"
     case "$sandbox" in *[!a-z0-9-]*) refuse "an environment file's name may have only a-z, 0-9 and - before .sbxenv.yaml" ;; esac
-    # Tab, line end and printable ASCII alone: another byte, such as a carriage
-    # return, can end a line for sbx only.
-    [ "$(LC_ALL=C tr -d '\011\012\040-\176' < "$file" | wc -c)" = 0 ] || refuse "an environment file may have only printable ASCII, tabs and line ends: $file"
     kits="$(sed -n 's|^  - source: \.\./\([a-z0-9-]*\)$|\1|p' "$file")"
     {
       printf '%s\n' 'schemaVersion: "1"' "name: kits-test-$sandbox" 'agent: claude' 'workspace: ..' 'kits:'
@@ -66,4 +70,5 @@ refuse_unexpected_environment_files() {
 refuse_attributes
 refuse_links
 refuse_incomplete_kits
+refuse_yaml_that_isnt_plain_text
 refuse_unexpected_environment_files
