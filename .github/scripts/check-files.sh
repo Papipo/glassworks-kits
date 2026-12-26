@@ -44,7 +44,7 @@ refuse_yaml_that_isnt_plain_text() {
 }
 
 # This catches a slip, not a pull request made to get past it: a kit's YAML is still
-# read in review. sbx env create --force approves whatever else its YAML asks for,
+# read in review. sbx env create --force approves whatever its YAML asks for,
 # such as the Docker token, on a runner that is signed in to Docker.
 refuse_kits_that_ask_for_more() {
   more="$(awk '
