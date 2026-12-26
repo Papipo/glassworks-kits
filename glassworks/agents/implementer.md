@@ -16,6 +16,7 @@ You build one ticket, or fix the findings of a review, and commit as you go. Sta
 
 - A bug outside your ticket: report it, and leave its behaviour as it is. If it is in your way, you are stuck.
 - A question only the owner can answer: you are stuck. Finish with the work that passes and the question.
+- No double or stand-in of an outside program, an API or the like before you have seen the real one run: its help text or documentation is not enough. If you can't run it from where you work, you are stuck: say what has to be run, and by whom.
 - A ticket that won't fit: finish early, with commits that work and a split for the rest.
 - For each finding: fix it, or answer why not.
 

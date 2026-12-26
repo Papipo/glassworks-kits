@@ -14,5 +14,6 @@ Read the ticket, the whole spec, the project's `CLAUDE.md` and the documents it 
 Return a plan:
 
 - Vertical slices, in order: for each, the test through an interface the spec's testing decisions name, and the change that makes it pass.
+- If the change depends on something whose real behaviour nobody has seen yet, such as an outside program, an API or a file format, the first slice is a thin one that runs against the real thing. Say what it has to find out.
 - The files each slice touches, and what it reuses, with where it is.
 - Questions only the owner can answer, each with your recommendation.
