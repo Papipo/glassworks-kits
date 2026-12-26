@@ -36,7 +36,7 @@ project_sees_the_libraries() {
 # The python kit's install makes an environment that sees the libraries beside
 # the interpreter.
 installed_project_sees_the_libraries() {
-  python_runs install &&
+  run_listed_command python install &&
     .venv/bin/python -c 'import importlib.util; assert importlib.util.find_spec("torch")'
 }
 

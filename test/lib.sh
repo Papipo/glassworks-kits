@@ -118,6 +118,37 @@ run_check() {
   without_network sh -c "$command"
 }
 
+# run_listed_command KIT NAME [TARGETS [TEST]]: runs the command that the kit's
+# checks.yaml has as a list, where run_check reads a script, for that check or
+# action, or for one named test if NAME is run. TARGETS and TEST fill {targets}
+# and {test}. A list on one line can have no item with a comma.
+run_listed_command() (
+  command=$(awk -v name="$2" '
+    function item(text) { gsub(/^"|"$/, "", text); print text }
+    /^[a-z]/ { on = 0 }
+    /^  - name: / { on = $3 == name }
+    name == "run" && /^  run: / { on = 1 }
+    on && sub(/^ *(command|run): \[/, "") && sub(/\]$/, "") { count = split($0, items, /, /); for (i = 1; i <= count; i++) item(items[i]) }
+    on && sub(/^      - /, "") { item($0) }
+  ' "$root/$1/checks.yaml")
+  [ -n "$command" ] || { echo "no command: $2"; return 1; }
+  targets=${3:-} test=${4:-}
+  # Each line is an argument, taken as it is.
+  set -f
+  IFS='
+'
+  set -- $command
+  for item; do
+    shift
+    case $item in
+      '{targets}') item=$targets ;;
+      '{test}') item=$test ;;
+    esac
+    set -- "$@" "$item"
+  done
+  "$@"
+)
+
 # tests_in_both_browsers: the tests of the project browsers pass, in the current
 # folder with its packages installed. A browser that isn't in the kit can't be fetched.
 tests_in_both_browsers() {
@@ -152,23 +183,6 @@ refuses_urls() {
     esac || return 1
   done
 }
-
-# python_runs NAME: runs the command that the python kit's checks.yaml has for
-# that check or action, a list on one line. An item with a comma in it is one
-# this can't read.
-python_runs() (
-  command=$(awk -v name="  - name: $1" '
-    /^  - name: / { on = $0 == name }
-    on && sub(/^    command: \[/, "") && sub(/\]$/, "") { gsub(/, /, "\n"); gsub(/"/, ""); print }
-  ' "$root/python/checks.yaml")
-  [ -n "$command" ] || { echo "no command: $1"; return 1; }
-  # Each line is an argument, taken as it is.
-  set -f
-  IFS='
-'
-  set -- $command
-  "$@"
-)
 
 # plain_text FILE...: printable ASCII, tabs and newlines only. Another byte,
 # such as a carriage return or a Unicode line break, may split a line for Claude

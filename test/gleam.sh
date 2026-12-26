@@ -60,54 +60,22 @@ rule_is_the_standards() {
   } | diff - "$HOME/.claude/rules/gleam.md"
 }
 
-# gleam_runs NAME [TEST]: runs the command that the gleam kit's checks.yaml has
-# for that check or action, or for one named test if NAME is run. It reads lists
-# on one line or one item a line, but no item with a comma in the first.
-gleam_runs() (
-  command=$(awk -v name="$1" '
-    function item(text) { gsub(/^"|"$/, "", text); print text }
-    /^[a-z]/ { on = 0 }
-    /^  - name: / { on = $3 == name }
-    name == "run" && /^  run: / { on = 1 }
-    on && sub(/^ *(command|run): \[/, "") && sub(/\]$/, "") { count = split($0, items, /, /); for (i = 1; i <= count; i++) item(items[i]) }
-    on && sub(/^      - /, "") { item($0) }
-  ' "$root/gleam/checks.yaml")
-  [ -n "$command" ] || { echo "no command: $1"; return 1; }
-  test=${2:-}
-  # Each line is an argument, taken as it is.
-  set -f
-  IFS='
-'
-  set -- $command
-  for item; do
-    shift
-    case $item in
-      '{targets}') item=erlang ;;
-      '{test}') item=$test ;;
-    esac
-    set -- "$@" "$item"
-  done
-  "$@"
-)
-
-# gleam_refuses TEXT NAME [TEST]: the command that gleam_runs runs fails, and
+# gleam_refuses TEXT NAME [TEST]: the gleam kit's command of that name fails, and
 # prints TEXT.
 gleam_refuses() {
-  text=$1
-  shift
-  if gleam_runs "$@" >"$tmp/refusal" 2>&1; then
+  if run_listed_command gleam "$2" erlang "${3:-}" >"$tmp/refusal" 2>&1; then
     cat "$tmp/refusal"
     return 1
   fi
   cat "$tmp/refusal"
-  grep -qF "$text" "$tmp/refusal"
+  grep -qF "$1" "$tmp/refusal"
 }
 
-# gleam_runs_on_erlang NAME [TEST]: as gleam_runs, in a project whose own target
-# is JavaScript, so only the command's --target can have chosen Erlang.
+# gleam_runs_on_erlang NAME [TEST]: the gleam kit's command of that name passes in a
+# project whose own target is JavaScript, so only its --target can have chosen Erlang.
 gleam_runs_on_erlang() {
   sed -i '1i target = "javascript"' gleam.toml
-  gleam_runs "$@" || return 1
+  run_listed_command gleam "$1" erlang "${2:-}" || return 1
   [ -d build/dev/erlang ] && [ ! -e build/dev/javascript ] || { echo "not built for Erlang alone:"; ls build/dev; return 1; }
 }
 
@@ -124,17 +92,17 @@ tests_the_project() {
 }
 
 asks_for_unitest() {
-  gleam_runs unitest || return 1
+  run_listed_command gleam unitest || return 1
   sed -i '/^unitest/d' gleam.toml
   gleam_refuses 'no unitest' unitest || return 1
   rm -r test
-  gleam_runs unitest
+  run_listed_command gleam unitest
 }
 
 formats_a_file() {
   echo 'pub fn  badly( ) { 1 }' >src/badly.gleam
   ! gleam format --check || return 1
-  gleam_runs format && gleam format --check
+  run_listed_command gleam format && gleam format --check
 }
 
 # Of two tests one fails, so the exit status tells which of them ran.

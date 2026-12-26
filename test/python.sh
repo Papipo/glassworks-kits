@@ -17,7 +17,7 @@ tests_a_python_project() {
 
 # The environment is on the image's interpreter and holds what uv.lock lists.
 python_installs() {
-  python_runs install &&
+  run_listed_command python install &&
     [ "$(.venv/bin/python -c 'import sys; print(sys.prefix, sys.base_prefix)')" = "$PWD/.venv /usr" ] &&
     [ -x .venv/bin/pytest ] && [ -x .venv/bin/ruff ]
 }
@@ -28,8 +28,8 @@ install_replaces_a_program() {
   mkdir -p .venv/bin &&
     printf '%s\n' '#!/bin/sh' 'echo "not the locked pytest"' >.venv/bin/pytest &&
     chmod +x .venv/bin/pytest &&
-    python_runs install &&
-    printed=$(python_runs test) &&
+    run_listed_command python install &&
+    printed=$(run_listed_command python test) &&
     echo "$printed" &&
     echo "$printed" | grep -q '^1 passed'
 }
@@ -100,9 +100,9 @@ check "the python kit's test runs the locked pytest, not a program that was in .
 check "the python kit's install replaces a .venv that is a link, and leaves alone the folder it points at" install_replaces_a_link
 check "the python kit's install replaces a .venv that is a file" install_replaces_a_file
 check "the python kit's install replaces a .venv that is a folder and no environment" install_replaces_a_folder
-check "the python kit's test passes" python_runs test
-check "the python kit's lint passes" python_runs lint
-check "the python kit's format formats a file" ruff_formats python_runs format
+check "the python kit's test passes" run_listed_command python test
+check "the python kit's lint passes" run_listed_command python lint
+check "the python kit's format formats a file" ruff_formats run_listed_command python format
 check "the python kit's install keeps to the image's interpreter for a project that asks for another" install_keeps_to_the_images_interpreter
 
 exit "$failed"
