@@ -694,6 +694,8 @@ check "an environment file with lifecycle commands is refused" files_refused "ho
   "echo 'lifecycle: {}' >>test/node.sbxenv.yaml"
 check "an environment file with a key after a carriage return in a comment is refused" files_refused 'may have only printable ASCII' \
   "printf '# x\\rlifecycle: {}\\n' >>test/node.sbxenv.yaml"
+check "a kit's YAML with a key after a carriage return in a comment is refused" files_refused 'may have only printable ASCII' \
+  "printf '# x\\rcapabilities: []\\n' >>node/node.yaml"
 check "an environment file without its own kit is refused" files_refused 'the sandbox node must have the kit node' \
   "sed -i 's|- source: ../node\$|- source: ../bun|' test/node.sbxenv.yaml"
 check "an environment file with a kit that is no folder is refused" files_refused 'names the kit nothing, which must have' \
