@@ -668,6 +668,9 @@ for key in '"type": ' 'type : ' '? type\n    : ' '? "ty\\\n      pe"\n    : '; d
   check "a kit asking for another kind of thing by the key $key is refused" files_refused "$more" \
     "sed -i 's/- type: \(.*\)network-policy@1\$/- $key\1credentials@1/' node/node.yaml"
 done
+check "a kit named checks is refused another kind of thing" files_refused "$more" \
+  "mkdir checks && cp test/node.sh test/checks.sh && sed 's/node/checks/' test/node.sbxenv.yaml >test/checks.sbxenv.yaml &&
+    printf '%s\n' '? \"capa\\' '  bilities\"' ': - ? \"ty\\' '      pe\"' '    : com.docker.sandbox/credentials@1' >checks/checks.yaml"
 check "a checks.yaml in any kit is refused a capability" files_refused "$more" \
   "printf '%s\n' 'capabilities:' '  - type: com.docker.sandbox/network-policy@1' >glassworks/checks.yaml"
 for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'allow: [example.com]' '"allow": [example.com]' \
