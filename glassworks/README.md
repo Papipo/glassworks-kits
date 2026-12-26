@@ -19,4 +19,4 @@ To update a copy, put the new version's files over it, `LICENSE` included, make 
 
 ## gitleaks
 
-`gitleaks`, from its official release, in `/usr/local/bin`: glassworks' own secrets check runs it, and a sandbox can't download it. Set the args `gitleaksVersion`, `gitleaksSha256Amd64` and `gitleaksSha256Arm64` together.
+`gitleaks`, from its official release, in `/usr/local/bin`: glassworks' own secrets check runs it. Set the args `gitleaksVersion`, `gitleaksSha256Amd64` and `gitleaksSha256Arm64` together.

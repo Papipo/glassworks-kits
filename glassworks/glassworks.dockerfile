@@ -43,4 +43,4 @@ RUN set -eu; \
 
 FROM scratch
 COPY --from=build /out/ /
-COPY --from=gitleaks /out/ /
+COPY --from=gitleaks /out/usr/local/bin/gitleaks /usr/local/bin/gitleaks
