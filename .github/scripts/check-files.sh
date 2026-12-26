@@ -51,13 +51,13 @@ refuse_kits_that_ask_for_more() {
     function no() { print FILENAME ": " $0 }
     # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
     FILENAME ~ /\/checks\.yaml$/ {
-      if ($0 ~ /schemaVersion|kind|capabilities|type:|allow|!|\\[xuU]/) no()
+      if ($0 ~ /schemaVersion|kind|capabilities|type|allow|!|\\[xuU]/) no()
       next
     }
     # The only path a kit may give: it narrows its entry.
     hosts && /^ *  paths: \[\/v2\/\*\*\]$/ { next }
     /[*!]|\\[xuU]/ { no() }
-    /type:/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@[12]|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
+    /type/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@[12]|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
     /allow/ { hosts = 1; if ($0 !~ /^ *allow:$/) no(); next }
     /^ *(#|$)/ { next }
     hosts && /^ *(- hosts: \[[a-z0-9.-]+\]|  methods: \[GET, HEAD\])$/ { next }
