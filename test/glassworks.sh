@@ -653,29 +653,29 @@ check "an environment file with lifecycle commands is refused" files_refused "ho
   "echo 'lifecycle: {}' >>test/node.sbxenv.yaml"
 check "an environment file with a key after a carriage return in a comment is refused" files_refused 'may have only printable ASCII' \
   "printf '# x\\rlifecycle: {}\\n' >>test/node.sbxenv.yaml"
-more='a kit may ask sbx only for'
-check "a kit allowing hosts by a wildcard is refused" files_refused "$more" \
+asks_for_more='a kit may ask sbx only for'
+check "a kit allowing hosts by a wildcard is refused" files_refused "$asks_for_more" \
   "sed -i 's/- registry\.npmjs\.org\$/- \"*.npmjs.org\"/' node/node.yaml"
-check "a kit allowing a host for writing is refused" files_refused "$more" \
+check "a kit allowing a host for writing is refused" files_refused "$asks_for_more" \
   "sed -i 's/methods: \[GET, HEAD\]\$/methods: [GET, HEAD, POST]/' gleam/gleam.yaml"
-check "a kit allowing hosts by path is refused" files_refused "$more" \
+check "a kit allowing hosts by path is refused" files_refused "$asks_for_more" \
   "sed -i 's/^\( *\)methods: .*/&\n\1paths: [\/api]/' gleam/gleam.yaml"
-check "an entry that isn't a host's name, after one with methods, is refused" files_refused "$more" \
+check "an entry that isn't a host's name, after one with methods, is refused" files_refused "$asks_for_more" \
   "sed -i 's/^\( *\)  methods: .*/&\n\1- Hex.pm/' gleam/gleam.yaml"
-check "a kit asking sbx for another kind of thing is refused" files_refused "$more" \
+check "a kit asking sbx for another kind of thing is refused" files_refused "$asks_for_more" \
   "sed -i 's/network-policy@1\$/credentials@1/' node/node.yaml"
 for key in '"type": ' 'type : ' '? type\n    : ' '? "ty\\\n      pe"\n    : '; do
-  check "a kit asking for another kind of thing by the key $key is refused" files_refused "$more" \
+  check "a kit asking for another kind of thing by the key $key is refused" files_refused "$asks_for_more" \
     "sed -i 's/- type: \(.*\)network-policy@1\$/- $key\1credentials@1/' node/node.yaml"
 done
-check "a kit named checks is refused another kind of thing" files_refused "$more" \
+check "a kit named checks is refused another kind of thing" files_refused "$asks_for_more" \
   "mkdir checks && cp test/node.sh test/checks.sh && sed 's/node/checks/' test/node.sbxenv.yaml >test/checks.sbxenv.yaml &&
     printf '%s\n' '? \"capa\\' '  bilities\"' ': - ? \"ty\\' '      pe\"' '    : com.docker.sandbox/credentials@1' >checks/checks.yaml"
-check "a checks.yaml in any kit is refused a capability" files_refused "$more" \
+check "a checks.yaml in any kit is refused a capability" files_refused "$asks_for_more" \
   "printf '%s\n' 'capabilities:' '  - type: com.docker.sandbox/network-policy@1' >glassworks/checks.yaml"
 for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'allow: [example.com]' '"allow": [example.com]' \
   'x: y --allow-z' 'x: !x y' 'x: "\x61"' 'x: "\u0061"' 'x: "\U00000061"'; do
-  check "a checks.yaml holding $slip is refused" files_refused "$more" "printf '%s\n' '$slip' >>node/checks.yaml"
+  check "a checks.yaml holding $slip is refused" files_refused "$asks_for_more" "printf '%s\n' '$slip' >>node/checks.yaml"
 done
 check "a kit's YAML with a key after a carriage return in a comment is refused" files_refused 'may have only printable ASCII' \
   "printf '# x\\rcapabilities: []\\n' >>node/node.yaml"
