@@ -3,10 +3,31 @@ schemaVersion: "3"
 displayName: glassworks
 description: >-
   The agents of glassworks' runs and interactive sessions, where Claude Code
-  reads a user's own, the skill they share, and the skills tdd and
-  diagnosing-bugs.
+  reads a user's own, the skill they share, the skills tdd and
+  diagnosing-bugs, and gitleaks from its official release, verified against a
+  checksum kept here, in /usr/local/bin.
 kind: mixin
 version: "0.1.0"
+
+args:
+  gitleaksVersion:
+    default: "8.30.1"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: gitleaks release to install; set together with the two checksums
+    buildArg: GITLEAKS_VERSION
+  gitleaksSha256Amd64:
+    default: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    pattern: '^[0-9a-f]{64}$'
+    description: sha256 of that release's linux_x64 archive
+    buildArg: GITLEAKS_SHA256_AMD64
+  gitleaksSha256Arm64:
+    default: "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080"
+    pattern: '^[0-9a-f]{64}$'
+    description: sha256 of that release's linux_arm64 archive
+    buildArg: GITLEAKS_SHA256_ARM64
+
+provides:
+  - "gitleaks@${{ kit.args.gitleaksVersion }}"
 
 capabilities:
   # No entry is optional: glassworks-agents keeps the agents off GitHub, and the
