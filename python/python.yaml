@@ -9,12 +9,14 @@ kind: mixin
 version: "0.1.0"
 
 capabilities:
-  - type: com.docker.sandbox/network-policy@1
+  - type: com.docker.sandbox/network-policy@2
     config:
       runtime:
         allow:
-          - pypi.org
-          - files.pythonhosted.org
+          - hosts: [pypi.org]
+            methods: [GET, HEAD]
+          - hosts: [files.pythonhosted.org]
+            methods: [GET, HEAD]
 
   - type: com.docker.sandbox/agent-context@2
     optional: true
