@@ -58,7 +58,8 @@ sbx_refused() {
 # refuses a POST, and a GET that names another site in its Host header.
 is_only_read() {
   host=${1#https://} && host=${host%%/*}
-  no_method="Approval required for $host:443\."
+  # sbx words it the second way for registry-1.docker.io, the one host with paths.
+  no_method="\(Approval required for $host:443\.\|Blocked by HTTP policy: http:domain $host:443\)"
   other_host='Host header does not match CONNECT request'
   ask "$1" && ! sbx_refused "$no_method" && ! sbx_refused "$other_host" &&
     ask "$1" -X POST && sbx_refused "$no_method" &&
