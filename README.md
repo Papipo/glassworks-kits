@@ -22,7 +22,7 @@ Each kit is tested in a sandbox of its own: `test/KIT.sbxenv.yaml` declares it, 
 
 One more sandbox, `playwright-image-tools`, has two kits that can break each other: both bring libraries, and `playwright` replaces the loader's list of them. Its script checks only that. It isn't `playwright`'s own sandbox with a kit more, because `image-tools` brings libraries that a browser needs, and would hide one missing from `playwright`.
 
-Every folder at the root but `test` is a kit, hidden ones aside, and needs `KIT/KIT.yaml`, `test/KIT.sbxenv.yaml` and `test/KIT.sh`. An environment file holds its sandbox's name and its kits, and nothing else, such as `lifecycle` commands. A sandbox named after a kit has that kit, and one named after none has two or more. Every YAML file is printable ASCII. Git holds no `.gitattributes` and no symbolic link. CI's first job refuses what breaks these rules, by [`check-files.sh`](.github/scripts/check-files.sh). A kit's YAML asks sbx only for hosts by name, skills and context: there the script catches a slip, and review reads the rest.
+Every folder at the root but `test` is a kit, hidden ones aside, and needs `KIT/KIT.yaml`, `test/KIT.sbxenv.yaml` and `test/KIT.sh`. An environment file holds its sandbox's name and its kits, and nothing else, such as `lifecycle` commands. A sandbox named after a kit has that kit, and one named after none has two or more. Every YAML file is printable ASCII. Git holds no `.gitattributes` and no symbolic link. CI's first job refuses what breaks these rules, by [`check-files.sh`](.github/scripts/check-files.sh). The job runs the main branch's copy of that script and of [`choose-sandboxes.sh`](.github/scripts/choose-sandboxes.sh), so a pull request that changes one is still checked by the main branch's. A kit's YAML asks sbx only for hosts by name, skills and context: there the script catches a slip, and review reads the rest.
 
 Beyond that pair, the kits are not all tried together: `test/glassworks.sh` refuses another kit that names glassworks' agents or has a skill of another's name, but any other file that a kit replaces shows only if a sandbox that holds both checks it.
 
@@ -40,7 +40,7 @@ rm -rf "$copy"
 
 In CI, `.github/workflows/test.yml` runs one job a sandbox, side by side, for the sandboxes that a pull request touches: `glassworks` always, those whose environment file names a kit with a changed file, and those whose own script or environment file it changes. Any other changed file, such as `test/lib.sh` or one at the root, runs them all. A pull request into another branch than `main` fails in the first job: that branch could supply tests that pass whatever happens. The first job's log says which sandboxes run, and why.
 
-The required check is `tests-into-main`, which waits for them and passes only if each did. The ruleset has to require that name and not `test`, which a commit older than this workflow can earn in another branch. The jobs need a Docker access token that can only read public repositories as the secret `DOCKER_PAT`, and your Docker username as the variable `DOCKER_USERNAME`.
+The required check is `tests-into-main`, which waits for them and passes only if each did. The ruleset has to require that name and not `test`, which a commit older than this workflow can earn in another branch. The jobs need a Docker access token that can only read public repositories as the secret `DOCKER_HUB_TOKEN`, and your Docker username as the variable `DOCKER_USERNAME`.
 
 ## Secrets
 
