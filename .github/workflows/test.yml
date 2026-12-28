@@ -31,8 +31,12 @@ jobs:
         run: |
           git merge-base --is-ancestor HEAD^1 refs/remotes/origin/main || { echo "the merge isn't into main: its base could supply tests that pass whatever happens" >&2; exit 1; }
       # Before the job sandbox, whose runner is signed in to Docker, reads these files.
+      # This step and "Choose the sandboxes" run the main branch's copy of their script,
+      # so that a pull request's change to a script can't affect its own run.
       - name: Check the files
-        run: bash .github/scripts/check-files.sh
+        run: |
+          git cat-file blob refs/remotes/origin/main:.github/scripts/check-files.sh > "$RUNNER_TEMP/check-files.sh"
+          bash "$RUNNER_TEMP/check-files.sh"
       # A moved file is listed under both names, and a submodule even where
       # .gitmodules says to ignore it. The -- is for a file named HEAD.
       - name: List the changed files
@@ -40,7 +44,9 @@ jobs:
       # A pull request starts only the sandboxes that its files can break.
       - name: Choose the sandboxes
         id: sandboxes
-        run: bash .github/scripts/choose-sandboxes.sh "$RUNNER_TEMP/changed"
+        run: |
+          git cat-file blob refs/remotes/origin/main:.github/scripts/choose-sandboxes.sh > "$RUNNER_TEMP/choose-sandboxes.sh"
+          bash "$RUNNER_TEMP/choose-sandboxes.sh" "$RUNNER_TEMP/changed"
 
   sandbox:
     needs: list
@@ -91,8 +97,8 @@ jobs:
       - name: Sign in to Docker
         env:
           DOCKER_USERNAME: ${{ vars.DOCKER_USERNAME }}
-          DOCKER_PAT: ${{ secrets.DOCKER_PAT }}
-        run: printf '%s' "$DOCKER_PAT" | sbx login --username "$DOCKER_USERNAME" --password-stdin
+          DOCKER_HUB_TOKEN: ${{ secrets.DOCKER_HUB_TOKEN }}
+        run: printf '%s' "$DOCKER_HUB_TOKEN" | sbx login --username "$DOCKER_USERNAME" --password-stdin
       # In the sandbox, no host but those the kits allow, so one missing from them shows.
       - run: sbx policy init deny-all
       - run: sbx env create --force "$RUNNER_TEMP/kits/test/$SANDBOX.sbxenv.yaml"
