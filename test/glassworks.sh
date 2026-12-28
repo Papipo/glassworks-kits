@@ -673,6 +673,8 @@ check "a kit allowing a host by an entry without methods is refused" files_refus
   "sed -i '/methods: /d' node/node.yaml"
 check "a kit allowing a host by its bare name is refused" files_refused "$asks_for_more" \
   "sed -i -e 's/- hosts: \[\(.*\)\]\$/- \1/' -e '/methods: /d' node/node.yaml"
+check "a kit with an allow inside its list of hosts is refused" files_refused "$asks_for_more" \
+  "sed -i 's/^\( *\)  methods: .*/&\n\1  allow:\n\1  note: x\n\1- evil.example/' node/node.yaml"
 check "a kit allowing hosts by path is refused" files_refused "$asks_for_more" \
   "sed -i 's/^\( *\)methods: .*/&\n\1paths: [\/api]/' gleam/gleam.yaml"
 check "an entry with methods whose host's name has a capital is refused" files_refused "$asks_for_more" \
