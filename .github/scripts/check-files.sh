@@ -68,7 +68,7 @@ refuse_kits_that_ask_for_more() {
     hosts && /^ *  paths: \[\/v2\/\*\*\]$/ { next }
     /[*!]|\\([xuU]|$)/ { no() }
     /type/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@2|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
-    /allow/ { hosts = 1; allow_indent = indent(); if ($0 !~ /^ *allow:$/) no(); next }
+    /allow/ { if ((hosts && indent() > allow_indent) || $0 !~ /^ *allow:$/) no(); hosts = 1; allow_indent = indent(); next }
     /^ *(#|$)/ { next }
     hosts && /^ *- hosts: \[[a-z0-9.-]+\]$/ { without_methods = FILENAME ": " $0; methods_indent = indent() + 2; next }
     /hosts:|methods:|paths:/ { no() }
