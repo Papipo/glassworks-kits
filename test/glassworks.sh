@@ -231,6 +231,14 @@ no_kit_names_ubuntu() {
   done
 }
 
+sbx_refusal_is_literal() {
+  status=403
+  echo 'Approval required for a.example:443.' >"$tmp/body"
+  sbx_refused 'Approval required for a.example:443.' || return 1
+  echo 'Approval required for a-example:443.' >"$tmp/body"
+  ! sbx_refused 'Approval required for a.example:443.'
+}
+
 # What find can't look into, agent_cannot_write hasn't checked.
 folder_the_agent_cannot_read_is_no_pass() {
   closed=$tmp/closed
@@ -651,6 +659,7 @@ check "a kit made from an Ubuntu image is refused" refused no_kit_names_ubuntu \
   "sed -i 's/^FROM node:[^ ]*/FROM Ubuntu:26.04/' node/node.dockerfile"
 check "the playwright kit is built on the node kit's Node.js" kits_agree node playwright version=nodeVersion digest=nodeDigest
 check "a folder that the agent can't read doesn't pass as one it can't write in" folder_the_agent_cannot_read_is_no_pass
+check "a refusal of sbx's for another host isn't taken for this one's" sbx_refusal_is_literal
 
 check "the kits' files pass CI's first job" files_pass
 check "a .gitattributes at the root is refused" files_refused 'git must hold no .gitattributes' "echo '* text' >.gitattributes"
