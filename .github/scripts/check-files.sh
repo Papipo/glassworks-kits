@@ -36,10 +36,11 @@ refuse_incomplete_kits() {
   [ -n "$found" ] || refuse "there must be a kit: a folder at the root"
 }
 
-# Another byte, such as a carriage return, can end a line for sbx only.
+# Another byte, such as a carriage return, can end a line for sbx only. A line of only
+# a tab would end the list of hosts for the check below, and maybe not for sbx.
 refuse_yaml_that_isnt_plain_text() {
   for file in */*.yaml; do
-    [ "$(LC_ALL=C tr -d '\011\012\040-\176' < "$file" | wc -c)" = 0 ] || refuse "a YAML file may have only printable ASCII, tabs and line ends: $file"
+    [ "$(LC_ALL=C tr -d '\012\040-\176' < "$file" | wc -c)" = 0 ] || refuse "a YAML file may have only printable ASCII and line ends: $file"
   done
 }
 
