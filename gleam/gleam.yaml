@@ -2,9 +2,9 @@
 schemaVersion: "3"
 displayName: Gleam
 description: >-
-  The Gleam compiler from the official release, verified against a checksum kept here,
-  in /usr/local/bin; Gleam's conventions as a rule and as skills. Erlang-target
-  projects also need the erlang kit.
+  The Gleam compiler and tarnish, a linter for Gleam, from their official releases,
+  verified against checksums kept here, in /usr/local/bin; Gleam's conventions as a
+  rule and as skills. Erlang-target projects also need the erlang kit.
 sourceUrl: https://github.com/gleam-lang/gleam
 kind: mixin
 version: "0.1.0"
@@ -25,9 +25,25 @@ args:
     pattern: '^[0-9a-f]{64}$'
     description: sha256 of that release's aarch64-unknown-linux-musl archive
     buildArg: GLEAM_SHA256_ARM64
+  tarnishVersion:
+    default: "1.1.0"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: tarnish release to install; set together with its two checksums
+    buildArg: TARNISH_VERSION
+  tarnishSha256Amd64:
+    default: "52ebdc77fff8a8a76f72dd8c694ededde93ae926156a99bfdec8fa877d4a9b3a"
+    pattern: '^[0-9a-f]{64}$'
+    description: sha256 of that release's amd64-linux program
+    buildArg: TARNISH_SHA256_AMD64
+  tarnishSha256Arm64:
+    default: "31bdf686c83e62d0f7ab9bfa4780c4f2a57f421dfec91ec89cded76de8143e3a"
+    pattern: '^[0-9a-f]{64}$'
+    description: sha256 of that release's aarch64-linux program
+    buildArg: TARNISH_SHA256_ARM64
 
 provides:
   - "gleam@${{ kit.args.version }}"
+  - "tarnish@${{ kit.args.tarnishVersion }}"
 
 integrates:
   - erlang
@@ -67,5 +83,7 @@ capabilities:
         ## Gleam
 
         This sandbox has the `gleam` compiler under `/usr/local/bin`, and `gleam-cover FILE [ARGUMENT...]`, which gives the arguments to unitest and writes which lines a package's tests ran. Erlang-target projects also need the `erlang` kit.
+
+        `tarnish`, run in a project's root, lints it. Its rules are set in the project's `gleam.toml`, under `[tools.tarnish.rules]`.
 
         Gleam's conventions are in `/opt/gleam/CODING_STANDARDS.md`: its "Always" rules are requirements, and its "When useful" rules are advice. On the Erlang target, read its rules 28 to 33 and 35 before writing anything that starts a process, and load the skill `gleam-otp`: every process that outlives the function that started it is a child of a supervisor, nothing is spawned unlinked, every wait has a limit, and a process's initialisation returns at once.

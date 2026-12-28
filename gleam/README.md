@@ -4,7 +4,7 @@ The Gleam compiler from its official release, checked against a checksum kept in
 
 ## What the agent gets
 
-- `gleam` and `gleam-cover` in `/usr/local/bin`.
+- `gleam`, `gleam-cover` and `tarnish`, a linter for Gleam, in `/usr/local/bin`.
 - `CODING_STANDARDS.md` as a rule that Claude loads when it works on Gleam files. It's also in `/opt/gleam/`.
 - Two skills, loaded when the work calls for them: `gleam-otp` (processes) and `lustre`. The skill for SQL, `sql-squirrel-parrot`, is in the `sql` kit.
 - Network: `gleam.run`, `repo.hex.pm` and `hexdocs.pm`, and `hex.pm` for reading only. sbx allows what any rule allows, so a machine's own policy or another kit that allows `hex.pm` lifts that limit.
@@ -29,7 +29,7 @@ The folders under `worktree`, `build/packages` and `build/dev`, are written by t
 
 ## Args
 
-`version` is the Gleam release, and `sha256Amd64` and `sha256Arm64` are the checksums of its two Linux archives: set the three together. A version with no release, or a checksum that doesn't match, fails the image's build.
+`version` is the Gleam release, and `sha256Amd64` and `sha256Arm64` are the checksums of its two Linux archives: set the three together. A version with no release, or a checksum that doesn't match, fails the image's build. `tarnishVersion`, `tarnishSha256Amd64` and `tarnishSha256Arm64` are set together in the same way.
 
 ## Hex's rate limit
 
