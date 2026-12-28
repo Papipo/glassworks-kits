@@ -27,6 +27,8 @@ checks:
       - sh
       - -c
       - |
+        # tarnish passes a project whose packages are missing.
+        gleam deps download || exit
         tarnish
 actions:
   - name: format
