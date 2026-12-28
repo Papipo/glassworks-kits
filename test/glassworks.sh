@@ -675,8 +675,8 @@ check "a kit allowing a host by its bare name is refused" files_refused "$asks_f
   "sed -i -e 's/- hosts: \[\(.*\)\]\$/- \1/' -e '/methods: /d' node/node.yaml"
 check "a kit allowing hosts by path is refused" files_refused "$asks_for_more" \
   "sed -i 's/^\( *\)methods: .*/&\n\1paths: [\/api]/' gleam/gleam.yaml"
-check "an entry that isn't a host's name, after one with methods, is refused" files_refused "$asks_for_more" \
-  "sed -i 's/^\( *\)  methods: .*/&\n\1- Hex.pm/' gleam/gleam.yaml"
+check "an entry with methods whose host's name has a capital is refused" files_refused "$asks_for_more" \
+  "sed -i 's/^\( *\)  methods: .*/&\n\1- hosts: [Hex.pm]\n&/' gleam/gleam.yaml"
 check "a kit asking for its hosts under network-policy@1 is refused" files_refused "$asks_for_more" \
   "sed -i 's/network-policy@2\$/network-policy@1/' node/node.yaml"
 check "a kit asking sbx for another kind of thing is refused" files_refused "$asks_for_more" \
