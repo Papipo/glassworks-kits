@@ -669,6 +669,10 @@ check "a kit allowing hosts by a wildcard is refused" files_refused "$asks_for_m
   "sed -i 's/\[registry\.npmjs\.org\]\$/[\"*.npmjs.org\"]/' node/node.yaml"
 check "a kit allowing a host for writing is refused" files_refused "$asks_for_more" \
   "sed -i 's/methods: \[GET, HEAD\]\$/methods: [GET, HEAD, POST]/' gleam/gleam.yaml"
+check "a kit allowing a host by an entry without methods is refused" files_refused "$asks_for_more" \
+  "sed -i '/methods: /d' node/node.yaml"
+check "a kit allowing a host by its bare name is refused" files_refused "$asks_for_more" \
+  "sed -i -e 's/- hosts: \[\(.*\)\]\$/- \1/' -e '/methods: /d' node/node.yaml"
 check "a kit allowing hosts by path is refused" files_refused "$asks_for_more" \
   "sed -i 's/^\( *\)methods: .*/&\n\1paths: [\/api]/' gleam/gleam.yaml"
 check "an entry that isn't a host's name, after one with methods, is refused" files_refused "$asks_for_more" \
