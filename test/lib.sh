@@ -48,21 +48,27 @@ ask() {
   echo
 }
 
-# sbx_refused TEXT: the last answer is a refusal of sbx's that starts with TEXT. Its
-# status isn't enough: a CDN may answer a 403 of its own.
+# sbx_refused TEXT...: the last answer is a refusal of sbx's that starts with one of
+# these. Its status isn't enough: a CDN may answer a 403 of its own.
 sbx_refused() {
-  [ "$status" = 403 ] && head -n 1 "$tmp/body" | grep -q "^$1"
+  [ "$status" = 403 ] || return 1
+  refusal=$(head -n 1 "$tmp/body")
+  for text; do
+    case $refusal in "$text"*) return 0 ;; esac
+  done
+  return 1
 }
 
 # is_only_read URL: sbx lets a GET of it through, whatever its host answers, and
 # refuses a POST, and a GET that names another site in its Host header.
 is_only_read() {
   host=${1#https://} && host=${host%%/*}
-  # sbx words it the second way for registry-1.docker.io, the one host with paths.
-  no_method="\(Approval required for $host:443\.\|Blocked by HTTP policy: http:domain $host:443\)"
+  by_method="Approval required for $host:443."
+  # sbx words it this way for registry-1.docker.io, the one host with paths.
+  by_path="Blocked by HTTP policy: http:domain $host:443"
   other_host='Host header does not match CONNECT request'
-  ask "$1" && ! sbx_refused "$no_method" && ! sbx_refused "$other_host" &&
-    ask "$1" -X POST && sbx_refused "$no_method" &&
+  ask "$1" && ! sbx_refused "$by_method" "$by_path" && ! sbx_refused "$other_host" &&
+    ask "$1" -X POST && sbx_refused "$by_method" "$by_path" &&
     ask "$1" -H 'Host: example.com' && sbx_refused "$other_host"
 }
 
