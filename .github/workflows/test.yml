@@ -99,6 +99,7 @@ jobs:
           DOCKER_USERNAME: ${{ vars.DOCKER_USERNAME }}
           DOCKER_HUB_TOKEN: ${{ secrets.DOCKER_HUB_TOKEN }}
         run: printf '%s' "$DOCKER_HUB_TOKEN" | sbx login --username "$DOCKER_USERNAME" --password-stdin
+      - run: sbx settings set platform.images.registryMirror mirror.gcr.io
       # In the sandbox, no host but those the kits allow, so one missing from them shows.
       - run: sbx policy init deny-all
       - run: sbx env create --force "$RUNNER_TEMP/kits/test/$SANDBOX.sbxenv.yaml"
