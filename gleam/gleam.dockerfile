@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# The Gleam compiler from its official release, checked against the checksums
-# kept here, and Gleam's conventions, in an image that is only these files.
+# The Gleam compiler and tarnish from their official releases, checked against the
+# checksums kept here, and Gleam's conventions, in an image that is only these files.
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS build
 
 ARG TARGETARCH
@@ -32,6 +32,25 @@ RUN set -eu; \
     install -m 0755 -o 0 -g 0 gleam /out/usr/local/bin/gleam; \
     cd /; rm -rf /tmp/dl; \
     [ "$(/out/usr/local/bin/gleam --version)" = "gleam ${GLEAM_VERSION}" ]
+
+# The release and the sha256 of its two programs: gleam.yaml has the values.
+ARG TARNISH_VERSION
+ARG TARNISH_SHA256_AMD64
+ARG TARNISH_SHA256_ARM64
+
+# The asset's name holds the OTP it was built with, which a new release may change.
+RUN set -eu; \
+    case "$TARGETARCH" in \
+      amd64) arch=amd64; sum="$TARNISH_SHA256_AMD64" ;; \
+      arm64) arch=aarch64; sum="$TARNISH_SHA256_ARM64" ;; \
+      *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    mkdir -p /tmp/dl; \
+    cd /tmp/dl; \
+    curl -fsSL -o tarnish "https://tangled.org/renatillas.dev/tarnish/tags/v${TARNISH_VERSION}/download/tarnish-${arch}-linux-otp-29.1.1"; \
+    echo "$sum  tarnish" | sha256sum -c -; \
+    install -m 0755 -o 0 -g 0 tarnish /out/usr/local/bin/tarnish; \
+    cd /; rm -rf /tmp/dl
 
 COPY --chmod=0644 CODING_STANDARDS.md /out/opt/gleam/CODING_STANDARDS.md
 COPY --chmod=0644 skills/gleam-otp/SKILL.md /out/opt/gleam/skills/gleam-otp/SKILL.md
