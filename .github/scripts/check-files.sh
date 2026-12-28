@@ -51,13 +51,12 @@ refuse_kits_that_ask_for_more() {
   more="$(awk '
     function no() { print FILENAME ": " $0 }
     function indent() { match($0, /^ */); return RLENGTH }
-    # without_methods is an entry whose methods are yet to come: with none it
-    # allows any request, even one to another site of its CDN.
+    # With no methods, an entry allows any request, even one to another site of its CDN.
     function refuse_without_methods() {
-      if (without_methods) print without_methods " (the next line must be methods: [GET, HEAD], aligned with hosts)"
-      without_methods = ""
+      if (awaiting_methods) print awaiting_methods " (the next line must be methods: [GET, HEAD], aligned with hosts)"
+      awaiting_methods = ""
     }
-    FNR > 1 && without_methods && indent() == methods_indent && /^ *methods: \[GET, HEAD\]$/ { without_methods = ""; next }
+    awaiting_methods && indent() == methods_indent && /^ *methods: \[GET, HEAD\]$/ { awaiting_methods = ""; next }
     { refuse_without_methods() }
     # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
     FILENAME ~ /\/checks\.yaml$/ && FILENAME != "checks/checks.yaml" {
@@ -70,7 +69,7 @@ refuse_kits_that_ask_for_more() {
     /type/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@2|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
     /allow/ { if ((hosts && indent() > allow_indent) || $0 !~ /^ *allow:$/) no(); hosts = 1; allow_indent = indent(); next }
     /^ *(#|$)/ { next }
-    hosts && /^ *- hosts: \[[a-z0-9.-]+\]$/ { without_methods = FILENAME ": " $0; methods_indent = indent() + 2; next }
+    hosts && /^ *- hosts: \[[a-z0-9.-]+\]$/ { awaiting_methods = FILENAME ": " $0; methods_indent = indent() + 2; next }
     /hosts:|methods:|paths:/ { no(); next }
     hosts && (/^ *-/ || indent() > allow_indent) { no(); next }
     { hosts = 0 }
