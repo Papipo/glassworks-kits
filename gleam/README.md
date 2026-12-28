@@ -29,7 +29,7 @@ The folders under `worktree`, `build/packages` and `build/dev`, are written by t
 
 ## Args
 
-`version` is the Gleam release, and `sha256Amd64` and `sha256Arm64` are the checksums of its two Linux archives: set the three together. A version with no release, or a checksum that doesn't match, fails the image's build. `tarnishVersion`, `tarnishSha256Amd64` and `tarnishSha256Arm64` are set together in the same way.
+`version` is the Gleam release, and `sha256Amd64` and `sha256Arm64` are the checksums of its two Linux archives: set the three together. A version with no release, or a checksum that doesn't match, fails the image's build. `tarnishVersion`, `tarnishSha256Amd64` and `tarnishSha256Arm64` are set together too, and the release must be one built with OTP 29.1.1, the name the dockerfile fixes.
 
 ## Hex's rate limit
 

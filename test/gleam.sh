@@ -118,7 +118,7 @@ finds_a_function_with_no_annotations() (
   mkdir -p "$tmp/linted/src" && cd "$tmp/linted" &&
     printf '%s\n' 'name = "linted"' 'version = "1.0.0"' >gleam.toml &&
     printf '%s\n' 'pub fn main() -> Nil {' '  Nil' '}' >src/linted.gleam &&
-    without_network tarnish &&
+    without_network tarnish --rule missing-annotation &&
     printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>src/linted.gleam &&
     ! without_network tarnish --rule missing-annotation
 )
