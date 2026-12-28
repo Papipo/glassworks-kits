@@ -8,8 +8,6 @@ The network policy allows three hosts, each for `GET` and `HEAD` only:
 - `auth.docker.io`, which gives the token that the registry asks for, even without an account.
 - `production.cloudfront.docker.com`, where the layers are downloaded from. With no limit, it could be a way to any other site of the same CDN.
 
-sbx allows what any rule allows, so a machine's own policy or another kit that allows one of them lifts its limit.
-
 ## checks.yaml
 
 The step before a project's checks, and the one that undoes it: data that nothing reads yet, and that no sandbox gets.
