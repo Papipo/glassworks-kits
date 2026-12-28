@@ -127,6 +127,17 @@ lints_by_the_projects_rules() (
   [ "$status" -eq 1 ] && grep -qF missing-annotation "$tmp/lint"
 )
 
+refuses_to_lint_without_the_packages() (
+  project_to_lint &&
+    printf '%s\n' '' '[dependencies]' 'gleam_json = ">= 3.0.0 and < 4.0.0"' >>gleam.toml || return 1
+  if run_check gleam lint >"$tmp/lint" 2>&1; then
+    cat "$tmp/lint"
+    return 1
+  fi
+  cat "$tmp/lint"
+  grep -qF gleam_json "$tmp/lint"
+)
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -165,6 +176,7 @@ check "the gleam kit's command for one named test runs that test and no other" r
 check "tarnish is the kit's" come_from /usr/local/bin tarnish
 check "tarnish is the release the kit's YAML names" is_the_release_asked_for tarnish gleam tarnishVersion
 check "the gleam kit's lint finds what the project's rules ask for, and nothing else" lints_by_the_projects_rules
+check "the gleam kit's lint fails when a package is missing, and names it" refuses_to_lint_without_the_packages
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
