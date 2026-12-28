@@ -92,6 +92,8 @@ check "ruff checks a Python project" uv run --frozen ruff check
 check "ruff formats a Python project" ruff_formats uv run --frozen ruff format
 check "the image's interpreter takes no package" interpreter_takes_nothing
 check "uv finds a package in PyPI's index" uv_asks_the_index
+check "pypi.org is only read" is_only_read https://pypi.org/
+check "files.pythonhosted.org is only read" is_only_read https://files.pythonhosted.org/
 
 fresh_project greeting
 check "the python kit's install makes a project's environment on the image's interpreter" python_installs
