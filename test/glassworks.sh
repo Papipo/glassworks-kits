@@ -666,7 +666,7 @@ check "an environment file with a key after a carriage return in a comment is re
   "printf '# x\\rlifecycle: {}\\n' >>test/node.sbxenv.yaml"
 asks_for_more='a kit may ask sbx only for'
 check "a kit allowing hosts by a wildcard is refused" files_refused "$asks_for_more" \
-  "sed -i 's/- registry\.npmjs\.org\$/- \"*.npmjs.org\"/' node/node.yaml"
+  "sed -i 's/\[registry\.npmjs\.org\]\$/[\"*.npmjs.org\"]/' node/node.yaml"
 check "a kit allowing a host for writing is refused" files_refused "$asks_for_more" \
   "sed -i 's/methods: \[GET, HEAD\]\$/methods: [GET, HEAD, POST]/' gleam/gleam.yaml"
 check "a kit allowing hosts by path is refused" files_refused "$asks_for_more" \
@@ -674,10 +674,10 @@ check "a kit allowing hosts by path is refused" files_refused "$asks_for_more" \
 check "an entry that isn't a host's name, after one with methods, is refused" files_refused "$asks_for_more" \
   "sed -i 's/^\( *\)  methods: .*/&\n\1- Hex.pm/' gleam/gleam.yaml"
 check "a kit asking sbx for another kind of thing is refused" files_refused "$asks_for_more" \
-  "sed -i 's/network-policy@1\$/credentials@1/' node/node.yaml"
+  "sed -i 's/network-policy@2\$/credentials@1/' node/node.yaml"
 for key in 'in quotes|"type": ' 'before a space|type : ' 'on a line of its own|? type\n    : ' 'split by a backslash|? "ty\\\n      pe"\n    : '; do
   check "a kit asking for another kind of thing by the key type ${key%%|*} is refused" files_refused "$asks_for_more" \
-    "sed -i 's/- type: \(.*\)network-policy@1\$/- ${key#*|}\1credentials@1/' node/node.yaml"
+    "sed -i 's/- type: \(.*\)network-policy@2\$/- ${key#*|}\1credentials@1/' node/node.yaml"
 done
 check "a kit named checks is refused another kind of thing" files_refused "$asks_for_more" \
   "mkdir checks && cp test/node.sh test/checks.sh && sed 's/node/checks/' test/node.sbxenv.yaml >test/checks.sbxenv.yaml &&

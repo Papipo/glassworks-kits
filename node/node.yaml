@@ -25,11 +25,12 @@ provides:
   - npm
 
 capabilities:
-  - type: com.docker.sandbox/network-policy@1
+  - type: com.docker.sandbox/network-policy@2
     config:
       runtime:
         allow:
-          - registry.npmjs.org
+          - hosts: [registry.npmjs.org]
+            methods: [GET, HEAD]
 
   - type: com.docker.sandbox/agent-context@2
     optional: true
@@ -39,4 +40,4 @@ capabilities:
 
         This sandbox has Node.js with `npm`, `npx` and `corepack` under `/usr/local/bin`, ahead of any other on the `PATH`.
 
-        A project's packages are its own: they come from its `package.json` and its lockfile with `npm ci`, into the project's `node_modules`. Install nothing with `-g`: run a program of a package the project has with `npx --no -- <program>`, which never downloads one, or with a script of `package.json`. A program that fetches a binary when first used (a bundler, a browser) needs its host opened by the sandbox's policy, or a kit that brings the binary.
+        A project's packages are its own: they come from its `package.json` and its lockfile with `npm ci`, into the project's `node_modules`. Install nothing with `-g`: run a program of a package the project has with `npx --no -- <program>`, which never downloads one, or with a script of `package.json`. A program that fetches a binary when first used (a bundler, a browser) needs its host opened by the sandbox's policy, or a kit that brings the binary. `npm audit`, `npm publish` and `npm login` don't work in the sandbox, since they send the registry a POST or a PUT.
