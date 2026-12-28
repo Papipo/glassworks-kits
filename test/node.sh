@@ -31,6 +31,7 @@ check "node is the release the kit's YAML names" is_the_release_asked_for node
 check "npx --no runs a project's program, and installs none" npx_runs_only_the_projects
 check "corepack runs" corepack --version
 check "node fetches from the registry" node_fetches
+check "registry.npmjs.org is only read" is_only_read https://registry.npmjs.org/
 
 fresh_project numbers
 check "a project installs its packages with npm ci, and runs" installs_npm_packages
