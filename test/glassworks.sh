@@ -231,6 +231,14 @@ no_kit_names_ubuntu() {
   done
 }
 
+sbx_refusal_is_literal() {
+  status=403
+  echo 'Approval required for a.example:443.' >"$tmp/body"
+  sbx_refused 'Approval required for a.example:443.' || return 1
+  echo 'Approval required for a-example:443.' >"$tmp/body"
+  ! sbx_refused 'Approval required for a.example:443.'
+}
+
 # What find can't look into, agent_cannot_write hasn't checked.
 folder_the_agent_cannot_read_is_no_pass() {
   closed=$tmp/closed
@@ -425,6 +433,9 @@ files_pass() {
 # files_refused TEXT CHANGE: the check fails, and its log has this text: a refusal
 # for another reason would hide a missing one.
 files_refused() { ! files_pass "$2" && says "$1"; }
+
+# files_refused_once TEXT CHANGE: the check fails, and one line of its log has this text.
+files_refused_once() { ! files_pass "$2" && [ "$(grep -cF -e "$1" "$runner/log")" = 1 ]; }
 
 # A sandbox named pair, of the node kit and of those that this adds.
 pair="sed 's/kits-test-node/kits-test-pair/' test/node.sbxenv.yaml >test/pair.sbxenv.yaml && cp test/node.sh test/pair.sh"
@@ -648,6 +659,7 @@ check "a kit made from an Ubuntu image is refused" refused no_kit_names_ubuntu \
   "sed -i 's/^FROM node:[^ ]*/FROM Ubuntu:26.04/' node/node.dockerfile"
 check "the playwright kit is built on the node kit's Node.js" kits_agree node playwright version=nodeVersion digest=nodeDigest
 check "a folder that the agent can't read doesn't pass as one it can't write in" folder_the_agent_cannot_read_is_no_pass
+check "a refusal of sbx's for another host isn't taken for this one's" sbx_refusal_is_literal
 
 check "the kits' files pass CI's first job" files_pass
 check "a .gitattributes at the root is refused" files_refused 'git must hold no .gitattributes' "echo '* text' >.gitattributes"
@@ -665,14 +677,22 @@ check "an environment file with lifecycle commands is refused" files_refused "ho
 check "an environment file with a key after a carriage return in a comment is refused" files_refused 'may have only printable ASCII' \
   "printf '# x\\rlifecycle: {}\\n' >>test/node.sbxenv.yaml"
 asks_for_more='a kit may ask sbx only for'
-check "a kit allowing hosts by a wildcard is refused" files_refused "$asks_for_more" \
+check "a kit allowing hosts by a wildcard is refused" files_refused_once '*.npmjs.org' \
   "sed -i 's/\[registry\.npmjs\.org\]\$/[\"*.npmjs.org\"]/' node/node.yaml"
-check "a kit allowing a host for writing is refused" files_refused "$asks_for_more" \
-  "sed -i 's/methods: \[GET, HEAD\]\$/methods: [GET, HEAD, POST]/' gleam/gleam.yaml"
-check "a kit allowing a host by an entry without methods is refused" files_refused "$asks_for_more" \
+check "a kit allowing a host for writing is refused" files_refused_once '[GET, HEAD, POST]' \
+  "sed -i 's/methods: \[GET, HEAD\]\$/methods: [GET, HEAD, POST]/' node/node.yaml"
+check "a kit allowing a host by an entry without methods is refused" files_refused 'the next line must be methods: [GET, HEAD], aligned with hosts' \
   "sed -i '/methods: /d' node/node.yaml"
 check "a kit allowing a host by its bare name is refused" files_refused "$asks_for_more" \
   "sed -i -e 's/- hosts: \[\(.*\)\]\$/- \1/' -e '/methods: /d' node/node.yaml"
+check "a kit whose methods aren't aligned with its hosts is refused" files_refused "$asks_for_more" \
+  "sed -i 's/^    \( *methods: \)/\1/' node/node.yaml"
+check "an entry without methods that ends the last file is refused" files_refused "$asks_for_more" \
+  "printf '%s\n' '        allow:' '          - hosts: [example.com]' >>test/sql.sbxenv.yaml"
+check "a kit allowing hosts by a list on a line of its own is refused" files_refused "$asks_for_more" \
+  "sed -i -e 's/- hosts: \(\[.*\]\)\$/\1/' -e '/methods: /d' node/node.yaml"
+check "a kit with an allow inside its list of hosts is refused" files_refused "$asks_for_more" \
+  "sed -i 's/^\( *\)  methods: .*/&\n\1  allow:\n\1  note: x\n\1- evil.example/' node/node.yaml"
 check "a kit allowing hosts by path is refused" files_refused "$asks_for_more" \
   "sed -i 's/^\( *\)methods: .*/&\n\1paths: [\/api]/' gleam/gleam.yaml"
 check "an entry with methods whose host's name has a capital is refused" files_refused "$asks_for_more" \
@@ -696,6 +716,8 @@ for slip in 'schemaVersion: "3"' 'kind: mixin' 'capabilities: []' 'type: x' 'all
 done
 check "a kit's YAML with a key after a carriage return in a comment is refused" files_refused 'may have only printable ASCII' \
   "printf '# x\\rcapabilities: []\\n' >>node/node.yaml"
+check "a kit's YAML with a tab is refused" files_refused 'may have only printable ASCII' \
+  "sed -i 's/^\( *\)  methods: .*/&\n\t\n\1- evil.example/' node/node.yaml"
 check "an environment file without its own kit is refused" files_refused 'the sandbox node must have the kit node' \
   "sed -i 's|- source: ../node\$|- source: ../bun|' test/node.sbxenv.yaml"
 check "an environment file with a kit that is no folder is refused" files_refused 'names the kit nothing, which must have' \

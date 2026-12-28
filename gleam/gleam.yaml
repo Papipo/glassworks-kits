@@ -55,7 +55,6 @@ capabilities:
         allow:
           - hosts: [gleam.run]
             methods: [GET, HEAD]
-          # A POST there can publish a package.
           - hosts: [hex.pm]
             methods: [GET, HEAD]
           - hosts: [repo.hex.pm]
