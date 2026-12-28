@@ -426,6 +426,9 @@ files_pass() {
 # for another reason would hide a missing one.
 files_refused() { ! files_pass "$2" && says "$1"; }
 
+# files_refused_once TEXT CHANGE: the check fails, and one line of its log has this text.
+files_refused_once() { ! files_pass "$2" && [ "$(grep -cF -e "$1" "$runner/log")" = 1 ]; }
+
 # A sandbox named pair, of the node kit and of those that this adds.
 pair="sed 's/kits-test-node/kits-test-pair/' test/node.sbxenv.yaml >test/pair.sbxenv.yaml && cp test/node.sh test/pair.sh"
 
@@ -665,10 +668,10 @@ check "an environment file with lifecycle commands is refused" files_refused "ho
 check "an environment file with a key after a carriage return in a comment is refused" files_refused 'may have only printable ASCII' \
   "printf '# x\\rlifecycle: {}\\n' >>test/node.sbxenv.yaml"
 asks_for_more='a kit may ask sbx only for'
-check "a kit allowing hosts by a wildcard is refused" files_refused "$asks_for_more" \
+check "a kit allowing hosts by a wildcard is refused" files_refused_once '*.npmjs.org' \
   "sed -i 's/\[registry\.npmjs\.org\]\$/[\"*.npmjs.org\"]/' node/node.yaml"
-check "a kit allowing a host for writing is refused" files_refused "$asks_for_more" \
-  "sed -i 's/methods: \[GET, HEAD\]\$/methods: [GET, HEAD, POST]/' gleam/gleam.yaml"
+check "a kit allowing a host for writing is refused" files_refused_once '[GET, HEAD, POST]' \
+  "sed -i 's/methods: \[GET, HEAD\]\$/methods: [GET, HEAD, POST]/' node/node.yaml"
 check "a kit allowing a host by an entry without methods is refused" files_refused "$asks_for_more" \
   "sed -i '/methods: /d' node/node.yaml"
 check "a kit allowing a host by its bare name is refused" files_refused "$asks_for_more" \
