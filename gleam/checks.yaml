@@ -20,6 +20,16 @@ checks:
       - sh
       - -c
       - "[ -d test ] || exit 0; grep -qE '^[[:space:]]*unitest[[:space:]]*=' gleam.toml && exit 0; echo 'package has tests and no unitest: the kit runs one test with gleam test -- --test, which only unitest reads; gleeunit runs the whole suite'; exit 1"
+  - name: lint
+    load: light
+    in: "{projects}"
+    command:
+      - sh
+      - -c
+      - |
+        # tarnish passes a project whose packages are missing.
+        gleam deps download || exit
+        tarnish
 actions:
   - name: format
     load: light
