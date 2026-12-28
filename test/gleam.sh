@@ -106,15 +106,25 @@ runs_the_named_test() {
   gleam_refuses failing_test run project_test.failing_test
 }
 
-# The clean project goes first: a tarnish that can't run would look like one that
-# finds something.
-finds_a_function_with_no_annotations() (
-  mkdir -p "$tmp/linted/src" && cd "$tmp/linted" &&
+# project_to_lint: a new project with no dependencies, as the current folder.
+project_to_lint() {
+  cd "$(mktemp -d "$tmp/linted.XXXXXX")" &&
+    mkdir src &&
     printf '%s\n' 'name = "linted"' 'version = "1.0.0"' >gleam.toml &&
-    printf '%s\n' 'pub fn main() -> Nil {' '  Nil' '}' >src/linted.gleam &&
-    without_network tarnish --rule missing-annotation &&
-    printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>src/linted.gleam &&
-    ! without_network tarnish --rule missing-annotation
+    printf '%s\n' 'pub fn main() -> Nil {' '  Nil' '}' >src/linted.gleam
+}
+
+# The project passes before it has the rule, so the kit turns on none of its own.
+lints_by_the_projects_rules() (
+  project_to_lint && run_check gleam lint || return 1
+  printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>src/linted.gleam
+  run_check gleam lint || return 1
+  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
+  run_check gleam lint >"$tmp/lint" 2>&1
+  status=$?
+  cat "$tmp/lint"
+  # tarnish exits with 2 when it couldn't check the code.
+  [ "$status" -eq 1 ] && grep -qF missing-annotation "$tmp/lint"
 )
 
 fresh_project project
@@ -154,7 +164,7 @@ check "the gleam kit's command for one named test runs that test and no other" r
 
 check "tarnish is the kit's" come_from /usr/local/bin tarnish
 check "tarnish is the release the kit's YAML names" is_the_release_asked_for tarnish gleam tarnishVersion
-check "tarnish finds a function with no annotations, with no network" finds_a_function_with_no_annotations
+check "the gleam kit's lint finds what the project's rules ask for, and nothing else" lints_by_the_projects_rules
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
