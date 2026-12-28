@@ -26,17 +26,17 @@ args:
     description: sha256 of that release's aarch64-unknown-linux-musl archive
     buildArg: GLEAM_SHA256_ARM64
   tarnishVersion:
-    default: "1.1.0"
+    default: "1.2.0"
     pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
     description: tarnish release to install; set together with its two checksums
     buildArg: TARNISH_VERSION
   tarnishSha256Amd64:
-    default: "52ebdc77fff8a8a76f72dd8c694ededde93ae926156a99bfdec8fa877d4a9b3a"
+    default: "68de16592166ac471ceb5f4aeabfde44f23c1b7026af28271e87fb05bbe09bcd"
     pattern: '^[0-9a-f]{64}$'
     description: sha256 of that release's amd64-linux program
     buildArg: TARNISH_SHA256_AMD64
   tarnishSha256Arm64:
-    default: "31bdf686c83e62d0f7ab9bfa4780c4f2a57f421dfec91ec89cded76de8143e3a"
+    default: "6f2c02bfaa9104543f15fae9d1b6d26aa7a0e5fcba113215b1abad6796c406bc"
     pattern: '^[0-9a-f]{64}$'
     description: sha256 of that release's aarch64-linux program
     buildArg: TARNISH_SHA256_ARM64
