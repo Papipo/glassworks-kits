@@ -4,5 +4,7 @@
 . "$(dirname "$0")/lib.sh"
 
 check "rebar3 runs" rebar3 --version
+check "erlang.org is only read" is_only_read https://erlang.org/
+check "www.erlang.org is only read" is_only_read https://www.erlang.org/
 
 exit "$failed"

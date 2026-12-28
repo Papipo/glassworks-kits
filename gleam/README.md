@@ -7,7 +7,7 @@ The Gleam compiler from its official release, checked against a checksum kept in
 - `gleam`, `gleam-cover` and `tarnish`, a linter for Gleam, in `/usr/local/bin`.
 - `CODING_STANDARDS.md` as a rule that Claude loads when it works on Gleam files. It's also in `/opt/gleam/`.
 - Two skills, loaded when the work calls for them: `gleam-otp` (processes) and `lustre`. The skill for SQL, `sql-squirrel-parrot`, is in the `sql` kit.
-- Network: `gleam.run`, `repo.hex.pm` and `hexdocs.pm`, and `hex.pm` for reading only. sbx allows what any rule allows, so a machine's own policy or another kit that allows `hex.pm` lifts that limit.
+- Network: `gleam.run`, `hex.pm`, `repo.hex.pm` and `hexdocs.pm`, for reading only. sbx allows what any rule allows, so a machine's own policy or another kit that allows one of them lifts its limit.
 
 ## Which lines the tests ran
 

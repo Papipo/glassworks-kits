@@ -41,12 +41,6 @@ has_no_compiler() {
   grep -q 'cc: not found' "$tmp/build"
 }
 
-# hex_pm_answers STATUS METHOD: its own answer to a POST is 404, so a 403 is sbx's.
-hex_pm_answers() {
-  got=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -X "$2" https://hex.pm/)
-  [ "$got" = "$1" ] || { echo "$2: $got"; return 1; }
-}
-
 # Rules and skills refer to a rule of the Gleam standards by its number alone.
 gleam_rules_have_unique_numbers() {
   numbers=$(grep -o '^[0-9]*\. ' "$root/gleam/CODING_STANDARDS.md") &&
@@ -171,7 +165,9 @@ check "missing Gleam standards are refused" refused gleam_rules_have_unique_numb
 check "empty Gleam standards are refused" refused gleam_rules_have_unique_numbers \
   ": >gleam/CODING_STANDARDS.md"
 
-check "a GET to hex.pm is answered" hex_pm_answers 200 GET
-check "a POST to hex.pm is refused" hex_pm_answers 403 POST
+check "gleam.run is only read" is_only_read https://gleam.run/
+check "hex.pm is only read" is_only_read https://hex.pm/
+check "repo.hex.pm is only read" is_only_read https://repo.hex.pm/
+check "hexdocs.pm is only read" is_only_read https://hexdocs.pm/
 
 exit "$failed"

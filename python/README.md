@@ -4,7 +4,7 @@ The way to PyPI for the Python and `uv` that the sandbox's image already has in 
 
 The environment is made with `--system-site-packages`, so it sees the libraries another kit put beside the interpreter, such as `python-ml`'s. The project's own packages go on top, from its `uv.lock`.
 
-The network policy allows two hosts:
+The network policy allows two hosts, for reading only:
 
 - `pypi.org`, the index of packages.
 - `files.pythonhosted.org`, where the index's files are.

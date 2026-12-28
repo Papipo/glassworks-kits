@@ -53,12 +53,15 @@ capabilities:
     config:
       runtime:
         allow:
-          - gleam.run
+          - hosts: [gleam.run]
+            methods: [GET, HEAD]
           # A POST there can publish a package.
           - hosts: [hex.pm]
             methods: [GET, HEAD]
-          - repo.hex.pm
-          - hexdocs.pm
+          - hosts: [repo.hex.pm]
+            methods: [GET, HEAD]
+          - hosts: [hexdocs.pm]
+            methods: [GET, HEAD]
 
   # The destination the agent-skill@1 entries need.
   - type: com.docker.sandbox/agent-skills@1

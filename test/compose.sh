@@ -30,6 +30,9 @@ services:
 END
 check "up pulls a service's image and starts it" service_starts
 check "a push to Docker Hub is refused" upload_is_refused
+check "registry-1.docker.io is only read" is_only_read https://registry-1.docker.io/v2/
+check "auth.docker.io is only read" is_only_read https://auth.docker.io/token
+check "production.cloudfront.docker.com is only read" is_only_read https://production.cloudfront.docker.com/
 check "down removes the service" down_removes_the_service
 
 exit "$failed"

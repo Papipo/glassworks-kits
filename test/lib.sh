@@ -39,6 +39,33 @@ without_network() {
   env http_proxy=$nowhere https_proxy=$nowhere HTTP_PROXY=$nowhere HTTPS_PROXY=$nowhere HEX_CDN=$nowhere "$@"
 }
 
+# ask URL CURL_ARGUMENT...: puts the answer's status in $status and its body
+# in $tmp/body, and prints the status and the start of the body, for some are long.
+ask() {
+  status=$(curl -sS --max-time 30 -o "$tmp/body" -w '%{http_code}' "$@") || return 1
+  echo "$* gave $status"
+  head -c 1000 "$tmp/body"
+  echo
+}
+
+# sbx_refused TEXT: the last answer is a refusal of sbx's that starts with TEXT. Its
+# status isn't enough: a CDN may answer a 403 of its own.
+sbx_refused() {
+  [ "$status" = 403 ] && head -n 1 "$tmp/body" | grep -q "^$1"
+}
+
+# is_only_read URL: sbx lets a GET of it through, whatever its host answers, and
+# refuses a POST, and a GET that names another site in its Host header.
+is_only_read() {
+  host=${1#https://} && host=${host%%/*}
+  # sbx words it the second way for registry-1.docker.io, the one host with paths.
+  no_method="\(Approval required for $host:443\.\|Blocked by HTTP policy: http:domain $host:443\)"
+  other_host='Host header does not match CONNECT request'
+  ask "$1" && ! sbx_refused "$no_method" && ! sbx_refused "$other_host" &&
+    ask "$1" -X POST && sbx_refused "$no_method" &&
+    ask "$1" -H 'Host: example.com' && sbx_refused "$other_host"
+}
+
 # come_from FOLDER PROGRAM...: the PATH gives each program from that folder.
 come_from() {
   folder=$1
