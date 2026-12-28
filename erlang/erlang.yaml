@@ -39,12 +39,14 @@ provides:
 
 capabilities:
   # The OTP documentation, for the agent to read.
-  - type: com.docker.sandbox/network-policy@1
+  - type: com.docker.sandbox/network-policy@2
     config:
       runtime:
         allow:
-          - erlang.org
-          - www.erlang.org
+          - hosts: [erlang.org]
+            methods: [GET, HEAD]
+          - hosts: [www.erlang.org]
+            methods: [GET, HEAD]
 
   # The destination the agent-skill@1 entries need.
   - type: com.docker.sandbox/agent-skills@1
