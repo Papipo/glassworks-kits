@@ -30,15 +30,19 @@ covers_nothing() {
   ! gleam-cover "$tmp/cover.json" && [ ! -e "$tmp/cover.json" ]
 }
 
+# fails_saying TEXT COMMAND...: the command fails, and prints TEXT.
+fails_saying() {
+  text=$1
+  shift
+  "$@" >"$tmp/said" 2>&1
+  status=$?
+  cat "$tmp/said"
+  [ "$status" -ne 0 ] && grep -qF "$text" "$tmp/said"
+}
+
 # The build gets as far as compiling the driver's C, and says what is missing.
 has_no_compiler() {
-  gleam deps download || return 1
-  if without_network gleam build >"$tmp/build" 2>&1; then
-    cat "$tmp/build"
-    return 1
-  fi
-  cat "$tmp/build"
-  grep -q 'cc: not found' "$tmp/build"
+  gleam deps download && fails_saying 'cc: not found' without_network gleam build
 }
 
 # Rules and skills refer to a rule of the Gleam standards by its number alone.
@@ -57,12 +61,7 @@ rule_is_the_standards() {
 # gleam_refuses TEXT NAME [TEST]: the gleam kit's command of that name fails, and
 # prints TEXT.
 gleam_refuses() {
-  if run_listed_command gleam "$2" erlang "${3:-}" >"$tmp/refusal" 2>&1; then
-    cat "$tmp/refusal"
-    return 1
-  fi
-  cat "$tmp/refusal"
-  grep -qF "$1" "$tmp/refusal"
+  fails_saying "$1" run_listed_command gleam "$2" erlang "${3:-}"
 }
 
 # gleam_runs_on_erlang NAME [TEST]: the gleam kit's command of that name passes in a
@@ -129,13 +128,8 @@ lints_by_the_projects_rules() (
 
 refuses_to_lint_without_the_packages() (
   project_to_lint &&
-    printf '%s\n' '' '[dependencies]' 'gleam_json = ">= 3.0.0 and < 4.0.0"' >>gleam.toml || return 1
-  if run_check gleam lint >"$tmp/lint" 2>&1; then
-    cat "$tmp/lint"
-    return 1
-  fi
-  cat "$tmp/lint"
-  grep -qF gleam_json "$tmp/lint"
+    printf '%s\n' '' '[dependencies]' 'gleam_json = ">= 3.0.0 and < 4.0.0"' >>gleam.toml &&
+    fails_saying gleam_json run_check gleam lint
 )
 
 fresh_project project
