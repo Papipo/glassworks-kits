@@ -29,6 +29,12 @@ The `lint` check downloads missing packages, then runs `tarnish` with the rules 
 
 The folders under `worktree`, `build/packages` and `build/dev`, are written by the code under test: whoever carries or keeps them trusts them as far as that code.
 
+## tarnish-rules.toml
+
+The default lint rules: every rule of tarnish, turned on. It's in this repository only, not in the image. tarnish doesn't read it: a project with no `[tools.tarnish.rules]` appends it to its own `gleam.toml`, and there sets to `false` each rule it doesn't want.
+
+`abbreviation` and `constant-stack` are commented out because they need settings that only the project can give: which abbreviations to report, and which functions to check.
+
 ## Lint in GitHub Actions
 
 A workflow of a project's repository lints the project with this job, pinned to the full id of a commit on `main`:

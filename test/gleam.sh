@@ -113,18 +113,43 @@ project_to_lint() {
     printf '%s\n' 'pub fn main() -> Nil {' '  Nil' '}' >src/linted.gleam
 }
 
-# The project passes before it has the rule, so the kit turns on none of its own.
-lints_by_the_projects_rules() (
-  project_to_lint && run_check gleam lint || return 1
+# add_unannotated_function: adds one to the project of project_to_lint.
+add_unannotated_function() {
   printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>src/linted.gleam
-  run_check gleam lint || return 1
-  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
+}
+
+# lint_finds_a_missing_annotation: the kit's lint fails in the current folder, and
+# names that rule.
+lint_finds_a_missing_annotation() {
   run_check gleam lint >"$tmp/lint" 2>&1
   status=$?
   cat "$tmp/lint"
   # tarnish exits with 2 when it couldn't check the code.
   [ "$status" -eq 1 ] && grep -qF missing-annotation "$tmp/lint"
+}
+
+# The project passes before it has the rule, so the kit turns on none of its own.
+lints_by_the_projects_rules() (
+  project_to_lint && run_check gleam lint || return 1
+  add_unannotated_function
+  run_check gleam lint || return 1
+  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
+  lint_finds_a_missing_annotation
 )
+
+lints_by_the_kits_defaults() (
+  project_to_lint && cat "$root/gleam/tarnish-rules.toml" >>gleam.toml && run_check gleam lint || return 1
+  add_unannotated_function
+  lint_finds_a_missing_annotation
+)
+
+# The file leaves out the two groups: tarnish applies single rules after them, so a
+# project's conventions = false would do nothing.
+names_every_tarnish_rule() {
+  tarnish explain 2>&1 | sed '1,/^$/d' | grep -vxE 'conventions|misplaced-data' | sort >"$tmp/rules"
+  [ -s "$tmp/rules" ] || { echo "tarnish explain lists no rule"; return 1; }
+  sed -n 's/^\([^ ]*\) = true$/\1/p; s/^# \([^ ]*\) = {.*/\1/p' "$root/gleam/tarnish-rules.toml" | sort | diff "$tmp/rules" -
+}
 
 refuses_to_lint_when_a_package_cant_be_downloaded() (
   project_to_lint &&
@@ -207,6 +232,8 @@ check "tarnish is the kit's" come_from /usr/local/bin tarnish
 check "tarnish is the release the kit's YAML names" is_the_release_asked_for tarnish gleam tarnishVersion
 check "the gleam kit's lint finds what the project's rules ask for, and nothing else" lints_by_the_projects_rules
 check "the gleam kit's lint fails when a package can't be downloaded, and names it" refuses_to_lint_when_a_package_cant_be_downloaded
+check "the gleam kit's default lint rules name every rule of tarnish" names_every_tarnish_rule
+check "the gleam kit's lint passes and fails a project by the default rules" lints_by_the_kits_defaults
 
 check "the gleam kit's lint shows its problems next to the code on GitHub, and only there" shows_problems_next_to_the_code_on_github
 check "the lint workflow refuses a folder with no gleam.toml, and names it" lint_workflow_refuses_a_folder_with_no_project
