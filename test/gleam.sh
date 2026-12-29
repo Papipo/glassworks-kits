@@ -263,9 +263,9 @@ refuses_an_archive_with_another_checksum() {
 }
 
 names_the_variable_that_is_missing() {
-  for name in TARGETARCH GLEAM_VERSION GLEAM_SHA256_AMD64 GLEAM_SHA256_ARM64 \
+  for variable in TARGETARCH GLEAM_VERSION GLEAM_SHA256_AMD64 GLEAM_SHA256_ARM64 \
     TARNISH_VERSION TARNISH_SHA256_AMD64 TARNISH_SHA256_ARM64; do
-    fails_saying "$name: parameter" download_with "$name=" || { echo "$name can be missing"; return 1; }
+    fails_saying "$variable: parameter" download_with "$variable=" || { echo "$variable can be missing"; return 1; }
   done
 }
 
