@@ -126,6 +126,14 @@ lints_by_the_projects_rules() (
   [ "$status" -eq 1 ] && grep -qF missing-annotation "$tmp/lint"
 )
 
+# The file leaves out the two groups: tarnish applies single rules after them, so a
+# project's conventions = false would do nothing.
+names_every_tarnish_rule() {
+  tarnish explain 2>&1 | grep -xE '[a-z-]+' | grep -vxE 'conventions|misplaced-data' | sort >"$tmp/rules"
+  [ -s "$tmp/rules" ] || { echo "tarnish explain lists no rule"; return 1; }
+  sed -n 's/^\([a-z-]*\) = true$/\1/p; s/^# \([a-z-]*\) = {.*/\1/p' "$root/gleam/tarnish-rules.toml" | sort | diff "$tmp/rules" -
+}
+
 refuses_to_lint_when_a_package_cant_be_downloaded() (
   project_to_lint &&
     printf '%s\n' '' '[dependencies]' 'gleam_json = ">= 3.0.0 and < 4.0.0"' >>gleam.toml &&
@@ -171,6 +179,7 @@ check "tarnish is the kit's" come_from /usr/local/bin tarnish
 check "tarnish is the release the kit's YAML names" is_the_release_asked_for tarnish gleam tarnishVersion
 check "the gleam kit's lint finds what the project's rules ask for, and nothing else" lints_by_the_projects_rules
 check "the gleam kit's lint fails when a package can't be downloaded, and names it" refuses_to_lint_when_a_package_cant_be_downloaded
+check "the gleam kit's default lint rules name every rule of tarnish" names_every_tarnish_rule
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
