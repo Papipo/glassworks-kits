@@ -256,6 +256,12 @@ download_with() {
     "$@" sh "$root/gleam/download.sh" "$destination"
 }
 
+refuses_an_archive_with_another_checksum() {
+  download_with || return 1
+  zeros=$(printf '%064d' 0)
+  fails_saying 'gleam.tar.gz: FAILED' download_with GLEAM_SHA256_AMD64="$zeros" && [ ! -e "$destination/gleam" ]
+}
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -309,6 +315,7 @@ check "the lint workflow refuses a project whose manifest.toml is a link" lint_w
 check "the lint workflow runs the kit's lint in the folder given" lints_for_the_workflow
 check "download.sh refuses an archive with another version of gleam, and says so" \
   fails_saying "the archive isn't gleam 2.0.0" download_with GLEAM_VERSION=2.0.0
+check "download.sh installs an archive with the checksum given, and refuses one with another" refuses_an_archive_with_another_checksum
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
