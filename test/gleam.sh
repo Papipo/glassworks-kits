@@ -219,14 +219,10 @@ lint_workflow_refuses_a_folder_with_no_project() (
 
 # It is called from another folder, by a path with a space.
 lints_for_the_workflow() (
-  project_to_lint || return 1
-  mkdir "$tmp/for ci" && cp -R . "$tmp/for ci/project" && cd "$tmp/for ci" || return 1
-  ci_lint project || return 1
-  (cd project && add_unannotated_function && require_annotations) || return 1
-  ci_lint project >"$tmp/lint" 2>&1
-  status=$?
-  cat "$tmp/lint"
-  [ "$status" -eq 1 ] && grep -qF missing-annotation "$tmp/lint"
+  project_to_lint && mkdir "$tmp/for ci" && cp -R . "$tmp/for ci/project" && cd "$tmp" || return 1
+  ci_lint 'for ci/project' || return 1
+  (cd 'for ci/project' && add_unannotated_function && require_annotations) || return 1
+  lint_finds missing-annotation ci_lint 'for ci/project'
 )
 
 fresh_project project
