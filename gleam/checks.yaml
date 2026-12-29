@@ -20,6 +20,16 @@ checks:
       - sh
       - -c
       - "[ -d test ] || exit 0; grep -qE '^[[:space:]]*unitest[[:space:]]*=' gleam.toml && exit 0; echo 'package has tests and no unitest: the kit runs one test with gleam test -- --test, which only unitest reads; gleeunit runs the whole suite'; exit 1"
+  - name: target-attribute
+    load: light
+    in: "{projects}"
+    command:
+      - sh
+      - -c
+      - |
+        grep -rn --include='*.gleam' '@target' . || exit 0
+        echo 'Remove @target: put code for one target in a package of that target, or behind a function with an implementation for each target. If neither fits, stop and report it.'
+        exit 1
   - name: lint
     load: light
     in: "{projects}"
