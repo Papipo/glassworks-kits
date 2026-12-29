@@ -118,14 +118,19 @@ add_unannotated_function() {
   printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>src/linted.gleam
 }
 
-# lint_finds_a_missing_annotation: the kit's lint fails in the current folder, and
-# names that rule.
-lint_finds_a_missing_annotation() {
+# append_default_rules: adds the kit's default rules to the current project's.
+append_default_rules() {
+  cat "$root/gleam/tarnish-rules.toml" >>gleam.toml
+}
+
+# lint_finds RULE: the kit's lint fails in the current folder, and reports a problem
+# of that rule. tarnish also names rules that found nothing, but not in brackets.
+lint_finds() {
   run_check gleam lint >"$tmp/lint" 2>&1
   status=$?
   cat "$tmp/lint"
   # tarnish exits with 2 when it couldn't check the code.
-  [ "$status" -eq 1 ] && grep -qF missing-annotation "$tmp/lint"
+  [ "$status" -eq 1 ] && grep -qF "[$1]" "$tmp/lint"
 }
 
 # The project passes before it has the rule, so the kit turns on none of its own.
@@ -134,13 +139,13 @@ lints_by_the_projects_rules() (
   add_unannotated_function
   run_check gleam lint || return 1
   printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
-  lint_finds_a_missing_annotation
+  lint_finds missing-annotation
 )
 
 lints_by_the_kits_defaults() (
-  project_to_lint && cat "$root/gleam/tarnish-rules.toml" >>gleam.toml && run_check gleam lint || return 1
+  project_to_lint && append_default_rules && run_check gleam lint || return 1
   add_unannotated_function
-  lint_finds_a_missing_annotation
+  lint_finds missing-annotation
 )
 
 refuses_to_lint_when_a_package_cant_be_downloaded() (
