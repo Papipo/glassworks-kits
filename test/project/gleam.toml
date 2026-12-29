@@ -6,3 +6,6 @@ gleam_stdlib = ">= 1.0.0 and < 2.0.0"
 
 [dev-dependencies]
 unitest = ">= 2.0.0 and < 3.0.0"
+
+[tools.tarnish.rules]
+missing-annotation = true

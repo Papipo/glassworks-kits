@@ -25,7 +25,7 @@ What a Gleam project's checks are: data that nothing reads yet, and that no sand
 
 A package with a `test` folder lists `unitest` in its `gleam.toml`: no other runner reads `--test`, which names the test to run. The `unitest` check looks for a line that sets `unitest`, anywhere in the file: it catches a dependency someone forgot, and proves nothing of a branch that means to pass.
 
-The `lint` check downloads missing packages, then runs `tarnish` with the rules of the project's `gleam.toml`. It needs the network when a package is missing, or when a project with dependencies has no `manifest.toml`. The branch sets its own rules and writes `build/packages`, so a pass proves nothing of a branch that means to pass.
+The `lint` check downloads missing packages, then runs `tarnish` with the rules of the project's `gleam.toml`, and with `--github` in GitHub Actions, which shows the problems next to the code. It needs the network when a package is missing, or when a project with dependencies has no `manifest.toml`. The branch sets its own rules and writes `build/packages`, so a pass proves nothing of a branch that means to pass.
 
 The folders under `worktree`, `build/packages` and `build/dev`, are written by the code under test: whoever carries or keeps them trusts them as far as that code.
 
@@ -35,9 +35,25 @@ The default lint rules: every rule of tarnish, turned on. It's in this repositor
 
 `abbreviation` and `constant-stack` are commented out because they need settings that only the project can give: which abbreviations to report, and which functions to check.
 
+## Lint in GitHub Actions
+
+A workflow of a project's repository lints the project with this job, pinned to the full id of a commit on `main`:
+
+```yaml
+jobs:
+  lint:
+    permissions:
+      contents: read
+    uses: Papipo/glassworks-kits/.github/workflows/gleam-lint.yml@FULL_COMMIT_ID
+    with:
+      folder: server   # only for a project in a subfolder
+```
+
+It runs the `lint` check of `checks.yaml`, with the `gleam` and `tarnish` that `gleam.yaml` pins at that commit. `folder` is the folder that holds `gleam.toml`, the repository's root by default. The repository's Actions settings must allow this workflow and `actions/checkout`.
+
 ## Args
 
-`version` is the Gleam release, and `sha256Amd64` and `sha256Arm64` are the checksums of its two Linux archives: set the three together. A version with no release, or a checksum that doesn't match, fails the image's build. `tarnishVersion`, `tarnishSha256Amd64` and `tarnishSha256Arm64` are set together too, and the release must be one built with OTP 29.1.1, the name the dockerfile fixes.
+`version` is the Gleam release, and `sha256Amd64` and `sha256Arm64` are the checksums of its two Linux archives: set the three together. A version with no release, or a checksum that doesn't match, fails the image's build. `tarnishVersion`, `tarnishSha256Amd64` and `tarnishSha256Arm64` are set together too, and the release must be one built with OTP 29.1.1, the name `download.sh` fixes.
 
 ## Hex's rate limit
 

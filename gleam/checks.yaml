@@ -29,7 +29,8 @@ checks:
       - |
         # tarnish passes a project whose packages are missing.
         gleam deps download || exit
-        tarnish
+        # With --github, tarnish prints lines for GitHub wherever it runs.
+        tarnish ${GITHUB_ACTIONS:+--github}
 actions:
   - name: format
     load: light

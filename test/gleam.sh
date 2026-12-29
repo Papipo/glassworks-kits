@@ -157,6 +157,42 @@ refuses_to_lint_when_a_package_cant_be_downloaded() (
     fails_saying 'An error occurred while choosing the version of gleam_json' run_check gleam lint
 )
 
+# GitHub reads a problem from a line that starts with ::warning or ::error. Elsewhere
+# the line would only repeat the problem.
+shows_problems_next_to_the_code_on_github() (
+  project_to_lint || return 1
+  printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>src/linted.gleam
+  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
+  unset GITHUB_ACTIONS
+  fails_saying missing-annotation run_check gleam lint && ! grep '^::' "$tmp/said" || return 1
+  export GITHUB_ACTIONS=true
+  fails_saying missing-annotation run_check gleam lint &&
+    grep -qE '^::(warning|error) file=src/linted\.gleam,line=5,' "$tmp/said"
+)
+
+# ci_lint PROJECT: what the lint workflow runs, with the programs of this sandbox.
+ci_lint() {
+  PROGRAMS=/usr/local/bin without_network sh "$root/gleam/ci-lint.sh" "$1"
+}
+
+lint_workflow_refuses_a_folder_with_no_project() (
+  mkdir "$tmp/no project" && cd "$tmp" &&
+    fails_saying 'no gleam.toml in no project' ci_lint 'no project'
+)
+
+# It is called from another folder, by a path with a space.
+lints_for_the_workflow() (
+  project_to_lint || return 1
+  mkdir "$tmp/for ci" && cp -R . "$tmp/for ci/project" && cd "$tmp/for ci" || return 1
+  ci_lint project || return 1
+  printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>project/src/linted.gleam
+  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>project/gleam.toml
+  ci_lint project >"$tmp/lint" 2>&1
+  status=$?
+  cat "$tmp/lint"
+  [ "$status" -eq 1 ] && grep -qF missing-annotation "$tmp/lint"
+)
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -198,6 +234,10 @@ check "the gleam kit's lint finds what the project's rules ask for, and nothing 
 check "the gleam kit's lint fails when a package can't be downloaded, and names it" refuses_to_lint_when_a_package_cant_be_downloaded
 check "the gleam kit's default lint rules name every rule of tarnish" names_every_tarnish_rule
 check "the gleam kit's lint passes and fails a project by the default rules" lints_by_the_kits_defaults
+
+check "the gleam kit's lint shows its problems next to the code on GitHub, and only there" shows_problems_next_to_the_code_on_github
+check "the lint workflow refuses a folder with no gleam.toml, and names it" lint_workflow_refuses_a_folder_with_no_project
+check "the lint workflow runs the kit's lint in the folder given" lints_for_the_workflow
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers

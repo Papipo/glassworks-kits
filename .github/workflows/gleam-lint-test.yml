@@ -1,0 +1,13 @@
+name: gleam-lint-test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gleam-lint:
+    uses: ./.github/workflows/gleam-lint.yml
+    with:
+      folder: test/project
