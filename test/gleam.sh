@@ -262,6 +262,13 @@ refuses_an_archive_with_another_checksum() {
   fails_saying 'gleam.tar.gz: FAILED' download_with GLEAM_SHA256_AMD64="$zeros" && [ ! -e "$destination/gleam" ]
 }
 
+names_the_variable_that_is_missing() {
+  for name in TARGETARCH GLEAM_VERSION GLEAM_SHA256_AMD64 GLEAM_SHA256_ARM64 \
+    TARNISH_VERSION TARNISH_SHA256_AMD64 TARNISH_SHA256_ARM64; do
+    fails_saying "$name: parameter" download_with "$name=" || { echo "$name can be missing"; return 1; }
+  done
+}
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -316,6 +323,7 @@ check "the lint workflow runs the kit's lint in the folder given" lints_for_the_
 check "download.sh refuses an archive with another version of gleam, and says so" \
   fails_saying "the archive isn't gleam 2.0.0" download_with GLEAM_VERSION=2.0.0
 check "download.sh installs an archive with the checksum given, and refuses one with another" refuses_an_archive_with_another_checksum
+check "download.sh refuses to run without each value it needs, and names it" names_the_variable_that_is_missing
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
