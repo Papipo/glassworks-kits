@@ -22,5 +22,5 @@ Give each finding one category: wrong behaviour, weak tests, bad design, bloat, 
 
 Report:
 
-- Findings, most severe first, each with its category, file and line, what is wrong, what it would cause, the smallest fix, and whether the change brought it or it was there before, with the lines at START that show it.
+- Findings by severity (high, medium, low), each with its category, file and line, what is wrong, what it would cause, the smallest fix, and whether the change brought it or it was there before, with the lines at START that show it.
 - A last line: `Reviewed START...COMMIT, N commits`, with both as commit ids.
