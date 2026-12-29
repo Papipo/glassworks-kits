@@ -1,36 +1,7 @@
 [tools.tarnish.rules]
-acronym = true
-catch-all = true
-check-then-assert = true
-conversion-name = true
-core-type = true
-dynamic-atom = true
-dynamic-ffi = true
-dynamic-sql = true
-javascript-data = true
-leaked-component = true
-library-panic = true
-localhost-in-browser = true
-longhand = true
-lustre-message = true
-lustre-side-effect = true
-missing-annotation = true
-module-name = true
-named-send = true
-namespace = true
-option-for-failure = true
-process-name = true
-process-name-outside-main = true
-request-data-in-html = true
-secret-in-logs = true
-subject-owner = true
-test-name = true
-unanswered-call = true
-unqualified-import = true
-unused-dependency = true
-unused-public = true
+all = true
 
-# These two need settings of the project's own, and tarnish refuses `true` for them.
+# These two need settings of the project's own, so `all` leaves them off.
 # To turn one on, uncomment it and replace the example.
 # abbreviation = { cnt = "count", usr = "user" }
 # constant-stack = { on = "javascript", functions = ["my_app/parser.parse_loop"] }

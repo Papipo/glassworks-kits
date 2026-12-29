@@ -137,25 +137,11 @@ lints_by_the_projects_rules() (
   lint_finds_a_missing_annotation
 )
 
-lints_by_every_rule() (
-  project_to_lint && add_unannotated_function || return 1
-  printf '%s\n' '' '[tools.tarnish.rules]' 'all = true' >>gleam.toml
-  lint_finds_a_missing_annotation
-)
-
 lints_by_the_kits_defaults() (
   project_to_lint && cat "$root/gleam/tarnish-rules.toml" >>gleam.toml && run_check gleam lint || return 1
   add_unannotated_function
   lint_finds_a_missing_annotation
 )
-
-# The file leaves out the two groups: tarnish applies single rules after them, so a
-# project's conventions = false would do nothing.
-names_every_tarnish_rule() {
-  tarnish explain 2>&1 | sed '1,/^$/d' | grep -vxE 'conventions|misplaced-data' | sort >"$tmp/rules"
-  [ -s "$tmp/rules" ] || { echo "tarnish explain lists no rule"; return 1; }
-  sed -n 's/^\([^ ]*\) = true$/\1/p; s/^# \([^ ]*\) = {.*/\1/p' "$root/gleam/tarnish-rules.toml" | sort | diff "$tmp/rules" -
-}
 
 refuses_to_lint_when_a_package_cant_be_downloaded() (
   project_to_lint &&
@@ -237,9 +223,7 @@ check "the gleam kit's command for one named test runs that test and no other" r
 check "tarnish is the kit's" come_from /usr/local/bin tarnish
 check "tarnish is the release the kit's YAML names" is_the_release_asked_for tarnish gleam tarnishVersion
 check "the gleam kit's lint finds what the project's rules ask for, and nothing else" lints_by_the_projects_rules
-check "the gleam kit's lint finds what a rule that is off by default asks for, in a project with all = true" lints_by_every_rule
 check "the gleam kit's lint fails when a package can't be downloaded, and names it" refuses_to_lint_when_a_package_cant_be_downloaded
-check "the gleam kit's default lint rules name every rule of tarnish" names_every_tarnish_rule
 check "the gleam kit's lint passes and fails a project by the default rules" lints_by_the_kits_defaults
 
 check "the gleam kit's lint shows its problems next to the code on GitHub, and only there" shows_problems_next_to_the_code_on_github
