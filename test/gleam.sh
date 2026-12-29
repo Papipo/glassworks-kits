@@ -237,6 +237,25 @@ lints_for_the_workflow() (
   lint_finds missing-annotation ci_lint 'for ci/project'
 )
 
+# download_with [NAME=VALUE]...: download.sh, with these over values that suit it,
+# installs in a new folder, $destination, a gleam that says it is 1.0.0. The same
+# archive serves as tarnish, which download.sh never runs.
+download_with() {
+  destination=$(mktemp -d "$tmp/destination.XXXXXX") && served=$(mktemp -d "$tmp/served.XXXXXX") &&
+    printf '%s\n' '#!/bin/sh' 'echo "gleam 1.0.0"' >"$served/gleam" &&
+    chmod +x "$served/gleam" &&
+    tar -czf "$served/gleam.tar.gz" -C "$served" gleam &&
+    mkdir "$served/bin" || return 1
+  # It depends on the order of download.sh's arguments: curl -fsSL -o FILE URL.
+  printf '%s\n' '#!/bin/sh' "cp '$served/gleam.tar.gz' \"\$3\"" >"$served/bin/curl" &&
+    chmod +x "$served/bin/curl" || return 1
+  sum=$(sha256sum "$served/gleam.tar.gz") && sum=${sum%% *} || return 1
+  env PATH="$served/bin:$PATH" TARGETARCH=amd64 \
+    GLEAM_VERSION=1.0.0 GLEAM_SHA256_AMD64="$sum" GLEAM_SHA256_ARM64="$sum" \
+    TARNISH_VERSION=1.0.0 TARNISH_SHA256_AMD64="$sum" TARNISH_SHA256_ARM64="$sum" \
+    "$@" sh "$root/gleam/download.sh" "$destination"
+}
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -288,6 +307,8 @@ check "the lint workflow refuses a project whose build/packages is a link" lint_
 check "the lint workflow refuses a project with a link deeper in build" lint_workflow_refuses_a_link_at build/packages/packages.toml packages.toml
 check "the lint workflow refuses a project whose manifest.toml is a link" lint_workflow_refuses_a_link_at manifest.toml manifest.toml
 check "the lint workflow runs the kit's lint in the folder given" lints_for_the_workflow
+check "download.sh refuses an archive with another version of gleam, and says so" \
+  fails_saying "the archive isn't gleam 2.0.0" download_with GLEAM_VERSION=2.0.0
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
