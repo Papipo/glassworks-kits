@@ -217,12 +217,12 @@ lint_workflow_refuses_a_folder_with_no_project() (
     fails_saying 'no gleam.toml in no project' ci_lint 'no project'
 )
 
-# lint_workflow_refuses_a_link_at PATH: PATH is a link out of the project, and nothing
-# is written where it leads.
+# lint_workflow_refuses_a_link_at PATH [FILE]: PATH is a link to a folder outside the
+# project, or to a FILE that isn't in it yet, and nothing is written in that folder.
 lint_workflow_refuses_a_link_at() (
   project_to_lint && outside=$(mktemp -d "$tmp/outside.XXXXXX") &&
-    mkdir -p "$(dirname "$1")" && ln -s "$outside" "$1" || return 1
-  fails_saying 'build and build/packages must not be links: gleam would write where they lead' ci_lint .
+    mkdir -p "$(dirname "$1")" && ln -s "$outside/${2:-}" "$1" || return 1
+  fails_saying 'build and manifest.toml must be and hold no link' ci_lint .
   refused=$?
   written=$(ls -A "$outside")
   [ -z "$written" ] || { echo "written outside the project: $written"; return 1; }
@@ -285,6 +285,8 @@ check "the gleam kit's lint shows its problems next to the code on GitHub, and o
 check "the lint workflow refuses a folder with no gleam.toml, and names it" lint_workflow_refuses_a_folder_with_no_project
 check "the lint workflow refuses a project whose build is a link" lint_workflow_refuses_a_link_at build
 check "the lint workflow refuses a project whose build/packages is a link" lint_workflow_refuses_a_link_at build/packages
+check "the lint workflow refuses a project with a link deeper in build" lint_workflow_refuses_a_link_at build/packages/packages.toml packages.toml
+check "the lint workflow refuses a project whose manifest.toml is a link" lint_workflow_refuses_a_link_at manifest.toml manifest.toml
 check "the lint workflow runs the kit's lint in the folder given" lints_for_the_workflow
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
