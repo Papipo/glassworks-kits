@@ -113,17 +113,34 @@ project_to_lint() {
     printf '%s\n' 'pub fn main() -> Nil {' '  Nil' '}' >src/linted.gleam
 }
 
-# The project passes before it has the rule, so the kit turns on none of its own.
-lints_by_the_projects_rules() (
-  project_to_lint && run_check gleam lint || return 1
+# add_unannotated_function: adds one to the project of project_to_lint.
+add_unannotated_function() {
   printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>src/linted.gleam
-  run_check gleam lint || return 1
-  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
+}
+
+# lint_finds_a_missing_annotation: the kit's lint fails in the current folder, and
+# names that rule.
+lint_finds_a_missing_annotation() {
   run_check gleam lint >"$tmp/lint" 2>&1
   status=$?
   cat "$tmp/lint"
   # tarnish exits with 2 when it couldn't check the code.
   [ "$status" -eq 1 ] && grep -qF missing-annotation "$tmp/lint"
+}
+
+# The project passes before it has the rule, so the kit turns on none of its own.
+lints_by_the_projects_rules() (
+  project_to_lint && run_check gleam lint || return 1
+  add_unannotated_function
+  run_check gleam lint || return 1
+  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
+  lint_finds_a_missing_annotation
+)
+
+lints_by_the_kits_defaults() (
+  project_to_lint && cat "$root/gleam/tarnish-rules.toml" >>gleam.toml && run_check gleam lint || return 1
+  add_unannotated_function
+  lint_finds_a_missing_annotation
 )
 
 # The file leaves out the two groups: tarnish applies single rules after them, so a
@@ -180,6 +197,7 @@ check "tarnish is the release the kit's YAML names" is_the_release_asked_for tar
 check "the gleam kit's lint finds what the project's rules ask for, and nothing else" lints_by_the_projects_rules
 check "the gleam kit's lint fails when a package can't be downloaded, and names it" refuses_to_lint_when_a_package_cant_be_downloaded
 check "the gleam kit's default lint rules name every rule of tarnish" names_every_tarnish_rule
+check "the gleam kit's lint passes and fails a project by the default rules" lints_by_the_kits_defaults
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
