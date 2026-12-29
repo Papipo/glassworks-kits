@@ -118,14 +118,19 @@ add_unannotated_function() {
   printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>src/linted.gleam
 }
 
-# lint_finds_a_missing_annotation: the kit's lint fails in the current folder, and
-# names that rule.
-lint_finds_a_missing_annotation() {
+# append_default_rules: adds the kit's default rules to the current project's.
+append_default_rules() {
+  cat "$root/gleam/tarnish-rules.toml" >>gleam.toml
+}
+
+# lint_finds RULE: the kit's lint fails in the current folder, and reports a problem
+# of that rule. tarnish also names rules that found nothing, but not in brackets.
+lint_finds() {
   run_check gleam lint >"$tmp/lint" 2>&1
   status=$?
   cat "$tmp/lint"
   # tarnish exits with 2 when it couldn't check the code.
-  [ "$status" -eq 1 ] && grep -qF missing-annotation "$tmp/lint"
+  [ "$status" -eq 1 ] && grep -qF "[$1]" "$tmp/lint"
 }
 
 # The project passes before it has the rule, so the kit turns on none of its own.
@@ -134,13 +139,44 @@ lints_by_the_projects_rules() (
   add_unannotated_function
   run_check gleam lint || return 1
   printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
-  lint_finds_a_missing_annotation
+  lint_finds missing-annotation
 )
 
 lints_by_the_kits_defaults() (
-  project_to_lint && cat "$root/gleam/tarnish-rules.toml" >>gleam.toml && run_check gleam lint || return 1
+  project_to_lint && append_default_rules && run_check gleam lint || return 1
   add_unannotated_function
-  lint_finds_a_missing_annotation
+  lint_finds missing-annotation || return 1
+  # Nothing calls the function, so unused-public reports it too.
+  printf '%s\n' 'missing-annotation = false' 'unused-public = false' >>gleam.toml
+  run_check gleam lint
+)
+
+lints_by_the_defaults_after_an_unended_line() (
+  project_to_lint &&
+    printf '%s\n%s' '[tools.other]' '# no newline after this' >>gleam.toml &&
+    append_default_rules || return 1
+  add_unannotated_function
+  lint_finds missing-annotation
+)
+
+# The lint has no network, so the packages are downloaded before it.
+finds_a_logged_secret_by_the_defaults() (
+  project_to_lint &&
+    printf '%s\n' '' '[dependencies]' 'envoy = ">= 1.0.0 and < 2.0.0"' 'gleam_stdlib = ">= 1.0.0 and < 2.0.0"' >>gleam.toml &&
+    append_default_rules || return 1
+  printf '%s\n' 'import envoy' 'import gleam/io' '' 'pub fn show_key() -> Nil {' \
+    '  case envoy.get("API_KEY") {' '    Ok(key) -> io.println(key)' '    Error(_) -> Nil' '  }' '}' >src/session.gleam
+  gleam deps download && lint_finds secret-in-logs
+)
+
+# constant-stack stays commented out: its example names a function that the project
+# doesn't have, which tarnish reports.
+lints_by_the_commented_example() (
+  project_to_lint && append_default_rules &&
+    sed -i 's/^# \(abbreviation = {\)/\1/' gleam.toml &&
+    run_check gleam lint || return 1
+  printf '%s\n' '' 'pub fn next(cnt: Int) -> Int {' '  cnt + 1' '}' >>src/linted.gleam
+  lint_finds abbreviation
 )
 
 refuses_to_lint_when_a_package_cant_be_downloaded() (
@@ -224,7 +260,10 @@ check "tarnish is the kit's" come_from /usr/local/bin tarnish
 check "tarnish is the release the kit's YAML names" is_the_release_asked_for tarnish gleam tarnishVersion
 check "the gleam kit's lint finds what the project's rules ask for, and nothing else" lints_by_the_projects_rules
 check "the gleam kit's lint fails when a package can't be downloaded, and names it" refuses_to_lint_when_a_package_cant_be_downloaded
-check "the gleam kit's lint passes and fails a project by the default rules" lints_by_the_kits_defaults
+check "the gleam kit's lint passes and fails a project by the default rules, and a project can turn a rule off" lints_by_the_kits_defaults
+check "the gleam kit's lint finds a secret in the logs by the default rules" finds_a_logged_secret_by_the_defaults
+check "the gleam kit's lint takes the commented example of abbreviation once uncommented" lints_by_the_commented_example
+check "the default rules hold when appended to a gleam.toml with no final newline" lints_by_the_defaults_after_an_unended_line
 
 check "the gleam kit's lint shows its problems next to the code on GitHub, and only there" shows_problems_next_to_the_code_on_github
 check "the lint workflow refuses a folder with no gleam.toml, and names it" lint_workflow_refuses_a_folder_with_no_project
