@@ -200,6 +200,15 @@ refuses_the_target_attribute() (
   done
 )
 
+leaves_other_uses_of_the_word_alone() (
+  project_to_lint && add_target_attribute build/packages/other/src/other.gleam || return 1
+  printf '%s\n' '' '// @target(erlang) is refused.' 'pub fn text() -> String {' '  "@target(erlang)"' '}' >>src/linted.gleam
+  run_check gleam target-attribute || return 1
+  # A module's folder may be called build too.
+  add_target_attribute src/linted/build/beam.gleam &&
+    fails_saying src/linted/build/beam.gleam:1: run_check gleam target-attribute
+)
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -229,6 +238,7 @@ check "the gleam kit's test passes, and fails when a test does" tests_the_projec
 fresh_project project
 check "the gleam kit's unitest fails only for a package with tests and no unitest" asks_for_unitest
 check "the gleam kit's target-attribute fails a project that uses @target, and names the file" refuses_the_target_attribute
+check "the gleam kit's target-attribute leaves comments, strings and downloaded packages alone" leaves_other_uses_of_the_word_alone
 
 fresh_project project
 check "the gleam kit's format formats a file" formats_a_file
