@@ -146,9 +146,9 @@ lints_by_the_kits_defaults() (
 # The file leaves out the two groups: tarnish applies single rules after them, so a
 # project's conventions = false would do nothing.
 names_every_tarnish_rule() {
-  tarnish explain 2>&1 | grep -xE '[a-z-]+' | grep -vxE 'conventions|misplaced-data' | sort >"$tmp/rules"
+  tarnish explain 2>&1 | sed '1,/^$/d' | grep -vxE 'conventions|misplaced-data' | sort >"$tmp/rules"
   [ -s "$tmp/rules" ] || { echo "tarnish explain lists no rule"; return 1; }
-  sed -n 's/^\([a-z-]*\) = true$/\1/p; s/^# \([a-z-]*\) = {.*/\1/p' "$root/gleam/tarnish-rules.toml" | sort | diff "$tmp/rules" -
+  sed -n 's/^\([^ ]*\) = true$/\1/p; s/^# \([^ ]*\) = {.*/\1/p' "$root/gleam/tarnish-rules.toml" | sort | diff "$tmp/rules" -
 }
 
 refuses_to_lint_when_a_package_cant_be_downloaded() (
