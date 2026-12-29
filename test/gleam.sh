@@ -148,6 +148,14 @@ lints_by_the_kits_defaults() (
   lint_finds missing-annotation
 )
 
+lints_by_the_defaults_after_an_unended_line() (
+  project_to_lint &&
+    printf '%s\n%s' '[tools.other]' '# no newline after this' >>gleam.toml &&
+    append_default_rules || return 1
+  add_unannotated_function
+  lint_finds missing-annotation
+)
+
 refuses_to_lint_when_a_package_cant_be_downloaded() (
   project_to_lint &&
     printf '%s\n' '' '[dependencies]' 'gleam_json = ">= 3.0.0 and < 4.0.0"' >>gleam.toml &&
@@ -230,6 +238,7 @@ check "tarnish is the release the kit's YAML names" is_the_release_asked_for tar
 check "the gleam kit's lint finds what the project's rules ask for, and nothing else" lints_by_the_projects_rules
 check "the gleam kit's lint fails when a package can't be downloaded, and names it" refuses_to_lint_when_a_package_cant_be_downloaded
 check "the gleam kit's lint passes and fails a project by the default rules" lints_by_the_kits_defaults
+check "the default rules hold when appended to a gleam.toml with no final newline" lints_by_the_defaults_after_an_unended_line
 
 check "the gleam kit's lint shows its problems next to the code on GitHub, and only there" shows_problems_next_to_the_code_on_github
 check "the lint workflow refuses a folder with no gleam.toml, and names it" lint_workflow_refuses_a_folder_with_no_project
