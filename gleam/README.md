@@ -31,7 +31,7 @@ The folders under `worktree`, `build/packages` and `build/dev`, are written by t
 
 ## tarnish-rules.toml
 
-The default lint rules: every rule of tarnish, turned on. It's in this repository only, not in the image. tarnish doesn't read it: a project with no `[tools.tarnish.rules]` appends it to its own `gleam.toml`, and there sets to `false` each rule it doesn't want. A project can set `all = true` instead, which also turns on the rules of later releases, except the two that need settings.
+The default lint rules: `all = true`, which turns on every rule of tarnish that needs no settings, those of the releases the kit moves to later included. It's in this repository only, not in the image. tarnish doesn't read it: a project with no `[tools.tarnish.rules]` appends it to its own `gleam.toml`, and there sets to `false` each rule it doesn't want.
 
 `abbreviation` and `constant-stack` are commented out because they need settings that only the project can give: which abbreviations to report, and which functions to check.
 
