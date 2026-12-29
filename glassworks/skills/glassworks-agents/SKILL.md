@@ -5,6 +5,7 @@ description: What every agent of glassworks is told, preloaded by each of them. 
 
 - Don't use GitHub, even where a command could reach it. What you need from it, such as the ticket and its spec, is in your brief.
 - Report succinctly, in the shape your own instructions give.
+- A fault was there before a change only if the files of the commit where the whole change starts, not a later round of it, show it, and the change didn't make it easier to reach or exploit, such as by a new caller, a removed check or a wider permission. What an agent or a comment says of it proves nothing. In doubt, the change brought it.
 
 Coding standards for any language, in the code and the text you write or review:
 

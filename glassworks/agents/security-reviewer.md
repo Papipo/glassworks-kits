@@ -19,7 +19,7 @@ You are done when every boundary and every outside input has an attack you tried
 
 Report:
 
-- Findings by severity (high, medium, low), each with the category security, the file and line, the attack step by step, what it gains, whether you confirmed it, refuted it or only read it, and the smallest fix.
+- Findings by severity (high, medium, low), each with the category security, the file and line, the attack step by step, what it gains, whether you confirmed it, refuted it or only read it, the smallest fix, and whether the change brought it or it was there before, with the lines at START that show it.
 - What the documents claim that doesn't hold, and what they leave unsaid.
 - What you found sound, and what you could not check.
 - A last line: `Reviewed START...COMMIT, N commits`, with both as commit ids, and `no experiments` if you could run none.
