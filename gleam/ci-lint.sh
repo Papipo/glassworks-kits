@@ -14,9 +14,9 @@ project=${1:?the folder of the project to lint}
 kit=$(cd -- "$(dirname -- "$0")" && pwd)
 
 cd -- "$project"
-if [ -L build ] || [ -L build/packages ]; then
-  fail "build and build/packages must not be links: gleam would write where they lead"
-fi
+# gleam writes to these, and would follow a link out of the project.
+links=$(find . \( -path ./build -o -path './build/*' -o -path ./manifest.toml \) -type l)
+[ -z "$links" ] || fail "build and manifest.toml must be and hold no link: find build manifest.toml -type l finds it"
 
 # arg NAME: the default of that arg in the kit's YAML.
 arg() {
