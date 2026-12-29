@@ -4,9 +4,7 @@
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS build
 
 ARG TARGETARCH
-# The release and the sha256 of its two archives: gleam.yaml has the values.
-# The release's own .sha256 files come from where the archives do, so they
-# prove nothing about who put them there.
+# The releases and the sha256 of their files: gleam.yaml has the values.
 ARG GLEAM_VERSION
 ARG GLEAM_SHA256_AMD64
 ARG GLEAM_SHA256_ARM64
@@ -15,42 +13,12 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
-RUN mkdir -p /out/usr/local/bin /out/opt/gleam /tmp/dl
-
-RUN set -eu; \
-    case "$TARGETARCH" in \
-      amd64) triple=x86_64-unknown-linux-musl; sum="$GLEAM_SHA256_AMD64" ;; \
-      arm64) triple=aarch64-unknown-linux-musl; sum="$GLEAM_SHA256_ARM64" ;; \
-      *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
-    esac; \
-    asset="gleam-v${GLEAM_VERSION}-${triple}.tar.gz"; \
-    base="https://github.com/gleam-lang/gleam/releases/download/v${GLEAM_VERSION}"; \
-    cd /tmp/dl; \
-    curl -fsSL -o "$asset" "$base/$asset"; \
-    echo "$sum  $asset" | sha256sum -c -; \
-    tar -xzf "$asset" gleam; \
-    install -m 0755 -o 0 -g 0 gleam /out/usr/local/bin/gleam; \
-    cd /; rm -rf /tmp/dl; \
-    [ "$(/out/usr/local/bin/gleam --version)" = "gleam ${GLEAM_VERSION}" ]
-
-# The release and the sha256 of its two programs: gleam.yaml has the values.
 ARG TARNISH_VERSION
 ARG TARNISH_SHA256_AMD64
 ARG TARNISH_SHA256_ARM64
 
-# The asset's name holds the OTP it was built with, which a new release may change.
-RUN set -eu; \
-    case "$TARGETARCH" in \
-      amd64) arch=amd64; sum="$TARNISH_SHA256_AMD64" ;; \
-      arm64) arch=aarch64; sum="$TARNISH_SHA256_ARM64" ;; \
-      *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
-    esac; \
-    mkdir -p /tmp/dl; \
-    cd /tmp/dl; \
-    curl -fsSL -o tarnish "https://tangled.org/renatillas.dev/tarnish/tags/v${TARNISH_VERSION}/download/tarnish-${arch}-linux-otp-29.1.1"; \
-    echo "$sum  tarnish" | sha256sum -c -; \
-    install -m 0755 -o 0 -g 0 tarnish /out/usr/local/bin/tarnish; \
-    cd /; rm -rf /tmp/dl
+COPY download.sh /tmp/download.sh
+RUN mkdir -p /out/usr/local/bin /out/opt/gleam && sh /tmp/download.sh /out/usr/local/bin
 
 COPY --chmod=0644 CODING_STANDARDS.md /out/opt/gleam/CODING_STANDARDS.md
 COPY --chmod=0644 skills/gleam-otp/SKILL.md /out/opt/gleam/skills/gleam-otp/SKILL.md
