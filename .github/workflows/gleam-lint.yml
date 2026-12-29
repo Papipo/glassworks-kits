@@ -1,0 +1,33 @@
+name: gleam-lint
+
+on:
+  workflow_call:
+    inputs:
+      folder:
+        description: The folder that holds the project's gleam.toml
+        type: string
+        default: .
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: project
+      # The kit at this workflow's own commit, which pins gleam and tarnish.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          path: kits
+      - name: Lint
+        env:
+          FOLDER: ${{ inputs.folder }}
+        run: sh kits/gleam/ci-lint.sh "project/$FOLDER"
