@@ -13,6 +13,11 @@ project=${1:?the folder of the project to lint}
 
 kit=$(cd -- "$(dirname -- "$0")" && pwd)
 
+cd -- "$project"
+if [ -L build ] || [ -L build/packages ]; then
+  fail "build and build/packages must not be links: gleam would write where they lead"
+fi
+
 # arg NAME: the default of that arg in the kit's YAML.
 arg() {
   awk -v name="  $1:" '$0 == name { on = 1 } on && /^    default:/ { gsub(/"/, ""); print $2; exit }' "$kit/gleam.yaml"
@@ -45,5 +50,4 @@ if [ -z "${PROGRAMS:-}" ]; then
     sh "$kit/download.sh" "$PROGRAMS"
 fi
 
-cd -- "$project"
 PATH=$PROGRAMS:$PATH sh -c "$lint"
