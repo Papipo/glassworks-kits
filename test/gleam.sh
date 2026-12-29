@@ -324,6 +324,8 @@ check "download.sh refuses an archive with another version of gleam, and says so
   fails_saying "the archive isn't gleam 2.0.0" download_with GLEAM_VERSION=2.0.0
 check "download.sh installs an archive with the checksum given, and refuses one with another" refuses_an_archive_with_another_checksum
 check "download.sh refuses to run without each value it needs, and names it" names_the_variable_that_is_missing
+check "download.sh refuses an architecture it has no programs for, and names it" \
+  fails_saying 'unsupported TARGETARCH: riscv64' download_with TARGETARCH=riscv64
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
