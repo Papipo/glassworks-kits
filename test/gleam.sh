@@ -128,14 +128,18 @@ append_default_rules() {
   cat "$root/gleam/tarnish-rules.toml" >>gleam.toml
 }
 
-# lint_finds RULE: the kit's lint fails in the current folder, and reports a problem
-# of that rule. tarnish also names rules that found nothing, but not in brackets.
+# lint_finds RULE [COMMAND...]: the command, by default the kit's lint in the current
+# folder, fails and reports a problem of that rule. tarnish also names rules that
+# found nothing, but not in brackets.
 lint_finds() {
-  run_check gleam lint >"$tmp/lint" 2>&1
+  rule=$1
+  shift
+  [ $# -gt 0 ] || set -- run_check gleam lint
+  "$@" >"$tmp/lint" 2>&1
   status=$?
   cat "$tmp/lint"
   # tarnish exits with 2 when it couldn't check the code.
-  [ "$status" -eq 1 ] && grep -qF "[$1]" "$tmp/lint"
+  [ "$status" -eq 1 ] && grep -qF "[$rule]" "$tmp/lint"
 }
 
 # The project passes before it has the rule, so the kit turns on none of its own.
