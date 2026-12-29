@@ -56,7 +56,8 @@ refuse_kits_that_ask_for_more() {
       if (awaiting_methods) print awaiting_methods " (the next line must be methods: [GET, HEAD], aligned with hosts)"
       awaiting_methods = ""
     }
-    awaiting_methods && indent() == methods_indent && /^ *methods: \[GET, HEAD\]$/ { awaiting_methods = ""; next }
+    # The methods of an entry are in its own file.
+    FNR > 1 && awaiting_methods && indent() == methods_indent && /^ *methods: \[GET, HEAD\]$/ { awaiting_methods = ""; next }
     { refuse_without_methods() }
     # Its globs need the * that a kit is refused, so it may hold nothing of a kit.
     FILENAME ~ /\/checks\.yaml$/ && FILENAME != "checks/checks.yaml" {
