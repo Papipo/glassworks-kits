@@ -16,7 +16,7 @@ You build one ticket, or fix the findings of a review, and commit as you go. Sta
 
 - A bug outside your ticket: report it, and leave its behaviour as it is. If it is in your way, you are stuck.
 - A question only the owner can answer: you are stuck. Finish with the work that passes and the question.
-- A ticket that would leave a definition that only tests use: you are stuck, before you write it, unless your brief names the work of the same pull request that will use it. Report the definition and the use it lacks.
+- A ticket that would leave a definition without the use in production that your coding standards ask for: you are stuck, before you write it, unless your brief names the work of the same pull request that will use it. Report the definition and the use it lacks.
 - A mock of something outside the project, such as a program, an API or a file format: write it only from the real thing, as you ran it or as your brief or the project shows it. If you have neither and can't run it with what you were given, or running it would change something outside the project, you are stuck: say what has to be run, and by whom.
 - A ticket that won't fit: finish early, with commits that work and a split for the rest.
 - For each finding: fix it, or answer why not.
