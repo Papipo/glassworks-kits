@@ -688,7 +688,11 @@ check "a kit allowing a host by its bare name is refused" files_refused "$asks_f
 check "a kit whose methods aren't aligned with its hosts is refused" files_refused "$asks_for_more" \
   "sed -i 's/^    \( *methods: \)/\1/' node/node.yaml"
 check "an entry without methods that ends the last file is refused" files_refused "$asks_for_more" \
-  "printf '%s\n' '        allow:' '          - hosts: [example.com]' >>test/sql.sbxenv.yaml"
+  "mkdir zz && cp test/node.sh test/zz.sh && sed 's/node/zz/' test/node.sbxenv.yaml >test/zz.sbxenv.yaml &&
+    printf '%s\n' '        allow:' '          - hosts: [example.com]' >zz/zz.yaml"
+check "an entry whose methods are in the next file is refused" files_refused 'hosts: [example.com] (the next line must be' \
+  "printf '%s\n' '        allow:' '          - hosts: [example.com]' >>bun/bun.yaml &&
+    echo '            methods: [GET, HEAD]' >bun/checks.yaml"
 check "a kit allowing hosts by a list on a line of its own is refused" files_refused "$asks_for_more" \
   "sed -i -e 's/- hosts: \(\[.*\]\)\$/\1/' -e '/methods: /d' node/node.yaml"
 check "a kit with an allow inside its list of hosts is refused" files_refused "$asks_for_more" \
