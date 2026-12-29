@@ -32,6 +32,7 @@ Source: <https://gleam.run/documentation/conventions-patterns-and-anti-patterns/
 18. `Dynamic` as an FFI argument or return type. Define a type for exactly what is expected.
 19. Catch-all final patterns in `case`, where they can be avoided. Match every variant, so adding one forces an update.
 20. Category theory abstractions. Solve specific problems concretely.
+49. `@target`. Code for one target goes in a package of that target, with its tests, or behind a function with an implementation for each target (`@external`, or a body in Gleam). If neither fits, stop and report it: giving up a target is the owner's decision.
 
 ### Processes (Erlang target)
 
