@@ -269,6 +269,13 @@ names_the_variable_that_is_missing() {
   done
 }
 
+lint_workflow_refuses_checks_with_no_lint() (
+  project_to_lint && copy_kits "$tmp/copy" || return 1
+  root=$tmp/copy
+  sed -i 's/^  - name: lint$/  - name: renamed/' "$root/gleam/checks.yaml" &&
+    fails_saying 'checks.yaml has no script for the check lint' ci_lint .
+)
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -326,6 +333,7 @@ check "download.sh installs an archive with the checksum given, and refuses one 
 check "download.sh refuses to run without each value it needs, and names it" names_the_variable_that_is_missing
 check "download.sh refuses an architecture it has no programs for, and names it" \
   fails_saying 'unsupported TARGETARCH: riscv64' download_with TARGETARCH=riscv64
+check "the lint workflow refuses a checks.yaml with no lint" lint_workflow_refuses_checks_with_no_lint
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
