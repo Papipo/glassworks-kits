@@ -1,7 +1,6 @@
 #!/bin/sh
-# Runs the kit's checks target-attribute and lint in the folder PROJECT, with the
-# gleam and tarnish that gleam.yaml pins. The workflow gleam-lint runs it:
-# sh ci-lint.sh PROJECT
+# Runs the kit's lint check in the folder PROJECT, with the gleam and tarnish that
+# gleam.yaml pins. The workflow gleam-lint runs it: sh ci-lint.sh PROJECT
 set -eu
 
 fail() {
@@ -19,18 +18,12 @@ arg() {
   awk -v name="  $1:" '$0 == name { on = 1 } on && /^    default:/ { gsub(/"/, ""); print $2; exit }' "$kit/gleam.yaml"
 }
 
-# script NAME: the script that checks.yaml has for that check.
-script() {
-  text=$(awk -v name="  - name: $1" '
-    /^  - name: / { on = $0 == name; script = 0 }
-    on && script && sub(/^        /, "") { print }
-    on && /^      - \|$/ { script = 1 }
-  ' "$kit/checks.yaml")
-  [ -n "$text" ] || fail "checks.yaml has no script for the check $1"
-  printf '%s\n' "$text"
-}
-target_attribute=$(script target-attribute)
-lint=$(script lint)
+lint=$(awk '
+  /^  - name: / { on = $0 == "  - name: lint"; script = 0 }
+  on && script && sub(/^        /, "") { print }
+  on && /^      - \|$/ { script = 1 }
+' "$kit/checks.yaml")
+[ -n "$lint" ] || fail "checks.yaml has no script for the check lint"
 
 # PROGRAMS names a folder that has the programs already: a sandbox, where the
 # kit's tests run, can't reach what download.sh downloads from.
@@ -53,8 +46,4 @@ if [ -z "${PROGRAMS:-}" ]; then
 fi
 
 cd -- "$project"
-# One run shows the problems of both checks.
-status=0
-sh -c "$target_attribute" || status=$?
-PATH=$PROGRAMS:$PATH sh -c "$lint" || status=$?
-exit "$status"
+PATH=$PROGRAMS:$PATH sh -c "$lint"

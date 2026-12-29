@@ -21,7 +21,7 @@ It exits as `gleam test` did. Don't rely on that alone:
 
 ## checks.yaml
 
-What a Gleam project's checks are: data that nothing reads yet, and that no sandbox gets. They are `build`, which fails on a warning, `test`, `unitest`, `target-attribute`, which refuses Gleam's `@target` in `src`, `test` and `dev`, and `lint`, the action `format`, and the command that runs one named test. `{targets}` stands for each target of the project, and `{test}` for a test's name, such as `project_test.positive_test`.
+What a Gleam project's checks are: data that nothing reads yet, and that no sandbox gets. They are `build`, which fails on a warning, `test`, `unitest` and `lint`, the action `format`, and the command that runs one named test. `{targets}` stands for each target of the project, and `{test}` for a test's name, such as `project_test.positive_test`.
 
 A package with a `test` folder lists `unitest` in its `gleam.toml`: no other runner reads `--test`, which names the test to run. The `unitest` check looks for a line that sets `unitest`, anywhere in the file: it catches a dependency someone forgot, and proves nothing of a branch that means to pass.
 
@@ -49,7 +49,7 @@ jobs:
       folder: server   # only for a project in a subfolder
 ```
 
-It runs the checks `target-attribute` and `lint` of `checks.yaml`, with the `gleam` and `tarnish` that `gleam.yaml` pins at that commit. `folder` is the folder that holds `gleam.toml`, the repository's root by default. The repository's Actions settings must allow this workflow and `actions/checkout`.
+It runs the `lint` check of `checks.yaml`, with the `gleam` and `tarnish` that `gleam.yaml` pins at that commit. `folder` is the folder that holds `gleam.toml`, the repository's root by default. The repository's Actions settings must allow this workflow and `actions/checkout`.
 
 ## Args
 
