@@ -132,6 +132,16 @@ refuses_to_lint_when_a_package_cant_be_downloaded() (
     fails_saying 'An error occurred while choosing the version of gleam_json' run_check gleam lint
 )
 
+# ci_lint PROJECT: what the lint workflow runs, with the programs of this sandbox.
+ci_lint() {
+  PROGRAMS=/usr/local/bin without_network sh "$root/gleam/ci-lint.sh" "$1"
+}
+
+lint_workflow_refuses_a_folder_with_no_project() (
+  mkdir "$tmp/no project" && cd "$tmp" &&
+    fails_saying 'no gleam.toml in no project' ci_lint 'no project'
+)
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -171,6 +181,8 @@ check "tarnish is the kit's" come_from /usr/local/bin tarnish
 check "tarnish is the release the kit's YAML names" is_the_release_asked_for tarnish gleam tarnishVersion
 check "the gleam kit's lint finds what the project's rules ask for, and nothing else" lints_by_the_projects_rules
 check "the gleam kit's lint fails when a package can't be downloaded, and names it" refuses_to_lint_when_a_package_cant_be_downloaded
+
+check "the lint workflow refuses a folder with no gleam.toml, and names it" lint_workflow_refuses_a_folder_with_no_project
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
