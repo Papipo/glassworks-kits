@@ -118,6 +118,11 @@ add_unannotated_function() {
   printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>src/linted.gleam
 }
 
+# require_annotations: turns the rule missing-annotation on in the current project.
+require_annotations() {
+  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
+}
+
 # append_default_rules: adds the kit's default rules to the current project's.
 append_default_rules() {
   cat "$root/gleam/tarnish-rules.toml" >>gleam.toml
@@ -138,7 +143,7 @@ lints_by_the_projects_rules() (
   project_to_lint && run_check gleam lint || return 1
   add_unannotated_function
   run_check gleam lint || return 1
-  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
+  require_annotations
   lint_finds missing-annotation
 )
 
@@ -189,8 +194,8 @@ refuses_to_lint_when_a_package_cant_be_downloaded() (
 # the line would only repeat the problem.
 shows_problems_next_to_the_code_on_github() (
   project_to_lint || return 1
-  printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>src/linted.gleam
-  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
+  add_unannotated_function
+  require_annotations
   unset GITHUB_ACTIONS
   fails_saying missing-annotation run_check gleam lint && ! grep '^::' "$tmp/said" || return 1
   export GITHUB_ACTIONS=true
@@ -213,8 +218,7 @@ lints_for_the_workflow() (
   project_to_lint || return 1
   mkdir "$tmp/for ci" && cp -R . "$tmp/for ci/project" && cd "$tmp/for ci" || return 1
   ci_lint project || return 1
-  printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>project/src/linted.gleam
-  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>project/gleam.toml
+  (cd project && add_unannotated_function && require_annotations) || return 1
   ci_lint project >"$tmp/lint" 2>&1
   status=$?
   cat "$tmp/lint"
