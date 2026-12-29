@@ -156,6 +156,16 @@ lints_by_the_defaults_after_an_unended_line() (
   lint_finds missing-annotation
 )
 
+# The lint has no network, so the packages are downloaded before it.
+finds_a_logged_secret_by_the_defaults() (
+  project_to_lint &&
+    printf '%s\n' '' '[dependencies]' 'envoy = ">= 1.0.0 and < 2.0.0"' 'gleam_stdlib = ">= 1.0.0 and < 2.0.0"' >>gleam.toml &&
+    append_default_rules || return 1
+  printf '%s\n' 'import envoy' 'import gleam/io' '' 'pub fn show_key() -> Nil {' \
+    '  case envoy.get("API_KEY") {' '    Ok(key) -> io.println(key)' '    Error(_) -> Nil' '  }' '}' >src/session.gleam
+  gleam deps download && lint_finds secret-in-logs
+)
+
 refuses_to_lint_when_a_package_cant_be_downloaded() (
   project_to_lint &&
     printf '%s\n' '' '[dependencies]' 'gleam_json = ">= 3.0.0 and < 4.0.0"' >>gleam.toml &&
@@ -238,6 +248,7 @@ check "tarnish is the release the kit's YAML names" is_the_release_asked_for tar
 check "the gleam kit's lint finds what the project's rules ask for, and nothing else" lints_by_the_projects_rules
 check "the gleam kit's lint fails when a package can't be downloaded, and names it" refuses_to_lint_when_a_package_cant_be_downloaded
 check "the gleam kit's lint passes and fails a project by the default rules" lints_by_the_kits_defaults
+check "the gleam kit's lint finds a secret in the logs by the default rules" finds_a_logged_secret_by_the_defaults
 check "the default rules hold when appended to a gleam.toml with no final newline" lints_by_the_defaults_after_an_unended_line
 
 check "the gleam kit's lint shows its problems next to the code on GitHub, and only there" shows_problems_next_to_the_code_on_github
