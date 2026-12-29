@@ -137,6 +137,12 @@ lints_by_the_projects_rules() (
   lint_finds_a_missing_annotation
 )
 
+lints_by_every_rule() (
+  project_to_lint && add_unannotated_function || return 1
+  printf '%s\n' '' '[tools.tarnish.rules]' 'all = true' >>gleam.toml
+  lint_finds_a_missing_annotation
+)
+
 lints_by_the_kits_defaults() (
   project_to_lint && cat "$root/gleam/tarnish-rules.toml" >>gleam.toml && run_check gleam lint || return 1
   add_unannotated_function
@@ -231,6 +237,7 @@ check "the gleam kit's command for one named test runs that test and no other" r
 check "tarnish is the kit's" come_from /usr/local/bin tarnish
 check "tarnish is the release the kit's YAML names" is_the_release_asked_for tarnish gleam tarnishVersion
 check "the gleam kit's lint finds what the project's rules ask for, and nothing else" lints_by_the_projects_rules
+check "the gleam kit's lint finds what a rule that is off by default asks for, in a project with all = true" lints_by_every_rule
 check "the gleam kit's lint fails when a package can't be downloaded, and names it" refuses_to_lint_when_a_package_cant_be_downloaded
 check "the gleam kit's default lint rules name every rule of tarnish" names_every_tarnish_rule
 check "the gleam kit's lint passes and fails a project by the default rules" lints_by_the_kits_defaults
