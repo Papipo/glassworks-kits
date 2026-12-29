@@ -185,6 +185,21 @@ lints_for_the_workflow() (
   [ "$status" -eq 1 ] && grep -qF missing-annotation "$tmp/lint"
 )
 
+# add_target_attribute FILE: writes a module that uses the attribute.
+add_target_attribute() {
+  mkdir -p "$(dirname "$1")" &&
+    printf '%s\n' '@target(erlang)' 'pub fn beam() -> Nil {' '  Nil' '}' >"$1"
+}
+
+refuses_the_target_attribute() (
+  project_to_lint && run_check gleam target-attribute || return 1
+  for file in src/beam.gleam test/beam_test.gleam dev/beam_dev.gleam; do
+    add_target_attribute "$file" &&
+      fails_saying "$file:1:" run_check gleam target-attribute || return 1
+    rm "$file"
+  done
+)
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -213,6 +228,7 @@ check "the gleam kit's test passes, and fails when a test does" tests_the_projec
 
 fresh_project project
 check "the gleam kit's unitest fails only for a package with tests and no unitest" asks_for_unitest
+check "the gleam kit's target-attribute fails a project that uses @target, and names the file" refuses_the_target_attribute
 
 fresh_project project
 check "the gleam kit's format formats a file" formats_a_file
