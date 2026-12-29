@@ -209,6 +209,15 @@ leaves_other_uses_of_the_word_alone() (
     fails_saying src/linted/build/beam.gleam:1: run_check gleam target-attribute
 )
 
+# Both checks run, so one push shows the problems of both.
+workflow_refuses_the_target_attribute() (
+  project_to_lint && add_target_attribute test/beam_test.gleam || return 1
+  fails_saying test/beam_test.gleam:1: ci_lint . || return 1
+  add_unannotated_function
+  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
+  fails_saying test/beam_test.gleam:1: ci_lint . && grep -qF missing-annotation "$tmp/said"
+)
+
 fresh_project project
 check "gleam test passes" gleam test
 check "gleam-cover, tests pass" covers 0
@@ -255,6 +264,7 @@ check "the gleam kit's lint passes and fails a project by the default rules" lin
 check "the gleam kit's lint shows its problems next to the code on GitHub, and only there" shows_problems_next_to_the_code_on_github
 check "the lint workflow refuses a folder with no gleam.toml, and names it" lint_workflow_refuses_a_folder_with_no_project
 check "the lint workflow runs the kit's lint in the folder given" lints_for_the_workflow
+check "the lint workflow refuses @target, and still lints" workflow_refuses_the_target_attribute
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers
