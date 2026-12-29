@@ -29,6 +29,12 @@ The `lint` check downloads missing packages, then runs `tarnish` with the rules 
 
 The folders under `worktree`, `build/packages` and `build/dev`, are written by the code under test: whoever carries or keeps them trusts them as far as that code.
 
+## tarnish-rules.toml
+
+The default lint rules: every rule of tarnish, turned on. It's in this repository only, not in the image. tarnish doesn't read it: a project with no `[tools.tarnish.rules]` appends it to its own `gleam.toml`, and there sets to `false` each rule it doesn't want.
+
+`abbreviation` and `constant-stack` are commented out because they need settings that only the project can give: which abbreviations to report, and which functions to check.
+
 ## Args
 
 `version` is the Gleam release, and `sha256Amd64` and `sha256Arm64` are the checksums of its two Linux archives: set the three together. A version with no release, or a checksum that doesn't match, fails the image's build. `tarnishVersion`, `tarnishSha256Amd64` and `tarnishSha256Arm64` are set together too, and the release must be one built with OTP 29.1.1, the name the dockerfile fixes.
