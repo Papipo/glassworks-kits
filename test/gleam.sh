@@ -247,6 +247,14 @@ lint_workflow_discards_a_link_at() (
   return "$linted"
 )
 
+lint_workflow_refuses_an_unknown_architecture() (
+  project_to_lint && machine=$(mktemp -d "$tmp/machine.XXXXXX") &&
+    printf '%s\n' '#!/bin/sh' 'echo riscv64' >"$machine/uname" &&
+    chmod +x "$machine/uname" || return 1
+  PATH=$machine:$PATH
+  fails_saying "there are no programs for this machine's architecture, riscv64" ci_lint_with_no_programs .
+)
+
 # It is called from another folder, by a path with a space.
 lints_for_the_workflow() (
   project_to_lint && mkdir "$tmp/for ci" && cp -R . "$tmp/for ci/project" && cd "$tmp" || return 1
@@ -345,6 +353,7 @@ check "the lint workflow discards a build that holds a link" lint_workflow_disca
 check "the lint workflow refuses a project whose manifest.toml is a link" lint_workflow_refuses_a_linked_manifest
 check "the lint workflow refuses it before it downloads the programs" \
   lint_workflow_refuses_a_linked_manifest ci_lint_with_no_programs
+check "the lint workflow refuses an architecture it has no programs for, and names it" lint_workflow_refuses_an_unknown_architecture
 check "the lint workflow runs the kit's lint in the folder given" lints_for_the_workflow
 check "download.sh refuses an archive with another version of gleam, and says so" \
   fails_saying "the archive isn't gleam 2.0.0" download_with GLEAM_VERSION=2.0.0
