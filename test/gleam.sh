@@ -216,12 +216,13 @@ lint_workflow_refuses_a_folder_with_no_project() (
     fails_saying 'no gleam.toml in no project' ci_lint 'no project'
 )
 
-# lint_workflow_refuses_a_link_at PATH [FILE]: PATH is a link to a folder outside the
-# project, or to a FILE that isn't in it yet, and nothing is written in that folder.
-lint_workflow_refuses_a_link_at() (
+# lint_workflow_refuses_a_linked_manifest [COMMAND]: manifest.toml is a link to a file
+# that isn't there yet, in a folder outside the project. The command, by default
+# ci_lint, refuses the project, and nothing is written in that folder.
+lint_workflow_refuses_a_linked_manifest() (
   project_to_lint && outside=$(mktemp -d "$tmp/outside.XXXXXX") &&
-    mkdir -p "$(dirname "$1")" && ln -s "$outside/${2:-}" "$1" || return 1
-  fails_saying 'build and manifest.toml must be and hold no link' ci_lint .
+    ln -s "$outside/manifest.toml" manifest.toml || return 1
+  fails_saying 'manifest.toml must not be a link: gleam would write where it leads' "${1:-ci_lint}" .
   refused=$?
   written=$(ls -A "$outside")
   [ -z "$written" ] || { echo "written outside the project: $written"; return 1; }
@@ -336,7 +337,7 @@ check "the gleam kit's lint shows its problems next to the code on GitHub, and o
 check "the lint workflow refuses a folder with no gleam.toml, and names it" lint_workflow_refuses_a_folder_with_no_project
 check "the lint workflow discards a build that is a link" lint_workflow_discards_a_link_at build
 check "the lint workflow discards a build that holds a link" lint_workflow_discards_a_link_at build/packages/packages.toml packages.toml
-check "the lint workflow refuses a project whose manifest.toml is a link" lint_workflow_refuses_a_link_at manifest.toml manifest.toml
+check "the lint workflow refuses a project whose manifest.toml is a link" lint_workflow_refuses_a_linked_manifest
 check "the lint workflow runs the kit's lint in the folder given" lints_for_the_workflow
 check "download.sh refuses an archive with another version of gleam, and says so" \
   fails_saying "the archive isn't gleam 2.0.0" download_with GLEAM_VERSION=2.0.0
