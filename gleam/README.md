@@ -47,7 +47,7 @@ jobs:
       folder: server   # only for a project in a subfolder
 ```
 
-It runs the `lint` check of `checks.yaml`, with the `gleam` and `tarnish` that `gleam.yaml` pins at that commit. It refuses a project where `manifest.toml`, `build` or anything in `build` is a link: Gleam would write where it leads. `folder` is the folder that holds `gleam.toml`, the repository's root by default. The repository's Actions settings must allow this workflow and `actions/checkout`.
+It runs the `lint` check of `checks.yaml`, with the `gleam` and `tarnish` that `gleam.yaml` pins at that commit. It deletes the project's `build` first, so packages committed there are downloaded again, and refuses a project whose `manifest.toml` is a link: Gleam would write where it leads. `folder` is the folder that holds `gleam.toml`, the repository's root by default. The repository's Actions settings must allow this workflow and `actions/checkout`.
 
 ## Args
 
