@@ -285,7 +285,8 @@ download_with() {
 refuses_an_archive_with_another_checksum() {
   download_with || return 1
   zeros=$(printf '%064d' 0)
-  fails_saying 'gleam.tar.gz: FAILED' download_with GLEAM_SHA256_AMD64="$zeros" && [ ! -e "$destination/gleam" ]
+  fails_saying 'gleam.tar.gz: FAILED' download_with GLEAM_SHA256_AMD64="$zeros" && [ ! -e "$destination/gleam" ] &&
+    fails_saying 'tarnish: FAILED' download_with TARNISH_SHA256_AMD64="$zeros" && [ ! -e "$destination/tarnish" ]
 }
 
 names_the_variable_that_is_missing() {
@@ -357,7 +358,7 @@ check "the lint workflow refuses an architecture it has no programs for, and nam
 check "the lint workflow runs the kit's lint in the folder given" lints_for_the_workflow
 check "download.sh refuses an archive with another version of gleam, and says so" \
   fails_saying "the archive isn't gleam 2.0.0" download_with GLEAM_VERSION=2.0.0
-check "download.sh installs an archive with the checksum given, and refuses one with another" refuses_an_archive_with_another_checksum
+check "download.sh installs gleam and tarnish with the checksums given, and refuses either with another" refuses_an_archive_with_another_checksum
 check "download.sh refuses to run without each value it needs, and names it" names_the_variable_that_is_missing
 check "download.sh refuses an architecture it has no programs for, and names it" \
   fails_saying 'unsupported TARGETARCH: riscv64' download_with TARGETARCH=riscv64
