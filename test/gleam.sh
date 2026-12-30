@@ -155,9 +155,8 @@ lints_by_the_kits_defaults() (
   project_to_lint && append_default_rules && run_check gleam lint || return 1
   add_unannotated_function
   lint_finds missing-annotation || return 1
-  # Nothing calls the function, so unused-public reports it too.
-  printf '%s\n' 'missing-annotation = false' 'unused-public = false' >>gleam.toml
-  run_check gleam lint
+  echo 'missing-annotation = false' >>gleam.toml
+  lint_finds unused-public && ! grep -F '[missing-annotation]' "$tmp/lint"
 )
 
 lints_by_the_defaults_after_an_unended_line() (
@@ -180,7 +179,7 @@ finds_a_logged_secret_by_the_defaults() (
 
 # constant-stack stays commented out: its example names a function that the project
 # doesn't have, which tarnish reports.
-lints_by_the_commented_example() (
+lints_by_the_abbreviation_example() (
   project_to_lint && append_default_rules &&
     sed -i 's/^# \(abbreviation = {\)/\1/' gleam.toml &&
     run_check gleam lint || return 1
@@ -315,9 +314,9 @@ check "tarnish is the kit's" come_from /usr/local/bin tarnish
 check "tarnish is the release the kit's YAML names" is_the_release_asked_for tarnish gleam tarnishVersion
 check "the gleam kit's lint finds what the project's rules ask for, and nothing else" lints_by_the_projects_rules
 check "the gleam kit's lint fails when a package can't be downloaded, and names it" refuses_to_lint_when_a_package_cant_be_downloaded
-check "the gleam kit's lint passes and fails a project by the default rules, and a project can turn a rule off" lints_by_the_kits_defaults
+check "the gleam kit's lint passes and fails a project by the default rules, and a project can turn off one rule alone" lints_by_the_kits_defaults
 check "the gleam kit's lint finds a secret in the logs by the default rules" finds_a_logged_secret_by_the_defaults
-check "the gleam kit's lint takes the commented example of abbreviation once uncommented" lints_by_the_commented_example
+check "the gleam kit's lint takes the commented example of abbreviation once uncommented" lints_by_the_abbreviation_example
 check "the default rules hold when appended to a gleam.toml with no final newline" lints_by_the_defaults_after_an_unended_line
 
 check "the gleam kit's lint shows its problems next to the code on GitHub, and only there" shows_problems_next_to_the_code_on_github
