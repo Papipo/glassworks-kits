@@ -211,6 +211,11 @@ ci_lint() {
   PROGRAMS=/usr/local/bin without_network sh "$root/gleam/ci-lint.sh" "$1"
 }
 
+# ci_lint_with_no_programs PROJECT: the same, where ci-lint.sh has to download them and can't.
+ci_lint_with_no_programs() {
+  PROGRAMS='' without_network sh "$root/gleam/ci-lint.sh" "$1"
+}
+
 lint_workflow_refuses_a_folder_with_no_project() (
   mkdir "$tmp/no project" && cd "$tmp" &&
     fails_saying 'no gleam.toml in no project' ci_lint 'no project'
@@ -338,6 +343,8 @@ check "the lint workflow refuses a folder with no gleam.toml, and names it" lint
 check "the lint workflow discards a build that is a link" lint_workflow_discards_a_link_at build
 check "the lint workflow discards a build that holds a link" lint_workflow_discards_a_link_at build/packages/packages.toml packages.toml
 check "the lint workflow refuses a project whose manifest.toml is a link" lint_workflow_refuses_a_linked_manifest
+check "the lint workflow refuses it before it downloads the programs" \
+  lint_workflow_refuses_a_linked_manifest ci_lint_with_no_programs
 check "the lint workflow runs the kit's lint in the folder given" lints_for_the_workflow
 check "download.sh refuses an archive with another version of gleam, and says so" \
   fails_saying "the archive isn't gleam 2.0.0" download_with GLEAM_VERSION=2.0.0
