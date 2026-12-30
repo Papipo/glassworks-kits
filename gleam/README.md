@@ -27,7 +27,7 @@ A package with a `test` folder lists `unitest` in its `gleam.toml`: no other run
 
 The `lint` check downloads missing packages, then runs `tarnish` with the rules of the project's `gleam.toml`, and with `--github` in GitHub Actions, which shows the problems next to the code. It needs the network when a package is in neither `build/packages` nor Gleam's cache, or when a project with dependencies has no `manifest.toml` that matches the dependencies in its `gleam.toml`. The branch sets its own rules and writes `build/packages`, so a pass proves nothing of a branch that means to pass.
 
-The folders under `worktree`, `build/packages` and `build/dev`, are written by the code under test: whoever carries or keeps them trusts them as far as that code.
+The folders under `worktree`, `build/packages` and `build/dev`, are written by the code under test: whoever carries or keeps them trusts them as far as that code. That code can also write Gleam's cache, which is outside the project and serves all the user's projects. Gleam doesn't check a package it unpacks from there against `manifest.toml`: run code you don't trust in a sandbox of its own.
 
 ## tarnish-rules.toml
 
