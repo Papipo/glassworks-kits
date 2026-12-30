@@ -25,7 +25,7 @@ What a Gleam project's checks are: data that nothing reads yet, and that no sand
 
 A package with a `test` folder lists `unitest` in its `gleam.toml`: no other runner reads `--test`, which names the test to run. The `unitest` check looks for a line that sets `unitest`, anywhere in the file: it catches a dependency someone forgot, and proves nothing of a branch that means to pass.
 
-The `lint` check downloads missing packages, then runs `tarnish` with the rules of the project's `gleam.toml`, and with `--github` in GitHub Actions, which shows the problems next to the code. It needs the network when a package is in neither `build/packages` nor Gleam's cache, or when a project with dependencies has no `manifest.toml` that matches its `gleam.toml`. The branch sets its own rules and writes `build/packages`, so a pass proves nothing of a branch that means to pass.
+The `lint` check downloads missing packages, then runs `tarnish` with the rules of the project's `gleam.toml`, and with `--github` in GitHub Actions, which shows the problems next to the code. It needs the network when a package is in neither `build/packages` nor Gleam's cache, or when a project with dependencies has no `manifest.toml` that matches the dependencies in its `gleam.toml`. The branch sets its own rules and writes `build/packages`, so a pass proves nothing of a branch that means to pass.
 
 The folders under `worktree`, `build/packages` and `build/dev`, are written by the code under test: whoever carries or keeps them trusts them as far as that code.
 
