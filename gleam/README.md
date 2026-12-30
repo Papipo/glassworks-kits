@@ -38,6 +38,9 @@ The default lint rules: `all = true`, which turns on every rule of tarnish that 
 A workflow of a project's repository lints the project with this job, pinned to the full id of a commit on `main`:
 
 ```yaml
+on:
+  pull_request:
+
 jobs:
   lint:
     permissions:
@@ -47,7 +50,9 @@ jobs:
       folder: server   # only for a project in a subfolder
 ```
 
-It runs the `lint` check of `checks.yaml`, with the `gleam` and `tarnish` that `gleam.yaml` pins at that commit. It refuses a project where `manifest.toml`, `build` or anything in `build` is a link: Gleam would write where it leads. `folder` is the folder that holds `gleam.toml`, the repository's root by default. The repository's Actions settings must allow this workflow and `actions/checkout`.
+Don't add `push`: a branch with an open pull request would run every job twice, and a green run could hide the other's red one from a required check.
+
+The job runs the `lint` check of `checks.yaml`, with the `gleam` and `tarnish` that `gleam.yaml` pins at that commit. It refuses a project where `manifest.toml`, `build` or anything in `build` is a link: Gleam would write where it leads. `folder` is the folder that holds `gleam.toml`, the repository's root by default. The repository's Actions settings must allow this workflow and `actions/checkout`.
 
 ## Args
 
