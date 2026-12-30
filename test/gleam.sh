@@ -228,6 +228,19 @@ lint_workflow_refuses_a_link_at() (
   return "$refused"
 )
 
+# lint_workflow_discards_a_link_at PATH [FILE]: PATH is a link to a folder outside the
+# project, or to a FILE that isn't in it yet. The lint passes, and that folder keeps
+# the one file it had and gets no other.
+lint_workflow_discards_a_link_at() (
+  project_to_lint && outside=$(mktemp -d "$tmp/outside.XXXXXX") && touch "$outside/kept" &&
+    mkdir -p "$(dirname "$1")" && ln -s "$outside/${2:-}" "$1" || return 1
+  ci_lint .
+  linted=$?
+  found=$(ls -A "$outside")
+  [ "$found" = kept ] || { echo "the folder outside the project should hold only kept: $found"; return 1; }
+  return "$linted"
+)
+
 # It is called from another folder, by a path with a space.
 lints_for_the_workflow() (
   project_to_lint && mkdir "$tmp/for ci" && cp -R . "$tmp/for ci/project" && cd "$tmp" || return 1
@@ -321,9 +334,8 @@ check "the default rules hold when appended to a gleam.toml with no final newlin
 
 check "the gleam kit's lint shows its problems next to the code on GitHub, and only there" shows_problems_next_to_the_code_on_github
 check "the lint workflow refuses a folder with no gleam.toml, and names it" lint_workflow_refuses_a_folder_with_no_project
-check "the lint workflow refuses a project whose build is a link" lint_workflow_refuses_a_link_at build
-check "the lint workflow refuses a project whose build/packages is a link" lint_workflow_refuses_a_link_at build/packages
-check "the lint workflow refuses a project with a link deeper in build" lint_workflow_refuses_a_link_at build/packages/packages.toml packages.toml
+check "the lint workflow discards a build that is a link" lint_workflow_discards_a_link_at build
+check "the lint workflow discards a build that holds a link" lint_workflow_discards_a_link_at build/packages/packages.toml packages.toml
 check "the lint workflow refuses a project whose manifest.toml is a link" lint_workflow_refuses_a_link_at manifest.toml manifest.toml
 check "the lint workflow runs the kit's lint in the folder given" lints_for_the_workflow
 check "download.sh refuses an archive with another version of gleam, and says so" \
