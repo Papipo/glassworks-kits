@@ -211,21 +211,48 @@ ci_lint() {
   PROGRAMS=/usr/local/bin without_network sh "$root/gleam/ci-lint.sh" "$1"
 }
 
+# ci_lint_with_no_programs PROJECT: the same, where ci-lint.sh has to download them and can't.
+ci_lint_with_no_programs() {
+  PROGRAMS='' without_network sh "$root/gleam/ci-lint.sh" "$1"
+}
+
 lint_workflow_refuses_a_folder_with_no_project() (
   mkdir "$tmp/no project" && cd "$tmp" &&
     fails_saying 'no gleam.toml in no project' ci_lint 'no project'
 )
 
-# lint_workflow_refuses_a_link_at PATH [FILE]: PATH is a link to a folder outside the
-# project, or to a FILE that isn't in it yet, and nothing is written in that folder.
-lint_workflow_refuses_a_link_at() (
+# lint_workflow_refuses_a_linked_manifest [COMMAND]: manifest.toml is a link to a file
+# that isn't there yet, in a folder outside the project. The command, by default
+# ci_lint, refuses the project, and nothing is written in that folder.
+lint_workflow_refuses_a_linked_manifest() (
   project_to_lint && outside=$(mktemp -d "$tmp/outside.XXXXXX") &&
-    mkdir -p "$(dirname "$1")" && ln -s "$outside/${2:-}" "$1" || return 1
-  fails_saying 'build and manifest.toml must be and hold no link' ci_lint .
+    ln -s "$outside/manifest.toml" manifest.toml || return 1
+  fails_saying 'manifest.toml must not be a link: gleam would write where it leads' "${1:-ci_lint}" .
   refused=$?
   written=$(ls -A "$outside")
   [ -z "$written" ] || { echo "written outside the project: $written"; return 1; }
   return "$refused"
+)
+
+# lint_workflow_discards_a_link_at PATH [FILE]: PATH is a link to a folder outside the
+# project, or to a FILE that isn't in it yet. The lint passes, and that folder keeps
+# the one file it had and gets no other.
+lint_workflow_discards_a_link_at() (
+  project_to_lint && outside=$(mktemp -d "$tmp/outside.XXXXXX") && touch "$outside/kept" &&
+    mkdir -p "$(dirname "$1")" && ln -s "$outside/${2:-}" "$1" || return 1
+  ci_lint .
+  linted=$?
+  found=$(ls -A "$outside")
+  [ "$found" = kept ] || { echo "the folder outside the project should hold only kept: $found"; return 1; }
+  return "$linted"
+)
+
+lint_workflow_refuses_an_unknown_architecture() (
+  project_to_lint && machine=$(mktemp -d "$tmp/machine.XXXXXX") &&
+    printf '%s\n' '#!/bin/sh' 'echo riscv64' >"$machine/uname" &&
+    chmod +x "$machine/uname" || return 1
+  PATH=$machine:$PATH
+  fails_saying "there are no programs for this machine's architecture, riscv64" ci_lint_with_no_programs .
 )
 
 # It is called from another folder, by a path with a space.
@@ -258,7 +285,8 @@ download_with() {
 refuses_an_archive_with_another_checksum() {
   download_with || return 1
   zeros=$(printf '%064d' 0)
-  fails_saying 'gleam.tar.gz: FAILED' download_with GLEAM_SHA256_AMD64="$zeros" && [ ! -e "$destination/gleam" ]
+  fails_saying 'gleam.tar.gz: FAILED' download_with GLEAM_SHA256_AMD64="$zeros" && [ ! -e "$destination/gleam" ] &&
+    fails_saying 'tarnish: FAILED' download_with TARNISH_SHA256_AMD64="$zeros" && [ ! -e "$destination/tarnish" ]
 }
 
 names_the_variable_that_is_missing() {
@@ -321,14 +349,16 @@ check "the default rules hold when appended to a gleam.toml with no final newlin
 
 check "the gleam kit's lint shows its problems next to the code on GitHub, and only there" shows_problems_next_to_the_code_on_github
 check "the lint workflow refuses a folder with no gleam.toml, and names it" lint_workflow_refuses_a_folder_with_no_project
-check "the lint workflow refuses a project whose build is a link" lint_workflow_refuses_a_link_at build
-check "the lint workflow refuses a project whose build/packages is a link" lint_workflow_refuses_a_link_at build/packages
-check "the lint workflow refuses a project with a link deeper in build" lint_workflow_refuses_a_link_at build/packages/packages.toml packages.toml
-check "the lint workflow refuses a project whose manifest.toml is a link" lint_workflow_refuses_a_link_at manifest.toml manifest.toml
+check "the lint workflow discards a build that is a link" lint_workflow_discards_a_link_at build
+check "the lint workflow discards a build that holds a link" lint_workflow_discards_a_link_at build/packages/packages.toml packages.toml
+check "the lint workflow refuses a project whose manifest.toml is a link" lint_workflow_refuses_a_linked_manifest
+check "the lint workflow refuses it before it downloads the programs" \
+  lint_workflow_refuses_a_linked_manifest ci_lint_with_no_programs
+check "the lint workflow refuses an architecture it has no programs for, and names it" lint_workflow_refuses_an_unknown_architecture
 check "the lint workflow runs the kit's lint in the folder given" lints_for_the_workflow
 check "download.sh refuses an archive with another version of gleam, and says so" \
   fails_saying "the archive isn't gleam 2.0.0" download_with GLEAM_VERSION=2.0.0
-check "download.sh installs an archive with the checksum given, and refuses one with another" refuses_an_archive_with_another_checksum
+check "download.sh installs gleam and tarnish with the checksums given, and refuses either with another" refuses_an_archive_with_another_checksum
 check "download.sh refuses to run without each value it needs, and names it" names_the_variable_that_is_missing
 check "download.sh refuses an architecture it has no programs for, and names it" \
   fails_saying 'unsupported TARGETARCH: riscv64' download_with TARGETARCH=riscv64

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs the kit's lint check in the folder PROJECT, with the gleam and tarnish that
 # gleam.yaml pins. The workflow gleam-lint runs it: sh ci-lint.sh PROJECT
+# It deletes PROJECT's build.
 set -eu
 
 fail() {
@@ -14,9 +15,9 @@ project=${1:?the folder of the project to lint}
 kit=$(cd -- "$(dirname -- "$0")" && pwd)
 
 cd -- "$project"
-# gleam writes to these, and would follow a link out of the project.
-links=$(find . \( -path ./build -o -path './build/*' -o -path ./manifest.toml \) -type l)
-[ -z "$links" ] || fail "build and manifest.toml must be and hold no link: find build manifest.toml -type l finds it"
+# gleam would follow a link in it out of the project.
+rm -rf -- build
+[ ! -L manifest.toml ] || fail "manifest.toml must not be a link: gleam would write where it leads"
 
 # arg NAME: the default of that arg in the kit's YAML.
 arg() {
