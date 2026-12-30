@@ -17,9 +17,7 @@ kit=$(cd -- "$(dirname -- "$0")" && pwd)
 cd -- "$project"
 # gleam would follow a link in it out of the project.
 rm -rf -- build
-# gleam writes to these, and would follow a link out of the project.
-links=$(find . \( -path ./build -o -path './build/*' -o -path ./manifest.toml \) -type l)
-[ -z "$links" ] || fail "build and manifest.toml must be and hold no link: find build manifest.toml -type l finds it"
+[ ! -L manifest.toml ] || fail "manifest.toml must not be a link: gleam would write where it leads"
 
 # arg NAME: the default of that arg in the kit's YAML.
 arg() {
