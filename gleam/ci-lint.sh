@@ -13,6 +13,11 @@ project=${1:?the folder of the project to lint}
 
 kit=$(cd -- "$(dirname -- "$0")" && pwd)
 
+cd -- "$project"
+# gleam writes to these, and would follow a link out of the project.
+links=$(find . \( -path ./build -o -path './build/*' -o -path ./manifest.toml \) -type l)
+[ -z "$links" ] || fail "build and manifest.toml must be and hold no link: find build manifest.toml -type l finds it"
+
 # arg NAME: the default of that arg in the kit's YAML.
 arg() {
   awk -v name="  $1:" '$0 == name { on = 1 } on && /^    default:/ { gsub(/"/, ""); print $2; exit }' "$kit/gleam.yaml"
@@ -45,5 +50,4 @@ if [ -z "${PROGRAMS:-}" ]; then
     sh "$kit/download.sh" "$PROGRAMS"
 fi
 
-cd -- "$project"
 PATH=$PROGRAMS:$PATH sh -c "$lint"

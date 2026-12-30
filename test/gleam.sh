@@ -118,19 +118,28 @@ add_unannotated_function() {
   printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>src/linted.gleam
 }
 
+# require_annotations: turns the rule missing-annotation on in the current project.
+require_annotations() {
+  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
+}
+
 # append_default_rules: adds the kit's default rules to the current project's.
 append_default_rules() {
   cat "$root/gleam/tarnish-rules.toml" >>gleam.toml
 }
 
-# lint_finds RULE: the kit's lint fails in the current folder, and reports a problem
-# of that rule. tarnish also names rules that found nothing, but not in brackets.
+# lint_finds RULE [COMMAND...]: the command, by default the kit's lint in the current
+# folder, fails and reports a problem of that rule. tarnish also names rules that
+# found nothing, but not in brackets.
 lint_finds() {
-  run_check gleam lint >"$tmp/lint" 2>&1
+  rule=$1
+  shift
+  [ $# -gt 0 ] || set -- run_check gleam lint
+  "$@" >"$tmp/lint" 2>&1
   status=$?
   cat "$tmp/lint"
   # tarnish exits with 2 when it couldn't check the code.
-  [ "$status" -eq 1 ] && grep -qF "[$1]" "$tmp/lint"
+  [ "$status" -eq 1 ] && grep -qF "[$rule]" "$tmp/lint"
 }
 
 # The project passes before it has the rule, so the kit turns on none of its own.
@@ -138,7 +147,7 @@ lints_by_the_projects_rules() (
   project_to_lint && run_check gleam lint || return 1
   add_unannotated_function
   run_check gleam lint || return 1
-  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
+  require_annotations
   lint_finds missing-annotation
 )
 
@@ -189,8 +198,8 @@ refuses_to_lint_when_a_package_cant_be_downloaded() (
 # the line would only repeat the problem.
 shows_problems_next_to_the_code_on_github() (
   project_to_lint || return 1
-  printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>src/linted.gleam
-  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>gleam.toml
+  add_unannotated_function
+  require_annotations
   unset GITHUB_ACTIONS
   fails_saying missing-annotation run_check gleam lint && ! grep '^::' "$tmp/said" || return 1
   export GITHUB_ACTIONS=true
@@ -208,17 +217,63 @@ lint_workflow_refuses_a_folder_with_no_project() (
     fails_saying 'no gleam.toml in no project' ci_lint 'no project'
 )
 
+# lint_workflow_refuses_a_link_at PATH [FILE]: PATH is a link to a folder outside the
+# project, or to a FILE that isn't in it yet, and nothing is written in that folder.
+lint_workflow_refuses_a_link_at() (
+  project_to_lint && outside=$(mktemp -d "$tmp/outside.XXXXXX") &&
+    mkdir -p "$(dirname "$1")" && ln -s "$outside/${2:-}" "$1" || return 1
+  fails_saying 'build and manifest.toml must be and hold no link' ci_lint .
+  refused=$?
+  written=$(ls -A "$outside")
+  [ -z "$written" ] || { echo "written outside the project: $written"; return 1; }
+  return "$refused"
+)
+
 # It is called from another folder, by a path with a space.
 lints_for_the_workflow() (
-  project_to_lint || return 1
-  mkdir "$tmp/for ci" && cp -R . "$tmp/for ci/project" && cd "$tmp/for ci" || return 1
-  ci_lint project || return 1
-  printf '%s\n' '' 'pub fn add(a, b) {' '  a + b' '}' >>project/src/linted.gleam
-  printf '%s\n' '' '[tools.tarnish.rules]' 'missing-annotation = true' >>project/gleam.toml
-  ci_lint project >"$tmp/lint" 2>&1
-  status=$?
-  cat "$tmp/lint"
-  [ "$status" -eq 1 ] && grep -qF missing-annotation "$tmp/lint"
+  project_to_lint && mkdir "$tmp/for ci" && cp -R . "$tmp/for ci/project" && cd "$tmp" || return 1
+  ci_lint 'for ci/project' || return 1
+  (cd 'for ci/project' && add_unannotated_function && require_annotations) || return 1
+  lint_finds missing-annotation ci_lint 'for ci/project'
+)
+
+# download_with [NAME=VALUE]...: download.sh, with these over values that suit it,
+# installs in a new folder, $destination, a gleam that says it is 1.0.0. The same
+# archive serves as tarnish, which download.sh never runs.
+download_with() {
+  destination=$(mktemp -d "$tmp/destination.XXXXXX") && served=$(mktemp -d "$tmp/served.XXXXXX") &&
+    printf '%s\n' '#!/bin/sh' 'echo "gleam 1.0.0"' >"$served/gleam" &&
+    chmod +x "$served/gleam" &&
+    tar -czf "$served/gleam.tar.gz" -C "$served" gleam &&
+    mkdir "$served/bin" || return 1
+  # It depends on the order of download.sh's arguments: curl -fsSL -o FILE URL.
+  printf '%s\n' '#!/bin/sh' "cp '$served/gleam.tar.gz' \"\$3\"" >"$served/bin/curl" &&
+    chmod +x "$served/bin/curl" || return 1
+  sum=$(sha256sum "$served/gleam.tar.gz") && sum=${sum%% *} || return 1
+  env PATH="$served/bin:$PATH" TARGETARCH=amd64 \
+    GLEAM_VERSION=1.0.0 GLEAM_SHA256_AMD64="$sum" GLEAM_SHA256_ARM64="$sum" \
+    TARNISH_VERSION=1.0.0 TARNISH_SHA256_AMD64="$sum" TARNISH_SHA256_ARM64="$sum" \
+    "$@" sh "$root/gleam/download.sh" "$destination"
+}
+
+refuses_an_archive_with_another_checksum() {
+  download_with || return 1
+  zeros=$(printf '%064d' 0)
+  fails_saying 'gleam.tar.gz: FAILED' download_with GLEAM_SHA256_AMD64="$zeros" && [ ! -e "$destination/gleam" ]
+}
+
+names_the_variable_that_is_missing() {
+  for variable in TARGETARCH GLEAM_VERSION GLEAM_SHA256_AMD64 GLEAM_SHA256_ARM64 \
+    TARNISH_VERSION TARNISH_SHA256_AMD64 TARNISH_SHA256_ARM64; do
+    fails_saying "$variable: parameter" download_with "$variable=" || { echo "$variable can be missing"; return 1; }
+  done
+}
+
+lint_workflow_refuses_checks_with_no_lint() (
+  project_to_lint && copy_kits "$tmp/copy" || return 1
+  root=$tmp/copy
+  sed -i 's/^  - name: lint$/  - name: renamed/' "$root/gleam/checks.yaml" &&
+    fails_saying 'checks.yaml has no script for the check lint' ci_lint .
 )
 
 fresh_project project
@@ -267,7 +322,18 @@ check "the default rules hold when appended to a gleam.toml with no final newlin
 
 check "the gleam kit's lint shows its problems next to the code on GitHub, and only there" shows_problems_next_to_the_code_on_github
 check "the lint workflow refuses a folder with no gleam.toml, and names it" lint_workflow_refuses_a_folder_with_no_project
+check "the lint workflow refuses a project whose build is a link" lint_workflow_refuses_a_link_at build
+check "the lint workflow refuses a project whose build/packages is a link" lint_workflow_refuses_a_link_at build/packages
+check "the lint workflow refuses a project with a link deeper in build" lint_workflow_refuses_a_link_at build/packages/packages.toml packages.toml
+check "the lint workflow refuses a project whose manifest.toml is a link" lint_workflow_refuses_a_link_at manifest.toml manifest.toml
 check "the lint workflow runs the kit's lint in the folder given" lints_for_the_workflow
+check "download.sh refuses an archive with another version of gleam, and says so" \
+  fails_saying "the archive isn't gleam 2.0.0" download_with GLEAM_VERSION=2.0.0
+check "download.sh installs an archive with the checksum given, and refuses one with another" refuses_an_archive_with_another_checksum
+check "download.sh refuses to run without each value it needs, and names it" names_the_variable_that_is_missing
+check "download.sh refuses an architecture it has no programs for, and names it" \
+  fails_saying 'unsupported TARGETARCH: riscv64' download_with TARGETARCH=riscv64
+check "the lint workflow refuses a checks.yaml with no lint" lint_workflow_refuses_checks_with_no_lint
 
 check "the standards are a rule for Gleam files" rule_is_the_standards
 check "no two rules of the Gleam standards have the same number" gleam_rules_have_unique_numbers

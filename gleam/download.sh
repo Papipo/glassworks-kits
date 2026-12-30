@@ -39,7 +39,8 @@ download "https://github.com/gleam-lang/gleam/releases/download/v$GLEAM_VERSION/
   "$gleam_sum" "$downloads/gleam.tar.gz"
 tar -xzf "$downloads/gleam.tar.gz" -C "$downloads" gleam
 install -m 0755 "$downloads/gleam" "$destination/gleam"
-[ "$("$destination/gleam" --version)" = "gleam $GLEAM_VERSION" ]
+[ "$("$destination/gleam" --version)" = "gleam $GLEAM_VERSION" ] ||
+  { echo "the archive isn't gleam $GLEAM_VERSION" >&2; exit 1; }
 
 # The asset's name holds the OTP it was built with, which a new release may change.
 download "https://tangled.org/renatillas.dev/tarnish/tags/v$TARNISH_VERSION/download/tarnish-$tarnish_arch-linux-otp-29.1.1" \
