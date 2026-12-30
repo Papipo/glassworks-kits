@@ -68,7 +68,7 @@ refuse_kits_that_ask_for_more() {
     hosts && /^ *  paths: \[\/v2\/\*\*\]$/ { next }
     /[*!]|\\([xuU]|$)/ { no(); next }
     /type/ { hosts = 0; if ($0 !~ /^  - type: com\.docker\.sandbox\/(network-policy@2|agent-skills@1|agent-skill@1|agent-context@2)$/) no(); next }
-    # Taken as a new list, it would end the one it is in early, and hide the hosts after it.
+    # An allow inside a list of hosts, read as a new list, would hide the hosts after it.
     hosts && indent() > allow_indent && /allow/ { no(); next }
     /allow/ { if ($0 !~ /^ *allow:$/) no(); hosts = 1; allow_indent = indent(); next }
     /^ *(#|$)/ { next }
