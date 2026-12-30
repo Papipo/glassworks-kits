@@ -31,7 +31,7 @@ The folders under `worktree`, `build/packages` and `build/dev`, are written by t
 
 ## tarnish-rules.toml
 
-The default lint rules: `all = true`, which turns on every rule of tarnish that needs no settings. It also turns on the rules of later releases, so moving to a newer kit can bring new problems. The file is in this repository only, not in the image, and tarnish doesn't read it: a project with no `[tools.tarnish.rules]` appends it to its own `gleam.toml`, and one that has the table adds `all = true` to it. There, the project sets to `false` each rule it doesn't want.
+The default lint rules: `all = true`, which turns on every rule of tarnish that needs no settings. It also turns on the rules of later releases, so moving to a newer kit can bring new problems. The file is in this repository only, not in the image, and tarnish doesn't read it: a project with no `[tools.tarnish.rules]` appends it to its own `gleam.toml`, and one that has the table adds `all = true` to it. There, the project sets to `false` each rule it doesn't want. What the table already sets to `false`, a rule or a group such as `misplaced-data`, stays off until that line is removed.
 
 ## Lint in GitHub Actions
 
